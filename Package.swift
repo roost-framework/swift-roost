@@ -150,6 +150,8 @@ let package = Package(
             name: "RoostMacrosTests",
             dependencies: [
                 "RoostMacros",
+                .product(name: "SwiftParser", package: "swift-syntax"),
+                .product(name: "SwiftSyntaxMacroExpansion", package: "swift-syntax"),
                 .product(name: "SwiftSyntaxMacrosGenericTestSupport", package: "swift-syntax"),
             ]
         ),

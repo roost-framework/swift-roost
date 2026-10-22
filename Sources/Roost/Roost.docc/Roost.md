@@ -51,6 +51,7 @@ for the current implementation boundaries.
 - ``Resource()``
 - ``ResourceController``
 - ``ResourceContext``
+- ``ResourceID``
 - ``ResourceFlash``
 - ``TitledView``
 - ``Controller``

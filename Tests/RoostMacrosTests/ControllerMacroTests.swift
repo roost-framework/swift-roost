@@ -1,3 +1,5 @@
+import SwiftDiagnostics
+import SwiftParser
 import SwiftSyntaxMacroExpansion
 import SwiftSyntaxMacrosGenericTestSupport
 import Testing
@@ -13,6 +15,15 @@ private func expect(_ source: String, expands expanded: String, diagnostics: [Di
     assertMacroExpansion(source, expandedSource: expanded, diagnostics: diagnostics, macroSpecs: macros) { failure in
         Issue.record(Comment(rawValue: failure.message), sourceLocation: sourceLocation)
     }
+}
+
+/// The expanded source and the diagnostics, as `error: …` or `warning: …`.
+private func expand(_ source: String) -> (source: String, diagnostics: [String]) {
+    let file = Parser.parse(source: source)
+    let context = BasicMacroExpansionContext(sourceFiles: [file: .init(moduleName: "App", fullFilePath: "App.swift")])
+    let expanded = file.expand(macroSpecs: macros, contextGenerator: { _ in context })
+    let diagnostics = context.diagnostics.map { "\($0.diagMessage.severity == .error ? "error" : "warning"): \($0.message)" }
+    return (expanded.description, diagnostics)
 }
 
 @Suite("Controller macros")
@@ -46,6 +57,124 @@ struct ControllerMacroTests {
                 message: "@Controller found no actions. An action is an instance method that takes no parameters and returns Connection.",
                 line: 1, column: 1),
         ])
+    }
+
+    @Test("A public controller's members are public, so it conforms to Controller")
+    func publicController() {
+        let result = expand("""
+            @Resource public struct BookmarkController {
+                public func read() -> Connection { conn }
+            }
+            """)
+        #expect(result.diagnostics == [])
+        for member in ["public typealias Context", "public enum Action", "public let conn", "public static func action",
+                       "public static var flash"] {
+            #expect(result.source.contains(member), "\(member)")
+        }
+    }
+
+    @Test("A controller holds no stored properties and no initializer of its own")
+    func storedState() {
+        let result = expand("""
+            @Controller struct PageController {
+                let repo: Repo
+                var visits = 0
+                static let shared = 1
+                var title: String { "Home" }
+                init(repo: Repo) { self.repo = repo }
+                func home() -> Connection { conn }
+            }
+            """)
+        #expect(result.diagnostics == [
+            "error: A controller holds no stored properties: Roost makes one for each request, with only conn. Make repo computed, or read it from conn.",
+            "error: Roost makes the controller for each request with init(_ conn:); remove this initializer.",
+        ])
+    }
+
+    @Test("An action can't be mutating")
+    func mutatingAction() {
+        let result = expand("""
+            @Controller struct PageController {
+                mutating func home() -> Connection { conn }
+            }
+            """)
+        #expect(result.diagnostics == [
+            "error: An action can't be mutating: Roost makes a new controller for each request.",
+        ])
+    }
+
+    @Test("A method named after a REST action that doesn't replace it is an error, or a warning when it takes parameters")
+    func ignoredReplacement() {
+        let result = expand("""
+            @Resource struct BookmarkController {
+                private func show() -> Connection { conn }
+                func index(page: Int) -> Connection { conn }
+                func edit() -> String { "" }
+                func delete() async throws -> Connection { conn }
+            }
+            """)
+        let clash = "action @Resource writes; to replace it, make it an instance method that isn't private and returns Connection."
+        #expect(result.diagnostics == [
+            "error: show clashes with the show \(clash)",
+            "warning: index doesn't replace @Resource's index: a replacement is an instance method that isn't private, takes no parameters, and returns Connection.",
+            "error: edit clashes with the edit \(clash)",
+        ])
+    }
+
+    @Test("A qualified Connection return type still makes an action")
+    func qualifiedConnection() {
+        let result = expand("""
+            @Controller struct PageController {
+                func home() -> Nexus.Connection { conn }
+            }
+            """)
+        #expect(result.diagnostics == [])
+        #expect(result.source.contains("case `home`"))
+    }
+
+    @Test("An action inside #if, or declared twice, is an error")
+    func unseenActions() {
+        let result = expand("""
+            @Controller struct PageController {
+                func home() -> Connection { conn }
+                func home() async -> Connection { conn }
+                #if DEBUG
+                func debug() -> Connection { conn }
+                #elseif os(Linux)
+                private func helper() -> Connection { conn }
+                #endif
+            }
+            """)
+        #expect(result.diagnostics == [
+            "error: The macro can't see debug inside #if, so it wouldn't be an action; move it out of #if.",
+            "error: home is declared more than once; an action is a single method.",
+        ])
+    }
+
+    @Test("@Resource writes each convention as a method, so a method elsewhere with its name fails to compile")
+    func conventionsAreMethods() {
+        let source = expand("@Resource struct BookmarkController { func show() -> Connection { conn } }").source
+        #expect(source.contains("func `index`() async throws -> Connection"))
+        #expect(source.contains("func `new`() throws -> Connection"))
+        #expect(!source.contains("func `show`()"))
+        #expect(source.contains("case .`show`:\n            Self(conn).`show`()"))
+    }
+
+    @Test("Titles and flash messages name a multi-word resource in words")
+    func humanNames() {
+        let source = expand("@Resource struct ReadingListController {}").source
+        for text in ["typealias Context = ReadingListsContext", "ReadingListsIndexView(readingLists: $0)",
+                     #"title: "Reading lists""#, #"title: "New Reading list""#, #"title: "Edit Reading list""#,
+                     #"created: "Reading list created""#, "ReadingListEditView.init(readingList:values:errors:)"] {
+            #expect(source.contains(text), "\(text)")
+        }
+    }
+
+    @Test("Names read as words", arguments: [
+        ("Bookmark", "Bookmark"), ("ReadingList", "Reading list"), ("HTTPLog", "HTTP log"), ("UserAPIKey", "User API key"),
+    ])
+    func words(name: String, words: String) {
+        #expect(humanize(name) == words)
     }
 
     @Test("Names are pluralized as roost-cli names generated views", arguments: [

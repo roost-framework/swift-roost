@@ -171,13 +171,108 @@ private struct PageController {
     private func helper() -> Connection { conn }
 }
 
+// A resource whose records have Int keys.
+@Schema("memos")
+private struct Memo {
+    @ID var id: Int
+    @Column var text: String
+}
+
+private final class MemoStore: @unchecked Sendable {
+    private let lock = NSLock()
+    private var memos: [Int: Memo] = [:]
+    subscript(id: Int) -> Memo? {
+        get { lock.withLock { memos[id] } }
+        set { lock.withLock { memos[id] = newValue } }
+    }
+    func insert(_ memo: Memo) -> Memo {
+        lock.withLock {
+            var memo = memo
+            memo.id = (memos.keys.max() ?? 0) + 1
+            memos[memo.id] = memo
+            return memo
+        }
+    }
+}
+
+private enum MemoStoreKey: AssignKey {
+    typealias Value = MemoStore
+}
+
+private struct MemosContext: ResourceContext {
+    typealias ID = Int
+    static let permitted = Permitted<Memo>(\.text)
+    let store: MemoStore
+
+    init(_ conn: Connection) async throws {
+        guard let store = conn[MemoStoreKey.self] else { throw NexusHTTPError(.internalServerError) }
+        self.store = store
+    }
+
+    func list() async throws -> [Memo] { [] }
+    func get(_ id: Int) async throws -> Memo {
+        guard let memo = store[id] else { throw NexusHTTPError(.notFound) }
+        return memo
+    }
+    func create(_ changes: Changes<Memo>) async throws -> Memo {
+        var memo = Memo()
+        changes.apply(to: &memo)
+        return store.insert(memo)
+    }
+    func update(_ id: Int, with changes: Changes<Memo>) async throws -> Memo {
+        var memo = try await get(id)
+        changes.apply(to: &memo)
+        store[id] = memo
+        return memo
+    }
+    func delete(_ id: Int) async throws {
+        _ = try await get(id)
+        store[id] = nil
+    }
+}
+
+private struct MemosIndexView: ESWView {
+    let memos: [Memo]
+    func render() -> String { "memos" }
+}
+
+private struct MemoShowView: ESWView {
+    let memo: Memo
+    func render() -> String { "memo \(memo.id) \(memo.text)" }
+}
+
+private struct MemoNewView: ESWView {
+    var values: [String: String] = [:]
+    var errors = ValidationErrors()
+    func render() -> String { "new memo" }
+}
+
+private struct MemoEditView: ESWView {
+    let memo: Memo
+    var values: [String: String]?
+    var errors: ValidationErrors
+    func render() -> String { "edit memo \(memo.id)" }
+}
+
+@Resource
+private struct MemoController {}
+
+/// A public controller needs public members to conform to Controller.
+@Controller
+public struct PublicController {
+    public func ping() -> Nexus.Connection { conn.text("pong") }
+}
+
 private struct ResourceApp: RoostApp {
     let store = WidgetStore()
+    let memos = MemoStore()
 
     var sessionStore: SessionStore? { MemorySessionStore() }
 
     var plugs: [Plug] {
-        [bodyParser(), methodOverride(), flashPlug(), { [store] conn in conn.assign(WidgetStoreKey.self, value: store) }]
+        [bodyParser(), methodOverride(), flashPlug(), { [store, memos] conn in
+            conn.assign(WidgetStoreKey.self, value: store).assign(MemoStoreKey.self, value: memos)
+        }]
     }
 
     var layout: HTMLLayout? {
@@ -186,6 +281,10 @@ private struct ResourceApp: RoostApp {
 
     @RouteBuilder var routes: [Route] {
         resources("/widgets", WidgetController.self)
+        POST("/widgets/:id/rename", WidgetController.self, .update)
+        POST("/widgets/:id/remove", WidgetController.self, .delete)
+        GET("/ping", PublicController.self, .ping)
+        resources("/memos", MemoController.self)
         scope("/admin") {
             resources("/gizmos", GizmoController.self)
             POST("/gizmos/:id/archive", GizmoController.self, .archive)
@@ -254,6 +353,30 @@ struct ResourceControllerTests {
         #expect(location.hasPrefix("/widgets/"))
         let deleted = try await browser.post("/" + location, form: ["_method": "DELETE"])
         #expect(deleted.header("Location") == "/widgets")
+    }
+
+    @Test("update and delete redirect to the record and the list on routes of their own")
+    func customRoutes() async throws {
+        let app = try await TestApp(ResourceApp.self)
+        let browser = app.browser()
+        let location = try #require(try await browser.post("/widgets", form: ["name": "Sprocket"]).header("Location"))
+        let renamed = try await browser.post("\(location)/rename", form: ["name": "Cog"])
+        #expect(renamed.header("Location") == location)
+        let removed = try await browser.post("\(location)/remove", form: [:])
+        #expect(removed.header("Location") == "/widgets")
+        #expect(try await app.get("/ping").text == "pong")
+    }
+
+    @Test("A context names records by its own type of key")
+    func intKeys() async throws {
+        let app = try await TestApp(ResourceApp.self)
+        let browser = app.browser()
+        let created = try await browser.post("/memos", form: ["text": "Buy milk"])
+        #expect(created.header("Location") == "/memos/1")
+        #expect(try await browser.get("/memos/1").text == "[Memo] [Memo created] memo 1 Buy milk")
+        #expect(try await browser.get("/memos/1/edit").text == "[Edit Memo] [] edit memo 1")
+        #expect(try await browser.get("/memos/one").status == .badRequest)
+        #expect(try await browser.post("/memos/1", form: ["_method": "DELETE"]).header("Location") == "/memos")
     }
 
     @Test("Another resource's id is a 404 on every action that takes one")

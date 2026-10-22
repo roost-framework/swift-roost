@@ -26,8 +26,9 @@ import Spectro
 /// The macro writes what a hand-written ``Controller`` declares: an `Action`
 /// enum with a case for each action, for routes and for `plugs`' `only:` and
 /// `except:`, and the dispatch to the methods. Roost makes the struct for each
-/// request, so it holds no other stored properties.
-@attached(member, names: named(Action), named(action), named(conn), named(init))
+/// request, so it holds no other stored properties and no initializer. The
+/// macro reads the struct's body: declare actions there, outside `#if`.
+@attached(member, names: named(Action), named(action), named(_perform), named(conn), named(init))
 @attached(extension, conformances: Controller)
 public macro Controller() = #externalMacro(module: "RoostMacros", type: "ControllerMacro")
 
@@ -57,7 +58,7 @@ public macro Controller() = #externalMacro(module: "RoostMacros", type: "Control
 ///
 /// When `create` or `update` throws ``ValidationErrors``, the action renders
 /// the new or edit view again, with what the request submitted and the
-/// errors, as a 422. Redirects follow the path the request came in on, so the
+/// errors, as a 422. Redirects are built from the request's path, so the
 /// controller works under any scope. The flash after each write comes from
 /// ``ResourceController/flash``, and a page's title from a view that conforms
 /// to ``TitledView``.
@@ -81,7 +82,11 @@ public macro Controller() = #externalMacro(module: "RoostMacros", type: "Control
 ///
 /// A convention compiles only when its view exists, so a controller without
 /// some of these views declares those actions itself, or uses ``Controller()``.
-@attached(member, names: named(Action), named(action), named(conn), named(init), named(Context))
+/// Each convention is a method of the controller, so a method of the same name
+/// elsewhere, such as in an extension, fails to compile instead of being
+/// skipped.
+@attached(member, names: named(Action), named(action), named(_perform), named(conn), named(init), named(Context), named(flash),
+                  named(index), named(new), named(create), named(show), named(edit), named(update), named(delete))
 @attached(extension, conformances: ResourceController)
 public macro Resource() = #externalMacro(module: "RoostMacros", type: "ResourceMacro")
 
@@ -110,20 +115,45 @@ public macro Resource() = #externalMacro(module: "RoostMacros", type: "ResourceM
 /// `get`, `update`, and `delete` throw `NexusHTTPError(.notFound)` for a
 /// record the request can't reach, which Roost renders as a 404. `create` and
 /// `update` throw ``ValidationErrors`` for invalid changes.
+///
+/// Records are named by `UUID` primary keys unless the context declares
+/// another ``ID``, such as `typealias ID = Int`.
 public protocol ResourceContext: Sendable {
     associatedtype Model: Schema
+    /// The type of the primary key that `:id` names.
+    associatedtype ID: ResourceID = UUID
 
     /// The fields a request may set, such as `Permitted<Bookmark>(\.title, \.url)`.
     static var permitted: Permitted<Model> { get }
 
-    /// The context for one request, such as the signed-in user's records.
-    init(_ conn: Connection) throws
+    /// The context for one request, such as the signed-in user's records. It
+    /// can load what the request's records belong to, such as the list a
+    /// nested resource's items are in.
+    init(_ conn: Connection) async throws
 
     func list() async throws -> [Model]
-    func get(_ id: UUID) async throws -> Model
+    func get(_ id: ID) async throws -> Model
     func create(_ changes: Changes<Model>) async throws -> Model
-    func update(_ id: UUID, with changes: Changes<Model>) async throws -> Model
-    func delete(_ id: UUID) async throws
+    func update(_ id: ID, with changes: Changes<Model>) async throws -> Model
+    func delete(_ id: ID) async throws
+}
+
+/// A primary key a path parameter can name: `UUID`, `Int`, or `String`.
+public protocol ResourceID: PrimaryKeyType {
+    /// The key a path parameter names, or `nil` when it names none.
+    init?(pathParameter: String)
+}
+
+extension UUID: ResourceID {
+    public init?(pathParameter: String) { self.init(uuidString: pathParameter) }
+}
+
+extension Int: ResourceID {
+    public init?(pathParameter: String) { self.init(pathParameter) }
+}
+
+extension String: ResourceID {
+    public init?(pathParameter: String) { self = pathParameter }
 }
 
 /// A controller whose REST actions follow Roost's conventions. Declare one
@@ -135,8 +165,9 @@ public protocol ResourceController: Controller {
     /// The request the action handles.
     var conn: Connection { get }
 
-    /// The flash messages after `create`, `update`, and `delete`. Default:
-    /// "Bookmark created", "Bookmark updated", and "Bookmark deleted".
+    /// The flash messages after `create`, `update`, and `delete`.
+    /// ``Resource()`` declares "Bookmark created", "Bookmark updated", and
+    /// "Bookmark deleted" unless the controller declares its own.
     static var flash: ResourceFlash { get }
 }
 
@@ -160,18 +191,16 @@ public protocol TitledView {
 }
 
 extension ResourceController {
-    public static var flash: ResourceFlash {
-        ResourceFlash(created: "\(Model.self) created", updated: "\(Model.self) updated", deleted: "\(Model.self) deleted")
-    }
-
-    /// The `:id` path parameter.
-    public var id: UUID {
-        get throws { try conn.requireParam("id") }
+    /// The record the `:id` path parameter names.
+    ///
+    /// - Throws: `NexusHTTPError(.badRequest)` when it names no record of `Context.ID`.
+    public var id: Context.ID {
+        get throws { try Self.recordID(conn) }
     }
 
     /// The request's context.
-    public var context: Context {
-        get throws { try Context(conn) }
+    nonisolated(nonsending) public var context: Context {
+        get async throws { try await Context(conn) }
     }
 }
 
@@ -179,7 +208,7 @@ extension ResourceController {
 
 // The actions @Resource writes call these, with the views it names.
 extension ResourceController {
-    public static func _index<View: ESWView>(
+    nonisolated(nonsending) public static func _index<View: ESWView>(
         _ conn: Connection, title: String, view: ([Model]) -> View
     ) async throws -> Connection where View.Output == String {
         let records = try await Context(conn).list()
@@ -192,40 +221,40 @@ extension ResourceController {
         try render(conn, view([:], ValidationErrors()), title: title)
     }
 
-    public static func _create<View: ESWView>(
-        _ conn: Connection, title: String, id: KeyPath<Model, UUID>,
+    nonisolated(nonsending) public static func _create<View: ESWView>(
+        _ conn: Connection, title: String, id: KeyPath<Model, Context.ID>,
         view: ([String: String], ValidationErrors) -> View
     ) async throws -> Connection where View.Output == String {
         do {
             let record = try await Context(conn).create(conn.permit(Context.permitted))
-            return conn.putFlash(.info, flash.created).redirect(to: path(segments(conn) + ["\(record[keyPath: id])"]))
+            return conn.putFlash(.info, flash.created).redirect(to: path(segments(conn) + [segment(record[keyPath: id])]))
         } catch let errors as ValidationErrors {
             return try render(conn, view(conn.bodyParams, errors), title: title, status: .unprocessableContent)
         }
     }
 
-    public static func _show<View: ESWView>(
+    nonisolated(nonsending) public static func _show<View: ESWView>(
         _ conn: Connection, title: String, view: (Model) -> View
     ) async throws -> Connection where View.Output == String {
-        let record = try await Context(conn).get(conn.requireParam("id"))
+        let record = try await Context(conn).get(recordID(conn))
         return try render(conn, view(record), title: title)
     }
 
-    public static func _edit<View: ESWView>(
+    nonisolated(nonsending) public static func _edit<View: ESWView>(
         _ conn: Connection, title: String, view: (Model, [String: String]?, ValidationErrors) throws -> View
     ) async throws -> Connection where View.Output == String {
-        let record = try await Context(conn).get(conn.requireParam("id"))
+        let record = try await Context(conn).get(recordID(conn))
         return try render(conn, view(record, nil, ValidationErrors()), title: title)
     }
 
-    public static func _update<View: ESWView>(
+    nonisolated(nonsending) public static func _update<View: ESWView>(
         _ conn: Connection, title: String, view: (Model, [String: String]?, ValidationErrors) throws -> View
     ) async throws -> Connection where View.Output == String {
-        let context = try Context(conn)
-        let id = try conn.requireParam("id")
+        let context = try await Context(conn)
+        let id = try recordID(conn)
         do {
             _ = try await context.update(id, with: conn.permit(Context.permitted))
-            return conn.putFlash(.info, flash.updated).redirect(to: path(segments(conn)))
+            return conn.putFlash(.info, flash.updated).redirect(to: path(segments(conn, through: id)))
         } catch let errors as ValidationErrors {
             // Loading the record keeps another owner's record a 404 when the update is invalid.
             let record = try await context.get(id)
@@ -233,9 +262,10 @@ extension ResourceController {
         }
     }
 
-    public static func _delete(_ conn: Connection) async throws -> Connection {
-        try await Context(conn).delete(conn.requireParam("id"))
-        return conn.putFlash(.info, flash.deleted).redirect(to: path(segments(conn).dropLast()))
+    nonisolated(nonsending) public static func _delete(_ conn: Connection) async throws -> Connection {
+        let id = try recordID(conn)
+        try await Context(conn).delete(id)
+        return conn.putFlash(.info, flash.deleted).redirect(to: path(segments(conn, through: id).dropLast()))
     }
 
     private static func render<View: ESWView>(
@@ -247,8 +277,29 @@ extension ResourceController {
     /// The request path's segments, which redirects are built from. The router
     /// skips empty segments, so `//bookmarks` reaches this controller, and
     /// redirecting to it as is would leave the site for a host named bookmarks.
-    private static func segments(_ conn: Connection) -> [Substring] {
-        conn.requestPath.split(separator: "/")
+    /// With `id`, they end at the record's segment, so `/bookmarks/:id/remove`
+    /// leads back to `/bookmarks/:id`.
+    private static func segments(_ conn: Connection, through id: Context.ID? = nil) -> ArraySlice<Substring> {
+        let segments = conn.requestPath.split(separator: "/")
+        guard let id, let index = segments.lastIndex(where: { segment in
+            segment.removingPercentEncoding.flatMap(Context.ID.init(pathParameter:)) == id
+        }) else { return segments[...] }
+        return segments[...index]
+    }
+
+    /// A record's key as a path segment. A `String` key can hold any
+    /// character, so everything but unreserved characters is percent-encoded.
+    private static func segment(_ id: Context.ID) -> Substring {
+        let unreserved = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
+        let text = "\(id)"
+        return Substring(text.addingPercentEncoding(withAllowedCharacters: unreserved) ?? text)
+    }
+
+    static func recordID(_ conn: Connection) throws -> Context.ID {
+        guard let id = conn.params["id"].flatMap(Context.ID.init(pathParameter:)) else {
+            throw NexusHTTPError(.badRequest, message: "Invalid id")
+        }
+        return id
     }
 
     private static func path(_ segments: some Sequence<Substring>) -> String {

@@ -18,12 +18,12 @@ public struct ControllerMacro: MemberMacro, ExtensionMacro {
         conformingTo protocols: [TypeSyntax],
         in context: some MacroExpansionContext
     ) throws -> [DeclSyntax] {
-        try requireStruct(declaration, node)
-        let actions = actionMethods(in: declaration)
-        guard !actions.isEmpty else {
-            throw DiagnosticsError(diagnostics: [Diagnostic(node: node, message: ControllerDiagnostic.noActions)])
+        guard let controller = ControllerDecl(declaration, node, resource: false, context) else { return [] }
+        guard !controller.actions.isEmpty else {
+            context.diagnose(Diagnostic(node: node, message: ControllerDiagnostic.noActions))
+            return []
         }
-        return members(actions)
+        return controller.members(controller.actions)
     }
 
     public static func expansion(
@@ -33,7 +33,9 @@ public struct ControllerMacro: MemberMacro, ExtensionMacro {
         conformingTo protocols: [TypeSyntax],
         in context: some MacroExpansionContext
     ) throws -> [ExtensionDeclSyntax] {
-        actionMethods(in: declaration).isEmpty ? [] : try conformance(of: type, to: "Controller", declaration, protocols)
+        guard let controller = ControllerDecl(declaration, node, resource: false, context, report: false),
+              !controller.actions.isEmpty else { return [] }
+        return try conformance(of: type, to: "Controller", protocols)
     }
 }
 
@@ -48,32 +50,43 @@ public struct ResourceMacro: MemberMacro, ExtensionMacro {
         conformingTo protocols: [TypeSyntax],
         in context: some MacroExpansionContext
     ) throws -> [DeclSyntax] {
-        let typeName = try requireStruct(declaration, node).name.text
-        guard let name = resourceName(typeName) else {
-            throw DiagnosticsError(diagnostics: [Diagnostic(node: node, message: ControllerDiagnostic.resourceName(typeName))])
-        }
+        guard let controller = ControllerDecl(declaration, node, resource: true, context),
+              let name = controller.resourceName else { return [] }
         let plural = pluralize(name)
         let one = lowerFirst(name)
         let many = lowerFirst(plural)
+        let human = humanize(name)
 
-        let declared = actionMethods(in: declaration)
+        // Each convention is a method of the struct, so a method of the same name
+        // anywhere else, such as in an extension, fails to compile instead of
+        // being skipped.
         let conventions: [String: String] = [
-            "index": "{ conn in try await Self._index(conn, title: \(literal(plural))) { \(plural)IndexView(\(many): $0) } }",
-            "new": "{ conn in try Self._new(conn, title: \(literal("New \(name)"))) { \(name)NewView(values: $0, errors: $1) } }",
-            "create": "{ conn in try await Self._create(conn, title: \(literal("New \(name)")), id: \\.id) { \(name)NewView(values: $0, errors: $1) } }",
-            "show": "{ conn in try await Self._show(conn, title: \(literal(name))) { \(name)ShowView(\(one): $0) } }",
-            "edit": "{ conn in try await Self._edit(conn, title: \(literal("Edit \(name)")), view: \(name)EditView.init(\(one):values:errors:)) }",
-            "update": "{ conn in try await Self._update(conn, title: \(literal("Edit \(name)")), view: \(name)EditView.init(\(one):values:errors:)) }",
-            "delete": "{ conn in try await Self._delete(conn) }",
+            "index": "try await Self._index(conn, title: \(literal(humanize(plural)))) { \(plural)IndexView(\(many): $0) }",
+            "new": "try Self._new(conn, title: \(literal("New \(human)"))) { \(name)NewView(values: $0, errors: $1) }",
+            "create": "try await Self._create(conn, title: \(literal("New \(human)")), id: \\.id) { \(name)NewView(values: $0, errors: $1) }",
+            "show": "try await Self._show(conn, title: \(literal(human))) { \(name)ShowView(\(one): $0) }",
+            "edit": "try await Self._edit(conn, title: \(literal("Edit \(human)")), view: \(name)EditView.init(\(one):values:errors:))",
+            "update": "try await Self._update(conn, title: \(literal("Edit \(human)")), view: \(name)EditView.init(\(one):values:errors:))",
+            "delete": "try await Self._delete(conn)",
         ]
+        let missing = restActions.filter { action in !controller.actions.contains { $0.name == action } }
         let rest = restActions.map { action in
-            declared.first { $0.name == action } ?? ActionMethod(name: action, call: conventions[action]!)
+            controller.actions.first { $0.name == action }
+                ?? ActionMethod(name: action, call: action == "new" ? "try Self(conn).`new`()" : "try await Self(conn).`\(action)`()")
         }
-        let custom = declared.filter { !restActions.contains($0.name) }
+        let custom = controller.actions.filter { !restActions.contains($0.name) }
 
-        var decls = members(rest + custom)
-        if !declaresType(named: "Context", in: declaration) {
-            decls.insert("typealias Context = \(raw: plural)Context", at: 0)
+        var decls = controller.members(rest + custom)
+        for action in missing {
+            let effects = action == "new" ? "throws" : "async throws"
+            decls.append("func `\(raw: action)`() \(raw: effects) -> Connection {\n\(raw: conventions[action]!)\n}")
+        }
+        if !controller.declares("Context") {
+            decls.insert("\(raw: controller.access)typealias Context = \(raw: plural)Context", at: 0)
+        }
+        if !controller.declares("flash") {
+            let flash = ["created", "updated", "deleted"].map { "\($0): \(literal("\(human) \($0)"))" }.joined(separator: ", ")
+            decls.append("\(raw: controller.access)static var flash: ResourceFlash { ResourceFlash(\(raw: flash)) }")
         }
         return decls
     }
@@ -85,14 +98,8 @@ public struct ResourceMacro: MemberMacro, ExtensionMacro {
         conformingTo protocols: [TypeSyntax],
         in context: some MacroExpansionContext
     ) throws -> [ExtensionDeclSyntax] {
-        guard let structDecl = declaration.as(StructDeclSyntax.self), resourceName(structDecl.name.text) != nil else { return [] }
-        return try conformance(of: type, to: "ResourceController", declaration, protocols)
-    }
-
-    /// `Bookmark` for `BookmarkController`.
-    static func resourceName(_ typeName: String) -> String? {
-        guard typeName.hasSuffix("Controller"), typeName.count > "Controller".count else { return nil }
-        return String(typeName.dropLast("Controller".count))
+        guard ControllerDecl(declaration, node, resource: true, context, report: false) != nil else { return [] }
+        return try conformance(of: type, to: "ResourceController", protocols)
     }
 }
 
@@ -100,64 +107,155 @@ public struct ResourceMacro: MemberMacro, ExtensionMacro {
 
 struct ActionMethod {
     let name: String
-    /// The closure that runs the method on a controller made for the request.
+    /// The expression `_perform` runs for the action, on a controller made for the request.
     let call: String
 }
 
-/// The struct's instance methods that take no parameters and return
-/// `Connection`, except private ones, in declaration order.
-func actionMethods(in declaration: some DeclGroupSyntax) -> [ActionMethod] {
-    declaration.memberBlock.members.compactMap { member in
-        guard let function = member.decl.as(FunctionDeclSyntax.self) else { return nil }
-        let modifiers = function.modifiers.map(\.name.tokenKind)
+/// What the macros read from the struct they're attached to. Creating one
+/// reports the struct's problems, and fails when any is an error, so neither
+/// role expands a struct that can't compile.
+struct ControllerDecl {
+    let declaration: StructDeclSyntax
+    /// `public ` or `package ` when the struct is, so its conformance's members can be too.
+    let access: String
+    /// The struct's instance methods that take no parameters and return a
+    /// `Connection`, except private ones, in declaration order.
+    let actions: [ActionMethod]
+    /// `Bookmark` for `BookmarkController`.
+    let resourceName: String?
+
+    /// - Parameter report: Whether to report problems to `context`. Only the
+    ///   member role reports them, so each appears once.
+    init?(
+        _ declaration: some DeclGroupSyntax, _ node: AttributeSyntax, resource: Bool,
+        _ context: some MacroExpansionContext, report: Bool = true
+    ) {
+        var diagnostics: [Diagnostic] = []
+        defer { if report { diagnostics.forEach(context.diagnose) } }
+        guard let structDecl = declaration.as(StructDeclSyntax.self) else {
+            diagnostics.append(Diagnostic(node: node, message: ControllerDiagnostic.notStruct))
+            return nil
+        }
+        self.declaration = structDecl
+        access = structDecl.modifiers.first { ["public", "package"].contains($0.name.text) }.map { "\($0.name.text) " } ?? ""
+
+        let typeName = structDecl.name.text
+        resourceName = typeName.hasSuffix("Controller") && typeName.count > "Controller".count
+            ? String(typeName.dropLast("Controller".count)) : nil
+        if resource && resourceName == nil {
+            diagnostics.append(Diagnostic(node: node, message: ControllerDiagnostic.resourceName(typeName)))
+        }
+
+        var actions: [ActionMethod] = []
+        var others: [FunctionDeclSyntax] = []
+        for function in structDecl.memberBlock.members.flatMap(\.conditionalFunctions) where function.isAction {
+            diagnostics.append(Diagnostic(node: function.name, message: ControllerDiagnostic.conditionalAction(function.actionName)))
+        }
+        for member in structDecl.memberBlock.members {
+            if let variable = member.decl.as(VariableDeclSyntax.self), !variable.isStatic,
+               let stored = variable.bindings.first(where: { $0.accessorBlock == nil && $0.initializer == nil }) {
+                diagnostics.append(Diagnostic(node: variable, message: ControllerDiagnostic.storedProperty(stored.pattern.trimmedDescription)))
+            } else if let initializer = member.decl.as(InitializerDeclSyntax.self) {
+                diagnostics.append(Diagnostic(node: initializer.initKeyword, message: ControllerDiagnostic.initializer))
+            } else if let function = member.decl.as(FunctionDeclSyntax.self) {
+                guard function.isAction else {
+                    others.append(function)
+                    continue
+                }
+                if function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.mutating) }) {
+                    diagnostics.append(Diagnostic(node: function.name, message: ControllerDiagnostic.mutatingAction))
+                }
+                if actions.contains(where: { $0.name == function.actionName }) {
+                    diagnostics.append(Diagnostic(node: function.name, message: ControllerDiagnostic.duplicateAction(function.actionName)))
+                }
+                actions.append(ActionMethod(function))
+            }
+        }
+        self.actions = actions
+
+        if resource {
+            for function in others where ResourceMacro.restActions.contains(function.actionName)
+                && !actions.contains(where: { $0.name == function.actionName }) {
+                // Without parameters, the method would clash with the convention's.
+                let message: ControllerDiagnostic = function.signature.parameterClause.parameters.isEmpty
+                    ? .clashingConvention(function.actionName) : .ignoredReplacement(function.actionName)
+                diagnostics.append(Diagnostic(node: function.name, message: message))
+            }
+        }
+        if diagnostics.contains(where: { $0.diagMessage.severity == .error }) { return nil }
+    }
+
+    func declares(_ name: String) -> Bool {
+        declaration.memberBlock.members.contains { member in
+            let decl = member.decl
+            return decl.as(TypeAliasDeclSyntax.self)?.name.text == name
+                || decl.as(StructDeclSyntax.self)?.name.text == name
+                || decl.as(ClassDeclSyntax.self)?.name.text == name
+                || decl.as(EnumDeclSyntax.self)?.name.text == name
+                || decl.as(VariableDeclSyntax.self)?.bindings.contains { $0.pattern.trimmedDescription == name } == true
+        }
+    }
+
+    /// The action enum, the dispatch `Controller` requires, and the connection
+    /// each action reads.
+    ///
+    /// `_perform` is async and a member of the struct, so it calls the action
+    /// in the struct's isolation, such as the main actor's when the module
+    /// isolates its code to it by default, and its `await` is never unneeded.
+    func members(_ actions: [ActionMethod]) -> [DeclSyntax] {
+        let cases = actions.map { "case `\($0.name)`" }.joined(separator: "\n")
+        let dispatch = actions.map { "case .`\($0.name)`: \($0.call)" }.joined(separator: "\n")
+        return [
+            "\(raw: access)enum Action: String, ControllerAction {\n\(raw: cases)\n}",
+            "\(raw: access)let conn: Connection",
+            "init(_ conn: Connection) { self.conn = conn }",
+            "\(raw: access)static func action(_ action: Action) -> Plug {\n{ conn in try await _perform(action, conn) }\n}",
+            "private static func _perform(_ action: Action, _ conn: Connection) async throws -> Connection {\nswitch action {\n\(raw: dispatch)\n}\n}",
+        ]
+    }
+}
+
+extension FunctionDeclSyntax {
+    var actionName: String { name.text.filter { $0 != "`" } }
+
+    /// An instance method that isn't private, takes no parameters, and returns `Connection`.
+    var isAction: Bool {
         let excluded: [TokenKind] = [.keyword(.static), .keyword(.class), .keyword(.private), .keyword(.fileprivate)]
-        guard !modifiers.contains(where: excluded.contains),
-              function.genericParameterClause == nil,
-              function.signature.parameterClause.parameters.isEmpty,
-              function.signature.returnClause?.type.trimmedDescription == "Connection" else { return nil }
-        let name = function.name.text.filter { $0 != "`" }
+        return !modifiers.contains { excluded.contains($0.name.tokenKind) }
+            && genericParameterClause == nil
+            && signature.parameterClause.parameters.isEmpty
+            && ["Connection", "Nexus.Connection"].contains(signature.returnClause?.type.trimmedDescription)
+    }
+}
+
+extension MemberBlockItemSyntax {
+    /// The functions inside an `#if` member, in every clause.
+    var conditionalFunctions: [FunctionDeclSyntax] {
+        guard let ifConfig = decl.as(IfConfigDeclSyntax.self) else { return [] }
+        return ifConfig.clauses.flatMap { clause -> [FunctionDeclSyntax] in
+            guard let members = clause.elements?.as(MemberBlockItemListSyntax.self) else { return [] }
+            return members.flatMap { member in
+                (member.decl.as(FunctionDeclSyntax.self).map { [$0] } ?? []) + member.conditionalFunctions
+            }
+        }
+    }
+}
+
+extension VariableDeclSyntax {
+    var isStatic: Bool { modifiers.contains { [.keyword(.static), .keyword(.class)].contains($0.name.tokenKind) } }
+}
+
+extension ActionMethod {
+    init(_ function: FunctionDeclSyntax) {
         let effects = function.signature.effectSpecifiers
         let marks = (effects?.throwsClause != nil ? "try " : "") + (effects?.asyncSpecifier != nil ? "await " : "")
-        return ActionMethod(name: name, call: "{ conn in \(marks)Self(conn).`\(name)`() }")
+        self.init(name: function.actionName, call: "\(marks)Self(conn).`\(function.actionName)`()")
     }
 }
 
-/// The action enum, the dispatch `Controller` requires, and the connection
-/// each action reads.
-func members(_ actions: [ActionMethod]) -> [DeclSyntax] {
-    let cases = actions.map { "case `\($0.name)`" }.joined(separator: "\n")
-    let dispatch = actions.map { "case .`\($0.name)`: \($0.call)" }.joined(separator: "\n")
-    return [
-        "enum Action: String, ControllerAction {\n\(raw: cases)\n}",
-        "let conn: Connection",
-        "init(_ conn: Connection) { self.conn = conn }",
-        "static func action(_ action: Action) -> Plug {\nswitch action {\n\(raw: dispatch)\n}\n}",
-    ]
-}
-
-func conformance(
-    of type: some TypeSyntaxProtocol, to name: String, _ declaration: some DeclGroupSyntax, _ protocols: [TypeSyntax]
-) throws -> [ExtensionDeclSyntax] {
-    guard !protocols.isEmpty, declaration.is(StructDeclSyntax.self) else { return [] }
+func conformance(of type: some TypeSyntaxProtocol, to name: String, _ protocols: [TypeSyntax]) throws -> [ExtensionDeclSyntax] {
+    guard !protocols.isEmpty else { return [] }
     return [try ExtensionDeclSyntax("extension \(type.trimmed): \(raw: name) {}")]
-}
-
-@discardableResult
-func requireStruct(_ declaration: some DeclGroupSyntax, _ node: AttributeSyntax) throws -> StructDeclSyntax {
-    guard let structDecl = declaration.as(StructDeclSyntax.self) else {
-        throw DiagnosticsError(diagnostics: [Diagnostic(node: node, message: ControllerDiagnostic.notStruct)])
-    }
-    return structDecl
-}
-
-func declaresType(named name: String, in declaration: some DeclGroupSyntax) -> Bool {
-    declaration.memberBlock.members.contains { member in
-        let decl = member.decl
-        return decl.as(TypeAliasDeclSyntax.self)?.name.text == name
-            || decl.as(StructDeclSyntax.self)?.name.text == name
-            || decl.as(ClassDeclSyntax.self)?.name.text == name
-            || decl.as(EnumDeclSyntax.self)?.name.text == name
-    }
 }
 
 func literal(_ text: String) -> String {
@@ -165,7 +263,8 @@ func literal(_ text: String) -> String {
 }
 
 enum ControllerDiagnostic: DiagnosticMessage {
-    case notStruct, noActions, resourceName(String)
+    case notStruct, noActions, resourceName(String), storedProperty(String), initializer, mutatingAction
+    case duplicateAction(String), conditionalAction(String), clashingConvention(String), ignoredReplacement(String)
 
     var message: String {
         switch self {
@@ -175,11 +274,42 @@ enum ControllerDiagnostic: DiagnosticMessage {
             "@Controller found no actions. An action is an instance method that takes no parameters and returns Connection."
         case .resourceName(let name):
             "@Resource names a resource after its controller, such as BookmarkController for Bookmark; rename \(name) to end in Controller."
+        case .storedProperty(let name):
+            "A controller holds no stored properties: Roost makes one for each request, with only conn. Make \(name) computed, or read it from conn."
+        case .initializer:
+            "Roost makes the controller for each request with init(_ conn:); remove this initializer."
+        case .mutatingAction:
+            "An action can't be mutating: Roost makes a new controller for each request."
+        case .duplicateAction(let name):
+            "\(name) is declared more than once; an action is a single method."
+        case .conditionalAction(let name):
+            "The macro can't see \(name) inside #if, so it wouldn't be an action; move it out of #if."
+        case .clashingConvention(let action):
+            "\(action) clashes with the \(action) action @Resource writes; to replace it, make it an instance method that isn't private and returns Connection."
+        case .ignoredReplacement(let action):
+            "\(action) doesn't replace @Resource's \(action): a replacement is an instance method that isn't private, takes no parameters, and returns Connection."
         }
     }
 
-    var diagnosticID: MessageID { MessageID(domain: "RoostMacros", id: "\(self)") }
-    var severity: DiagnosticSeverity { .error }
+    var diagnosticID: MessageID {
+        let id = switch self {
+        case .notStruct: "notStruct"
+        case .noActions: "noActions"
+        case .resourceName: "resourceName"
+        case .storedProperty: "storedProperty"
+        case .initializer: "initializer"
+        case .mutatingAction: "mutatingAction"
+        case .duplicateAction: "duplicateAction"
+        case .conditionalAction: "conditionalAction"
+        case .clashingConvention: "clashingConvention"
+        case .ignoredReplacement: "ignoredReplacement"
+        }
+        return MessageID(domain: "RoostMacros", id: id)
+    }
+
+    var severity: DiagnosticSeverity {
+        if case .ignoredReplacement = self { .warning } else { .error }
+    }
 }
 
 // MARK: - Names
@@ -219,4 +349,23 @@ func pluralize(_ word: String) -> String {
 
 func lowerFirst(_ word: String) -> String {
     word.prefix(1).lowercased() + word.dropFirst()
+}
+
+/// A type name as words, as Phoenix's `human_singular`: `ReadingList` reads
+/// "Reading list", and an acronym keeps its case, so `HTTPLog` reads "HTTP log".
+func humanize(_ name: String) -> String {
+    var words: [String] = []
+    let characters = Array(name)
+    for (index, character) in characters.enumerated() {
+        let previous = index > 0 ? characters[index - 1] : nil
+        let next = index + 1 < characters.count ? characters[index + 1] : nil
+        let startsWord = character.isUppercase && previous.map {
+            $0.isLowercase || ($0.isUppercase && next?.isLowercase == true)
+        } == true
+        if words.isEmpty || startsWord { words.append("") }
+        words[words.count - 1].append(character)
+    }
+    return words.enumerated().map { index, word in
+        index == 0 || (word.count > 1 && word == word.uppercased()) ? word : word.lowercased()
+    }.joined(separator: " ")
 }
