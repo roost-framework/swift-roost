@@ -19,8 +19,8 @@
 - The macros report a controller they can't serve at compile time: stored
   properties, an initializer, a mutating action, an action inside `#if` or
   declared twice, and a method named after a REST action that doesn't replace
-  it. They work in modules whose code is isolated to the main actor by
-  default.
+  it. In a module whose code is isolated to the main actor by default, the
+  actions run on the main actor, and a `nonisolated` app routes to them.
 - A view that conforms to `TitledView` names its page: `conn.render(view)`
   without a `title:` uses it. `render`'s `title` is now optional; passing a
   string works as before.

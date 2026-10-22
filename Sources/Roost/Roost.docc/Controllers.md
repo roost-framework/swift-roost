@@ -51,6 +51,11 @@ controller plugs name, such as `.home`, so a route to a method that doesn't
 exist fails to compile. It reads the struct's body, so declare actions there,
 outside `#if`, rather than in an extension.
 
+In a module that isolates its code to the main actor by default, the actions
+run on the main actor, and routes reach them from any isolation. Declare the
+app `nonisolated struct`, and mark a controller's `static let plugs` and
+`static let flash` `nonisolated`.
+
 ### Serve a resource by convention
 
 A controller for a resource's seven REST actions can be empty. Mark it with
@@ -122,9 +127,11 @@ title; otherwise the page is titled after the resource, such as "Edit Recipe".
 A convention compiles only when its view exists, so a resource without some of
 the views declares those actions itself.
 
-Each convention is a method of the controller, so a method of the same name in
-an extension, or one that can't replace it, such as a private `show()`, fails
-to compile instead of being skipped.
+Each convention is a method of the controller, so a method of the same name
+that can't replace it, such as a private `show()` in the struct or a `show()`
+in an extension, fails to compile instead of being skipped. A private method
+in an extension in another file is the exception: it compiles next to the
+convention without replacing it.
 
 ### Write a controller by hand
 

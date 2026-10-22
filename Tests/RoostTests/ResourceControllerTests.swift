@@ -257,6 +257,59 @@ private struct MemoEditView: ESWView {
 @Resource
 private struct MemoController {}
 
+// A resource whose records have String keys, chosen by whoever creates them.
+@Schema("labels")
+private struct Label {
+    @ID var id: String
+}
+
+private struct LabelsContext: ResourceContext {
+    typealias ID = String
+    static let permitted = Permitted<Label>(\.id)
+    init(_ conn: Connection) async throws {}
+    func list() async throws -> [Label] { [] }
+    func get(_ id: String) async throws -> Label { Self.label(id) }
+    func create(_ changes: Changes<Label>) async throws -> Label {
+        var label = Label()
+        changes.apply(to: &label)
+        return label
+    }
+    func update(_ id: String, with changes: Changes<Label>) async throws -> Label { Self.label(id) }
+
+    private static func label(_ id: String) -> Label {
+        var label = Label()
+        label.id = id
+        return label
+    }
+    func delete(_ id: String) async throws {}
+}
+
+private struct LabelsIndexView: ESWView {
+    let labels: [Label]
+    func render() -> String { "labels" }
+}
+
+private struct LabelShowView: ESWView {
+    let label: Label
+    func render() -> String { "label \(label.id)" }
+}
+
+private struct LabelNewView: ESWView {
+    var values: [String: String] = [:]
+    var errors = ValidationErrors()
+    func render() -> String { "new label" }
+}
+
+private struct LabelEditView: ESWView {
+    let label: Label
+    var values: [String: String]?
+    var errors: ValidationErrors
+    func render() -> String { "edit label" }
+}
+
+@Resource
+private struct LabelController {}
+
 /// A public controller needs public members to conform to Controller.
 @Controller
 public struct PublicController {
@@ -285,6 +338,9 @@ private struct ResourceApp: RoostApp {
         POST("/widgets/:id/remove", WidgetController.self, .delete)
         GET("/ping", PublicController.self, .ping)
         resources("/memos", MemoController.self)
+        POST("/memos/:id/2", MemoController.self, .update)
+        DELETE("/memos/:id/2", MemoController.self, .delete)
+        resources("/labels", LabelController.self)
         scope("/admin") {
             resources("/gizmos", GizmoController.self)
             POST("/gizmos/:id/archive", GizmoController.self, .archive)
@@ -377,6 +433,26 @@ struct ResourceControllerTests {
         #expect(try await browser.get("/memos/1/edit").text == "[Edit Memo] [] edit memo 1")
         #expect(try await browser.get("/memos/one").status == .badRequest)
         #expect(try await browser.post("/memos/1", form: ["_method": "DELETE"]).header("Location") == "/memos")
+    }
+
+    @Test("Redirects find the record's key where the route puts :id, whatever its value")
+    func keyPosition() async throws {
+        let app = try await TestApp(ResourceApp.self)
+        let browser = app.browser()
+        _ = try await browser.post("/memos", form: ["text": "one"])
+        _ = try await browser.post("/memos", form: ["text": "two"])
+        #expect(try await browser.post("/memos/2/2", form: ["text": "Two"]).header("Location") == "/memos/2")
+        #expect(try await browser.request(method: .delete, path: "/memos/2/2").header("Location") == "/memos")
+    }
+
+    @Test("A String key is a single path segment in redirects")
+    func stringKeys() async throws {
+        let app = try await TestApp(ResourceApp.self)
+        let browser = app.browser()
+        #expect(try await browser.post("/labels", form: ["id": "a b/c?d"]).header("Location") == "/labels/a%20b%2Fc%3Fd")
+        #expect(try await browser.post("/labels", form: ["id": ".."]).header("Location") == "/labels")
+        #expect(try await browser.post("/labels", form: ["id": "."]).header("Location") == "/labels")
+        #expect(try await browser.get("/labels/a%20b").text == "[Label] [Label created] label a b")
     }
 
     @Test("Another resource's id is a 404 on every action that takes one")

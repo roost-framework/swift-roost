@@ -86,7 +86,7 @@ public struct ResourceMacro: MemberMacro, ExtensionMacro {
         }
         if !controller.declares("flash") {
             let flash = ["created", "updated", "deleted"].map { "\($0): \(literal("\(human) \($0)"))" }.joined(separator: ", ")
-            decls.append("\(raw: controller.access)static var flash: ResourceFlash { ResourceFlash(\(raw: flash)) }")
+            decls.append("\(raw: controller.access)nonisolated static var flash: ResourceFlash { ResourceFlash(\(raw: flash)) }")
         }
         return decls
     }
@@ -177,9 +177,13 @@ struct ControllerDecl {
             for function in others where ResourceMacro.restActions.contains(function.actionName)
                 && !actions.contains(where: { $0.name == function.actionName }) {
                 // Without parameters, the method would clash with the convention's.
-                let message: ControllerDiagnostic = function.signature.parameterClause.parameters.isEmpty
-                    ? .clashingConvention(function.actionName) : .ignoredReplacement(function.actionName)
-                diagnostics.append(Diagnostic(node: function.name, message: message))
+                // With them, it's a helper, unless it returns a Connection like a
+                // hand-written action such as `static func show(_ conn:)`.
+                if function.signature.parameterClause.parameters.isEmpty {
+                    diagnostics.append(Diagnostic(node: function.name, message: ControllerDiagnostic.clashingConvention(function.actionName)))
+                } else if function.returnsConnection {
+                    diagnostics.append(Diagnostic(node: function.name, message: ControllerDiagnostic.ignoredReplacement(function.actionName)))
+                }
             }
         }
         if diagnostics.contains(where: { $0.diagMessage.severity == .error }) { return nil }
@@ -209,7 +213,7 @@ struct ControllerDecl {
             "\(raw: access)enum Action: String, ControllerAction {\n\(raw: cases)\n}",
             "\(raw: access)let conn: Connection",
             "init(_ conn: Connection) { self.conn = conn }",
-            "\(raw: access)static func action(_ action: Action) -> Plug {\n{ conn in try await _perform(action, conn) }\n}",
+            "\(raw: access)nonisolated static func action(_ action: Action) -> Plug {\n{ conn in try await _perform(action, conn) }\n}",
             "private static func _perform(_ action: Action, _ conn: Connection) async throws -> Connection {\nswitch action {\n\(raw: dispatch)\n}\n}",
         ]
     }
@@ -224,7 +228,11 @@ extension FunctionDeclSyntax {
         return !modifiers.contains { excluded.contains($0.name.tokenKind) }
             && genericParameterClause == nil
             && signature.parameterClause.parameters.isEmpty
-            && ["Connection", "Nexus.Connection"].contains(signature.returnClause?.type.trimmedDescription)
+            && returnsConnection
+    }
+
+    var returnsConnection: Bool {
+        ["Connection", "Nexus.Connection"].contains(signature.returnClause?.type.trimmedDescription)
     }
 }
 
@@ -253,9 +261,13 @@ extension ActionMethod {
     }
 }
 
+/// A nonisolated conformance, so routes can use it from any isolation, even
+/// when the module isolates the struct to the main actor by default. Its
+/// members that witness requirements are nonisolated too, and `_perform`
+/// still runs the actions in the struct's isolation.
 func conformance(of type: some TypeSyntaxProtocol, to name: String, _ protocols: [TypeSyntax]) throws -> [ExtensionDeclSyntax] {
     guard !protocols.isEmpty else { return [] }
-    return [try ExtensionDeclSyntax("extension \(type.trimmed): \(raw: name) {}")]
+    return [try ExtensionDeclSyntax("extension \(type.trimmed): nonisolated \(raw: name) {}")]
 }
 
 func literal(_ text: String) -> String {

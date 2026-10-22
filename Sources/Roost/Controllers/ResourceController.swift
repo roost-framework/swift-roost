@@ -83,8 +83,8 @@ public macro Controller() = #externalMacro(module: "RoostMacros", type: "Control
 /// A convention compiles only when its view exists, so a controller without
 /// some of these views declares those actions itself, or uses ``Controller()``.
 /// Each convention is a method of the controller, so a method of the same name
-/// elsewhere, such as in an extension, fails to compile instead of being
-/// skipped.
+/// that can't replace it, such as a private `show()` in the struct or a
+/// `show()` in an extension, fails to compile instead of being skipped.
 @attached(member, names: named(Action), named(action), named(_perform), named(conn), named(init), named(Context), named(flash),
                   named(index), named(new), named(create), named(show), named(edit), named(update), named(delete))
 @attached(extension, conformances: ResourceController)
@@ -227,7 +227,7 @@ extension ResourceController {
     ) async throws -> Connection where View.Output == String {
         do {
             let record = try await Context(conn).create(conn.permit(Context.permitted))
-            return conn.putFlash(.info, flash.created).redirect(to: path(segments(conn) + [segment(record[keyPath: id])]))
+            return conn.putFlash(.info, flash.created).redirect(to: path(segments(conn) + segment(record[keyPath: id])))
         } catch let errors as ValidationErrors {
             return try render(conn, view(conn.bodyParams, errors), title: title, status: .unprocessableContent)
         }
@@ -254,7 +254,7 @@ extension ResourceController {
         let id = try recordID(conn)
         do {
             _ = try await context.update(id, with: conn.permit(Context.permitted))
-            return conn.putFlash(.info, flash.updated).redirect(to: path(segments(conn, through: id)))
+            return conn.putFlash(.info, flash.updated).redirect(to: path(recordSegments(conn)))
         } catch let errors as ValidationErrors {
             // Loading the record keeps another owner's record a 404 when the update is invalid.
             let record = try await context.get(id)
@@ -265,7 +265,7 @@ extension ResourceController {
     nonisolated(nonsending) public static func _delete(_ conn: Connection) async throws -> Connection {
         let id = try recordID(conn)
         try await Context(conn).delete(id)
-        return conn.putFlash(.info, flash.deleted).redirect(to: path(segments(conn, through: id).dropLast()))
+        return conn.putFlash(.info, flash.deleted).redirect(to: path(recordSegments(conn).dropLast()))
     }
 
     private static func render<View: ESWView>(
@@ -277,22 +277,29 @@ extension ResourceController {
     /// The request path's segments, which redirects are built from. The router
     /// skips empty segments, so `//bookmarks` reaches this controller, and
     /// redirecting to it as is would leave the site for a host named bookmarks.
-    /// With `id`, they end at the record's segment, so `/bookmarks/:id/remove`
-    /// leads back to `/bookmarks/:id`.
-    private static func segments(_ conn: Connection, through id: Context.ID? = nil) -> ArraySlice<Substring> {
-        let segments = conn.requestPath.split(separator: "/")
-        guard let id, let index = segments.lastIndex(where: { segment in
-            segment.removingPercentEncoding.flatMap(Context.ID.init(pathParameter:)) == id
-        }) else { return segments[...] }
+    private static func segments(_ conn: Connection) -> [Substring] {
+        conn.requestPath.split(separator: "/")
+    }
+
+    /// The request path's segments up to the record's key, which sits where
+    /// the route's pattern puts `:id`, so `/bookmarks/:id/remove` leads back
+    /// to `/bookmarks/:id` whatever the key is.
+    private static func recordSegments(_ conn: Connection) -> ArraySlice<Substring> {
+        let segments = segments(conn)
+        guard let index = conn.matchedRoute.pattern?.split(separator: "/").firstIndex(of: ":id"),
+              index < segments.count else { return segments[...] }
         return segments[...index]
     }
 
     /// A record's key as a path segment. A `String` key can hold any
-    /// character, so everything but unreserved characters is percent-encoded.
-    private static func segment(_ id: Context.ID) -> Substring {
-        let unreserved = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
+    /// character, so everything but unreserved characters is percent-encoded,
+    /// and `.` and `..`, which a browser resolves as dot segments, name no
+    /// segment, so the redirect goes to the list.
+    private static func segment(_ id: Context.ID) -> [Substring] {
         let text = "\(id)"
-        return Substring(text.addingPercentEncoding(withAllowedCharacters: unreserved) ?? text)
+        guard text != ".", text != ".." else { return [] }
+        let unreserved = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
+        return [Substring(text.addingPercentEncoding(withAllowedCharacters: unreserved) ?? text)]
     }
 
     static func recordID(_ conn: Connection) throws -> Context.ID {

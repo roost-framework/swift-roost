@@ -67,8 +67,8 @@ struct ControllerMacroTests {
             }
             """)
         #expect(result.diagnostics == [])
-        for member in ["public typealias Context", "public enum Action", "public let conn", "public static func action",
-                       "public static var flash"] {
+        for member in ["public typealias Context", "public enum Action", "public let conn", "public nonisolated static func action",
+                       "public nonisolated static var flash", "extension BookmarkController: nonisolated ResourceController"] {
             #expect(result.source.contains(member), "\(member)")
         }
     }
@@ -109,6 +109,7 @@ struct ControllerMacroTests {
             @Resource struct BookmarkController {
                 private func show() -> Connection { conn }
                 func index(page: Int) -> Connection { conn }
+                func show(_ note: String) -> String { note }
                 func edit() -> String { "" }
                 func delete() async throws -> Connection { conn }
             }
