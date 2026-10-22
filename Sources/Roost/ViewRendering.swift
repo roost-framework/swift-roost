@@ -29,9 +29,13 @@ extension Connection {
     /// Renders a typed view and the application's layout in one request scope.
     /// Forms use the existing middleware token. A misconfigured form rejects the
     /// entire response instead of emitting an unprotected form or empty token.
+    ///
+    /// Without a `title`, the layout gets the view's own when it conforms to
+    /// ``TitledView``, and an empty one otherwise.
     public func render<View: ESWView>(
-        _ view: View, title: String = "", status: HTTPResponse.Status = .ok
+        _ view: View, title: String? = nil, status: HTTPResponse.Status = .ok
     ) throws -> Connection where View.Output == String {
+        let title = title ?? (view as? any TitledView)?.title ?? ""
         let context = FormRenderContext(connection: self)
         let rendered = FormRenderContext.$current.withValue(context) {
             let content = view.render()

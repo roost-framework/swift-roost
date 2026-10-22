@@ -1,0 +1,257 @@
+import ESW
+import Foundation
+import HTTPTypes
+import Nexus
+import Spectro
+
+// MARK: - Macros
+
+/// Makes a struct's methods its actions, like a Rails controller.
+///
+/// Each instance method that takes no parameters and returns a `Connection`
+/// is an action, named after the method, and reads the request from `conn`.
+/// Private and static methods aren't actions.
+///
+/// ```swift
+/// @Controller
+/// struct PageController {
+///     func home() throws -> Connection {
+///         try conn.render(HomeView())
+///     }
+/// }
+///
+/// GET("/", PageController.self, .home)
+/// ```
+///
+/// The macro writes what a hand-written ``Controller`` declares: an `Action`
+/// enum with a case for each action, for routes and for `plugs`' `only:` and
+/// `except:`, and the dispatch to the methods. Roost makes the struct for each
+/// request, so it holds no other stored properties.
+@attached(member, names: named(Action), named(action), named(conn), named(init))
+@attached(extension, conformances: Controller)
+public macro Controller() = #externalMacro(module: "RoostMacros", type: "ControllerMacro")
+
+/// Gives a controller the seven REST actions by convention, like a Rails
+/// scaffold that writes no code.
+///
+/// The controller is named after its resource: `BookmarkController` serves
+/// bookmarks through `BookmarksContext`, a ``ResourceContext``, and renders
+/// the views roost-cli generates.
+///
+/// ```swift
+/// @Resource
+/// struct BookmarkController {}
+///
+/// resources("/bookmarks", BookmarkController.self)
+/// ```
+///
+/// | Action   | Does                                                                                   |
+/// |----------|----------------------------------------------------------------------------------------|
+/// | `index`  | Renders `BookmarksIndexView(bookmarks:)` with the context's `list()`                   |
+/// | `new`    | Renders `BookmarkNewView(values:errors:)`                                              |
+/// | `create` | Creates from the permitted fields, then redirects to the new record                    |
+/// | `show`   | Renders `BookmarkShowView(bookmark:)` with the record of `:id`                         |
+/// | `edit`   | Renders `BookmarkEditView(bookmark:values:errors:)` with `values: nil`                 |
+/// | `update` | Updates the record from the permitted fields, then redirects to it                     |
+/// | `delete` | Deletes the record, then redirects to the list                                         |
+///
+/// When `create` or `update` throws ``ValidationErrors``, the action renders
+/// the new or edit view again, with what the request submitted and the
+/// errors, as a 422. Redirects follow the path the request came in on, so the
+/// controller works under any scope. The flash after each write comes from
+/// ``ResourceController/flash``, and a page's title from a view that conforms
+/// to ``TitledView``.
+///
+/// Declare a method to replace a convention, and any other method to add an
+/// action, as with ``Controller()``. A method can read `id`, the `:id` path
+/// parameter, and `context`, the request's ``ResourceContext``:
+///
+/// ```swift
+/// @Resource
+/// struct BookmarkController {
+///     typealias Context = ReadingQueue  // instead of BookmarksContext
+///     static let flash = ResourceFlash(created: "Link saved", updated: "Changes saved", deleted: "Link removed")
+///
+///     func read() async throws -> Connection {
+///         try await context.markRead(id)
+///         return conn.redirect(to: "/bookmarks")
+///     }
+/// }
+/// ```
+///
+/// A convention compiles only when its view exists, so a controller without
+/// some of these views declares those actions itself, or uses ``Controller()``.
+@attached(member, names: named(Action), named(action), named(conn), named(init), named(Context))
+@attached(extension, conformances: ResourceController)
+public macro Resource() = #externalMacro(module: "RoostMacros", type: "ResourceMacro")
+
+// MARK: - Resources
+
+/// Where a ``Resource()`` controller reads and writes its records, like a
+/// Phoenix context.
+///
+/// ```swift
+/// struct BookmarksContext: ResourceContext {
+///     static let permitted = Permitted<Bookmark>(\.title, \.url)
+///     let bookmarks: ScopedRepo<Bookmark, UUID>
+///
+///     init(_ conn: Connection) throws {
+///         bookmarks = try conn.repo().scoped(\Bookmark.userId, to: conn.requireScope(ReaderScope.self).userID)
+///     }
+///
+///     func list() async throws -> [Bookmark] { try await bookmarks.query().all() }
+///     func get(_ id: UUID) async throws -> Bookmark { try await bookmarks.get(id) }
+///     func create(_ changes: Changes<Bookmark>) async throws -> Bookmark { try await bookmarks.insert(changes) }
+///     func update(_ id: UUID, with changes: Changes<Bookmark>) async throws -> Bookmark { try await bookmarks.update(id, changes) }
+///     func delete(_ id: UUID) async throws { try await bookmarks.delete(id) }
+/// }
+/// ```
+///
+/// `get`, `update`, and `delete` throw `NexusHTTPError(.notFound)` for a
+/// record the request can't reach, which Roost renders as a 404. `create` and
+/// `update` throw ``ValidationErrors`` for invalid changes.
+public protocol ResourceContext: Sendable {
+    associatedtype Model: Schema
+
+    /// The fields a request may set, such as `Permitted<Bookmark>(\.title, \.url)`.
+    static var permitted: Permitted<Model> { get }
+
+    /// The context for one request, such as the signed-in user's records.
+    init(_ conn: Connection) throws
+
+    func list() async throws -> [Model]
+    func get(_ id: UUID) async throws -> Model
+    func create(_ changes: Changes<Model>) async throws -> Model
+    func update(_ id: UUID, with changes: Changes<Model>) async throws -> Model
+    func delete(_ id: UUID) async throws
+}
+
+/// A controller whose REST actions follow Roost's conventions. Declare one
+/// with ``Resource()``.
+public protocol ResourceController: Controller {
+    associatedtype Context: ResourceContext
+    typealias Model = Context.Model
+
+    /// The request the action handles.
+    var conn: Connection { get }
+
+    /// The flash messages after `create`, `update`, and `delete`. Default:
+    /// "Bookmark created", "Bookmark updated", and "Bookmark deleted".
+    static var flash: ResourceFlash { get }
+}
+
+/// The flash messages a ``ResourceController`` shows after each write.
+public struct ResourceFlash: Sendable {
+    public var created: String
+    public var updated: String
+    public var deleted: String
+
+    public init(created: String, updated: String, deleted: String) {
+        self.created = created
+        self.updated = updated
+        self.deleted = deleted
+    }
+}
+
+/// A view that names its page, such as a record's title. ``Nexus/Connection/render(_:title:status:)``
+/// uses it when no title is passed, and so do ``Resource()``'s actions.
+public protocol TitledView {
+    var title: String { get }
+}
+
+extension ResourceController {
+    public static var flash: ResourceFlash {
+        ResourceFlash(created: "\(Model.self) created", updated: "\(Model.self) updated", deleted: "\(Model.self) deleted")
+    }
+
+    /// The `:id` path parameter.
+    public var id: UUID {
+        get throws { try conn.requireParam("id") }
+    }
+
+    /// The request's context.
+    public var context: Context {
+        get throws { try Context(conn) }
+    }
+}
+
+// MARK: - Conventions
+
+// The actions @Resource writes call these, with the views it names.
+extension ResourceController {
+    public static func _index<View: ESWView>(
+        _ conn: Connection, title: String, view: ([Model]) -> View
+    ) async throws -> Connection where View.Output == String {
+        let records = try await Context(conn).list()
+        return try render(conn, view(records), title: title)
+    }
+
+    public static func _new<View: ESWView>(
+        _ conn: Connection, title: String, view: ([String: String], ValidationErrors) -> View
+    ) throws -> Connection where View.Output == String {
+        try render(conn, view([:], ValidationErrors()), title: title)
+    }
+
+    public static func _create<View: ESWView>(
+        _ conn: Connection, title: String, id: KeyPath<Model, UUID>,
+        view: ([String: String], ValidationErrors) -> View
+    ) async throws -> Connection where View.Output == String {
+        do {
+            let record = try await Context(conn).create(conn.permit(Context.permitted))
+            return conn.putFlash(.info, flash.created).redirect(to: path(segments(conn) + ["\(record[keyPath: id])"]))
+        } catch let errors as ValidationErrors {
+            return try render(conn, view(conn.bodyParams, errors), title: title, status: .unprocessableContent)
+        }
+    }
+
+    public static func _show<View: ESWView>(
+        _ conn: Connection, title: String, view: (Model) -> View
+    ) async throws -> Connection where View.Output == String {
+        let record = try await Context(conn).get(conn.requireParam("id"))
+        return try render(conn, view(record), title: title)
+    }
+
+    public static func _edit<View: ESWView>(
+        _ conn: Connection, title: String, view: (Model, [String: String]?, ValidationErrors) throws -> View
+    ) async throws -> Connection where View.Output == String {
+        let record = try await Context(conn).get(conn.requireParam("id"))
+        return try render(conn, view(record, nil, ValidationErrors()), title: title)
+    }
+
+    public static func _update<View: ESWView>(
+        _ conn: Connection, title: String, view: (Model, [String: String]?, ValidationErrors) throws -> View
+    ) async throws -> Connection where View.Output == String {
+        let context = try Context(conn)
+        let id = try conn.requireParam("id")
+        do {
+            _ = try await context.update(id, with: conn.permit(Context.permitted))
+            return conn.putFlash(.info, flash.updated).redirect(to: path(segments(conn)))
+        } catch let errors as ValidationErrors {
+            // Loading the record keeps another owner's record a 404 when the update is invalid.
+            let record = try await context.get(id)
+            return try render(conn, view(record, conn.bodyParams, errors), title: title, status: .unprocessableContent)
+        }
+    }
+
+    public static func _delete(_ conn: Connection) async throws -> Connection {
+        try await Context(conn).delete(conn.requireParam("id"))
+        return conn.putFlash(.info, flash.deleted).redirect(to: path(segments(conn).dropLast()))
+    }
+
+    private static func render<View: ESWView>(
+        _ conn: Connection, _ view: View, title: String, status: HTTPResponse.Status = .ok
+    ) throws -> Connection where View.Output == String {
+        try conn.render(view, title: (view as? any TitledView)?.title ?? title, status: status)
+    }
+
+    /// The request path's segments, which redirects are built from. The router
+    /// skips empty segments, so `//bookmarks` reaches this controller, and
+    /// redirecting to it as is would leave the site for a host named bookmarks.
+    private static func segments(_ conn: Connection) -> [Substring] {
+        conn.requestPath.split(separator: "/")
+    }
+
+    private static func path(_ segments: some Sequence<Substring>) -> String {
+        "/" + segments.joined(separator: "/")
+    }
+}

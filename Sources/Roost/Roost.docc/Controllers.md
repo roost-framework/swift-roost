@@ -24,9 +24,82 @@ and traces name the action.
 
 ### Write a controller
 
-Conform a type to ``Controller``. Its `Action` enum lists the actions, and
-``Controller/action(_:)`` returns each action's function from an exhaustive
-`switch`:
+Mark a struct with ``Controller()``. Each of its methods that takes nothing
+and returns a `Connection` is an action, named after the method, and reads the
+request from `conn`:
+
+```swift
+import Roost
+
+@Controller
+struct PageController {
+    func home() throws -> Connection {
+        try conn.render(HomeView(), title: "Welcome")
+    }
+
+    func about() throws -> Connection {
+        try conn.render(AboutView(), title: "About")
+    }
+
+    private func helper() { ... }  // private methods aren't actions
+}
+```
+
+Roost makes the struct for each request, so it holds no stored properties of
+its own. The macro writes the `Action` enum that routes and controller plugs
+name, such as `.home`, so a route to a method that doesn't exist fails to
+compile.
+
+### Serve a resource by convention
+
+A controller for a resource's seven REST actions can be empty. Mark it with
+``Resource()`` and name it after the resource:
+
+```swift
+@Resource
+struct RecipeController {}
+
+resources("/recipes", RecipeController.self)
+```
+
+`RecipeController` reads and writes through `RecipesContext`, a
+``ResourceContext``, and renders the views roost-cli generates:
+`RecipesIndexView(recipes:)`, `RecipeShowView(recipe:)`,
+`RecipeNewView(values:errors:)`, and `RecipeEditView(recipe:values:errors:)`.
+`create` and `update` decode the context's ``ResourceContext/permitted``
+fields. When the context throws ``ValidationErrors``, they render the form
+again with what was submitted and the errors, as a 422, and otherwise
+redirect with a flash. `delete` redirects to the list. Redirects follow the
+path the request came in on, so the controller works under any scope.
+
+Write a method to replace a convention, or to add an action. Inside it, `id` is
+the `:id` path parameter and `context` is the request's context:
+
+```swift
+@Resource
+struct RecipeController {
+    static let flash = ResourceFlash(created: "Recipe saved", updated: "Recipe saved", deleted: "Recipe removed")
+    static let plugs: [ActionPlug<Action>] = [.plug(requireAuth(), except: [.index, .show])]
+
+    func publish() async throws -> Connection {
+        try await context.publish(id)
+        return conn.putFlash(.info, "Published").redirect(to: "/recipes/\(try id)")
+    }
+}
+
+POST("/recipes/:id/publish", RecipeController.self, .publish)
+```
+
+A view that conforms to ``TitledView`` names its page, such as a recipe's
+title; otherwise the page is titled after the resource, such as "Edit Recipe".
+A convention compiles only when its view exists, so a resource without some of
+the views declares those actions itself.
+
+### Write a controller by hand
+
+Without a macro, conform a type to ``Controller``. Its `Action` enum lists the
+actions, and ``Controller/action(_:)`` returns each action's function from an
+exhaustive `switch`:
 
 ```swift
 import Roost
@@ -259,6 +332,12 @@ Logs, spans, and ``metrics()`` read the endpoint from
 
 ### Controllers
 
+- ``Controller()``
+- ``Resource()``
+- ``ResourceController``
+- ``ResourceContext``
+- ``ResourceFlash``
+- ``TitledView``
 - ``Controller``
 - ``ControllerAction``
 - ``ActionPlug``

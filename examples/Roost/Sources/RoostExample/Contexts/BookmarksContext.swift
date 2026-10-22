@@ -3,7 +3,8 @@ import Roost
 /// One reader's bookmarks. Every query and write goes through `bookmarks`,
 /// which only reaches rows the reader owns, including in tests that pass a
 /// transaction repository.
-struct BookmarksContext: Sendable {
+struct BookmarksContext: ResourceContext {
+    static let permitted = Bookmark.editable
     let bookmarks: ScopedRepo<Bookmark, UUID>
     /// The reader's open reading queues listen here, in every tab.
     let topic: String
@@ -13,27 +14,32 @@ struct BookmarksContext: Sendable {
         topic = "bookmarks:\(reader.userID)"
     }
 
-    func listBookmarks() async throws -> [Bookmark] {
+    /// The signed-in reader's bookmarks. A request without a reader is a 401.
+    init(_ conn: Connection) throws {
+        try self.init(repo: conn.repo(), reader: conn.requireScope(ReaderScope.self))
+    }
+
+    func list() async throws -> [Bookmark] {
         try await bookmarks.query().orderBy(\.createdAt, .asc).all()
     }
 
-    func getBookmark(id: UUID) async throws -> Bookmark {
+    func get(_ id: UUID) async throws -> Bookmark {
         try await bookmarks.get(id)
     }
 
-    func createBookmark(_ changes: Changes<Bookmark>) async throws -> Bookmark {
+    func create(_ changes: Changes<Bookmark>) async throws -> Bookmark {
         let bookmark = try await bookmarks.insert(Bookmark.validate(changes))
         changed()
         return bookmark
     }
 
-    func updateBookmark(id: UUID, with changes: Changes<Bookmark>) async throws -> Bookmark {
+    func update(_ id: UUID, with changes: Changes<Bookmark>) async throws -> Bookmark {
         let bookmark = try await bookmarks.update(id, Bookmark.validate(changes))
         changed()
         return bookmark
     }
 
-    func deleteBookmark(id: UUID) async throws {
+    func delete(_ id: UUID) async throws {
         try await bookmarks.delete(id)
         changed()
     }
@@ -71,5 +77,12 @@ extension Bookmark {
               ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
               let host = url.host, !host.isEmpty else { return false }
         return url.user == nil && url.password == nil && !link.contains(where: { $0.isWhitespace })
+    }
+}
+
+extension Connection {
+    /// The signed-in reader's bookmarks. A request without a reader is a 401.
+    func bookmarks() throws -> BookmarksContext {
+        try BookmarksContext(self)
     }
 }

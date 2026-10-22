@@ -19,7 +19,7 @@ func seedDemo(repo: any Repo) async throws {
          "The framework underneath this little reading list.", true),
     ]
     for (title, url, note, read) in links {
-        _ = try await context.createBookmark(Changes()
+        _ = try await context.create(Changes()
             .setting(\.title, to: title).setting(\.url, to: url)
             .setting(\.note, to: note).setting(\.read, to: read))
     }

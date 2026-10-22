@@ -131,28 +131,28 @@ func contextRollback() async throws {
             session.context = "session"
             _ = try await transaction.insert(session)
             let context = BookmarksContext(repo: transaction, reader: ReaderScope(userID: user.id))
-            let bookmark = try await context.createBookmark(link("Inside the transaction"))
+            let bookmark = try await context.create(link("Inside the transaction"))
             let app = try await TestApp(RoostExample.self, repository: transaction)
             let page = try await app.get("/bookmarks/\(bookmark.id)", session: ["_roost_auth_token": token])
             #expect(page.status == .ok)
             #expect(page.text.contains("Inside the transaction"))
             #expect(bookmark.readAt == nil)
             try await context.setRead(id: bookmark.id, read: true)
-            let finished = try await context.getBookmark(id: bookmark.id)
+            let finished = try await context.get(bookmark.id)
             #expect(finished.read)
             #expect(finished.readAt != nil)
             // Saving a finished link again keeps the time it was finished. `now()` is fixed
             // within a transaction, so start from an earlier time to see a reset.
             let earlier = Date(timeIntervalSince1970: 1_791_000_000)
             _ = try await context.bookmarks.update(bookmark.id, Changes().setting(\.readAt, to: earlier))
-            _ = try await context.updateBookmark(id: bookmark.id, with: link("Renamed").setting(\.read, to: true))
-            #expect(try await context.getBookmark(id: bookmark.id).readAt == earlier)
+            _ = try await context.update(bookmark.id, with: link("Renamed").setting(\.read, to: true))
+            #expect(try await context.get(bookmark.id).readAt == earlier)
 
             // Scoped writes are single statements, so they check the owner inside the transaction too.
             let stranger = BookmarksContext(repo: transaction, reader: ReaderScope(userID: UUID()))
             await #expect(throws: NexusHTTPError.self) { try await stranger.setRead(id: bookmark.id, read: false) }
-            await #expect(throws: NexusHTTPError.self) { try await stranger.deleteBookmark(id: bookmark.id) }
-            #expect(try await context.getBookmark(id: bookmark.id).read)
+            await #expect(throws: NexusHTTPError.self) { try await stranger.delete(bookmark.id) }
+            #expect(try await context.get(bookmark.id).read)
         }
         #expect(try await repo.query(User.self).where { $0.email == email }.first() == nil)
     } catch {

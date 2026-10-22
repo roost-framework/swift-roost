@@ -47,6 +47,12 @@ for the current implementation boundaries.
 
 ### Controllers and requests
 
+- ``Controller()``
+- ``Resource()``
+- ``ResourceController``
+- ``ResourceContext``
+- ``ResourceFlash``
+- ``TitledView``
 - ``Controller``
 - ``ControllerAction``
 - ``ActionPlug``

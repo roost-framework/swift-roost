@@ -15,7 +15,7 @@ struct BookmarksLive: LivePage {
         return try await State(
             readerID: reader.userID,
             filter: ReadingFilter(rawValue: context.parameters["filter"] ?? "") ?? .unread,
-            bookmarks: conn.bookmarks().listBookmarks()
+            bookmarks: conn.bookmarks().list()
         )
     }
 
@@ -28,7 +28,7 @@ struct BookmarksLive: LivePage {
         // don't invert it, so repeated intent cannot accidentally undo a change.
         try await context.setRead(id: id, read: rawRead == "true")
         var next = state
-        next.bookmarks = try await context.listBookmarks()
+        next.bookmarks = try await context.list()
         return next
     }
 
@@ -39,7 +39,7 @@ struct BookmarksLive: LivePage {
     func handleInfo(_ info: Info, state: State, conn: Connection) async throws -> State {
         guard try conn.requireScope(ReaderScope.self).userID == state.readerID else { throw LiveError.unauthorized }
         var next = state
-        next.bookmarks = try await conn.bookmarks().listBookmarks()
+        next.bookmarks = try await conn.bookmarks().list()
         return next
     }
 

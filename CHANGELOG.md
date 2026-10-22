@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+- `@Controller` makes a struct's methods its actions: each instance method that
+  takes nothing and returns a `Connection` is an action, and reads the request
+  from `conn`. The macro writes the `Action` enum and the dispatch `switch`
+  that a hand-written `Controller` declares.
+- `@Resource` gives a controller the seven REST actions by convention, so a
+  resource's controller can be empty: `@Resource struct BookmarkController {}`
+  reads and writes through `BookmarksContext`, a new `ResourceContext`
+  protocol, and renders the views roost-cli generates. `create` and `update`
+  render the form again with the submitted values and errors as a 422 when
+  validation fails, and otherwise redirect with a flash set by
+  `ResourceController.flash`. A method replaces a convention or adds an
+  action, and reads `id` and `context`.
+- A view that conforms to `TitledView` names its page: `conn.render(view)`
+  without a `title:` uses it. `render`'s `title` is now optional; passing a
+  string works as before.
+- The bookmarks example's `BookmarkController` is a `@Resource`, which writes
+  only the reading queue and the "mark as read" action. `BookmarksContext`
+  conforms to `ResourceContext`, so its methods are now `list()`, `get(_:)`,
+  `create(_:)`, `update(_:with:)`, and `delete(_:)`.
+
 ## 2.5.0 — 2026-10-22
 
 Channels in Phoenix's protocol, jobs kept in PostgreSQL, live pages the server

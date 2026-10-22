@@ -1,5 +1,6 @@
 // swift-tools-version: 6.3
 
+import CompilerPluginSupport
 import PackageDescription
 import Foundation
 
@@ -78,11 +79,24 @@ let package = Package(
         .package(url: "https://github.com/hummingbird-project/swift-jobs-postgres.git", from: "1.5.0"),
         .package(url: "https://github.com/hummingbird-project/postgres-migrations.git", from: "1.1.0"),
         .package(url: "https://github.com/vapor/postgres-nio.git", from: "1.30.1"),
+        // The @Controller and @Resource macros. ESW's macros already put it in apps' graphs.
+        .package(url: "https://github.com/swiftlang/swift-syntax.git", "600.0.0"..<"700.0.0"),
     ],
     targets: [
+        .macro(
+            name: "RoostMacros",
+            dependencies: [
+                .product(name: "SwiftSyntax", package: "swift-syntax"),
+                .product(name: "SwiftSyntaxBuilder", package: "swift-syntax"),
+                .product(name: "SwiftSyntaxMacros", package: "swift-syntax"),
+                .product(name: "SwiftDiagnostics", package: "swift-syntax"),
+                .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
+            ]
+        ),
         .target(
             name: "Roost",
             dependencies: [
+                "RoostMacros",
                 .product(name: "SpectroKit", package: "Spectro"),
                 .product(name: "SpectroMigrations", package: "Spectro"),
                 .product(name: "SpectroCommon", package: "Spectro"),
@@ -130,6 +144,13 @@ let package = Package(
                 .product(name: "NIOSSL", package: "swift-nio-ssl"),
                 .product(name: "PostgresNIO", package: "postgres-nio"),
                 .product(name: "Logging", package: "swift-log"),
+            ]
+        ),
+        .testTarget(
+            name: "RoostMacrosTests",
+            dependencies: [
+                "RoostMacros",
+                .product(name: "SwiftSyntaxMacrosGenericTestSupport", package: "swift-syntax"),
             ]
         ),
     ]
