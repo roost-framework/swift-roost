@@ -165,9 +165,12 @@ Its README walks through the generated code and the application-specific additio
 
 ### 1. Install the CLI
 
-You need Swift **6.3 or later**, macOS 15+ or Linux, and PostgreSQL with its client
-tools for the database-backed example. On Debian/Ubuntu, install `zlib1g-dev` for
-Nexus. No Node.js toolchain is needed for the default Pico CSS setup.
+You need Swift **6.3 or later** and macOS 15+ or Linux. For an app with a
+database, install Apple's [container](https://github.com/apple/container) tool or
+Docker: the CLI runs the app's development PostgreSQL in a container. The
+reading-list example instead needs a local PostgreSQL server with its client
+tools. On Debian/Ubuntu, install `zlib1g-dev` for Nexus. No Node.js toolchain is
+needed for the default Pico CSS setup.
 
 Install the CLI with [Mint](https://github.com/yonaskolb/Mint):
 
@@ -236,23 +239,37 @@ roost gen resource Todo title:string done:bool --both --scope user_id
 This creates HTML pages and a JSON API backed by one context. Ownership comes
 from the authenticated user; clients cannot choose another user's `user_id`.
 
-### 4. Configure PostgreSQL and run
-
-The following example uses a local PostgreSQL role matching your macOS username,
-as with a typical Postgres.app installation. Set `DB_USER` and `DB_PASSWORD` to
-your own local credentials if they differ.
+### 4. Start the database and run
 
 ```sh
-export DB_USER="$USER"
-export DB_PASSWORD=""
-export DB_HOST=localhost
-export DB_PORT=5432
-
 roost db setup
-ROOST_ENV=test roost db setup
-swift test
-roost server --port 8080
+roost server
 ```
+
+`roost db setup` starts PostgreSQL 18 in a container named `roost-todoapp-db`,
+with Apple's container tool or Docker, then creates the development database
+and runs the migrations. It prints the address, a port on `127.0.0.1` that the
+app's name picks and that stays the same between runs:
+
+```text
+[roost] Postgres: 127.0.0.1:16028 (roost-todoapp-db, docker)
+```
+
+`roost server` reuses the container and serves the app on port 8080, or the
+next free port. `swift test` doesn't start the container: the generated tests
+need no database, and for tests that do, create the test database and pass the
+printed port:
+
+```sh
+ROOST_ENV=test roost db setup
+DB_HOST=127.0.0.1 DB_PORT=16028 swift test
+```
+
+To use a PostgreSQL server of your own, export `DB_HOST`, which turns the
+container off, with `DB_PORT`, `DB_USER`, and `DB_PASSWORD`. `roost db reset`
+starts the database over; removing the container (`docker rm -f
+roost-todoapp-db`) discards all of its data. The
+[CLI guide](Sources/Roost/Roost.docc/CLIAndGenerators.md) has the details.
 
 Open [localhost:8080/auth/register](http://localhost:8080/auth/register), create an
 account, then visit `/todos`. The JSON API lives at `/api/todos`. Mutating
@@ -398,7 +415,7 @@ your process/container environment. `.env` files are not loaded automatically.
 | `ROOST_ENV`            | `dev`; accepts `dev`, `test`, or `prod`.                                                                                                          |
 | `ROOST_HOST`           | `127.0.0.1`; generated containers use `0.0.0.0`.                                                                                                  |
 | `ROOST_PORT`           | `8080`.                                                                                                                                           |
-| `DB_HOST`              | `localhost`.                                                                                                                                      |
+| `DB_HOST`              | `localhost`. `roost db`, `migrate`, and `server` point it at their container; setting it yourself turns the container off.                        |
 | `DB_PORT`              | `5432`.                                                                                                                                           |
 | `DB_USER`              | `postgres`; set it to your PostgreSQL role.                                                                                                       |
 | `DB_PASSWORD`          | `postgres`; override for your environment.                                                                                                        |
@@ -523,9 +540,11 @@ in the container build context.
   in the app's direct dependency, and run `swift package resolve`. Remove an
   outdated `ROOST_ESW_PATH` or `ROOST_ECOSYSTEM_PATH` override. File templates
   also need `ESWBuildPlugin` on the application target.
-- **PostgreSQL refuses the connection.** Confirm the server is running and
-  that the exported `DB_*` values match your local role and database.
-  Run migrations for both development and test databases.
+- **PostgreSQL refuses the connection.** With the CLI's container, check the
+  address `roost` printed, and that `swift test` gets the same `DB_HOST` and
+  `DB_PORT`. With your own server, confirm it is running and that the exported
+  `DB_*` values match your role and database. Run migrations for both
+  development and test databases.
 - **An app called `Roost` is rejected.** That name belongs to the framework
   module. Choose `ReadingRoom`, `TodoApp`, or `RoostExample`.
 - **The browser still shows the previous code.** Check the development

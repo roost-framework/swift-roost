@@ -36,29 +36,95 @@ controllers decode input with `conn.permit`, so the input type is the list of
 fields a request can set. Authentication is generated
 first so the ownership foreign key can reference the users table.
 
-### Configure the local database
+### Run the development database
 
-For a local PostgreSQL role matching your shell user:
+`roost db`, `roost migrate`, and `roost server` start PostgreSQL in a container
+of the app's own, so you don't install PostgreSQL to develop. The CLI uses
+Apple's `container` tool when it's on your `PATH`, and Docker otherwise; set
+`ROOST_CONTAINER_RUNTIME` to choose one. The first start downloads the
+`postgres:18` image.
 
 ```sh
-export DB_USER="$USER"
-export DB_PASSWORD=""
+roost db setup
+roost server
+```
+
+Each command prints the database it uses:
+
+```text
+[roost] Postgres: 127.0.0.1:15436 (roost-readingroom-db, docker)
+```
+
+The container is named `roost-<app>-db`. Its port, on `127.0.0.1` only, is
+derived from the app's name: it lies between 15432 and 16431 and stays the same
+from one run to the next. The CLI passes `DB_HOST`, `DB_PORT`, `DB_USER`, and
+`DB_PASSWORD` (`postgres` and `postgres`) to the app it runs. The container
+keeps running after the command ends, and the next command reuses it, starting
+it again if it stopped. An app without `Sources/Migrations/`, such as one made
+with `--no-db`, gets no container, and `roost routes` doesn't start one.
+Without Apple's container or Docker, the CLI says so and the app connects to
+`localhost:5432`.
+
+`roost server` serves on port 8080, or the next free port when 8080 is taken,
+and prints the address. Register at `/auth/register`, then visit `/bookmarks`.
+The JSON resource is at `/api/bookmarks`. Its mutating requests use the session
+cookie and CSRF token.
+
+### Run the tests against it
+
+`swift test` doesn't go through the CLI, so it reads the `DB_*` variables from
+your shell, and without them connects to `localhost:5432`. The generated tests
+open no database, so `swift test` passes without one. For tests that use the
+app's database, create the test database in the container, then pass the port
+the CLI printed:
+
+```sh
+ROOST_ENV=test roost db setup
+DB_HOST=127.0.0.1 DB_PORT=15436 swift test
+```
+
+The container's user and password are `postgres`, which are also the defaults
+for `DB_USER` and `DB_PASSWORD`. Set the two variables on the command, as here,
+rather than exporting them: an exported `DB_HOST` also tells the CLI not to start
+the container.
+
+### Bring your own PostgreSQL
+
+Set `DB_HOST`, whatever its value, and the CLI leaves the container alone and
+prints `DB_HOST is set; using the Postgres at …`. Set the other variables to
+match your server. For a local role matching your shell user, as Postgres.app
+creates:
+
+```sh
 export DB_HOST=localhost
 export DB_PORT=5432
+export DB_USER="$USER"
+export DB_PASSWORD=""
 unset DB_NAME
 
 roost db setup
 ROOST_ENV=test roost db setup
 swift test
-roost server --port 8080
+roost server
 ```
 
-Use your own local credentials if they differ. The `DB_NAME` override is unset
-here so development and tests select distinct databases from the generated
-base name.
+`DB_NAME` stays unset so development and tests use distinct databases, the
+generated base name with `_dev` or `_test`. See
+<doc:ConfigurationAndDeployment> for every variable.
 
-Register at `/auth/register`, then visit `/bookmarks`. The JSON resource is at
-`/api/bookmarks`. Its mutating requests use the session cookie and CSRF token.
+### Start over
+
+`roost db reset` drops the database and sets it up again;
+`ROOST_ENV=test roost db reset` does the same for the test database. The
+container keeps its data inside it, with no volume, so removing it discards
+every database it held, and the next `roost` command creates a fresh one:
+
+```sh
+docker rm -f roost-readingroom-db
+# With Apple's container:
+container stop roost-readingroom-db
+container rm roost-readingroom-db
+```
 
 ### Find the generated code
 
@@ -102,10 +168,10 @@ Its `./dev` and `./check` helpers own local setup and disposable test databases.
 | `gen migration add_post_index` | Empty SQL migration to fill in. |
 | `migrate up / down / status` | App-configured migration operations. |
 | `migrate down --step 2` | Roll back the two newest migrations; `--all` rolls back every one. |
-| `db setup` | Create the database, migrate it, and run `Seeds/<env>.sql` when it exists. |
+| `db setup` | Start the development database, create the app's database, migrate it, and run `Seeds/<env>.sql` when it exists. |
 | `db create / drop / seed / reset` | Create, drop, or seed the database; `reset` drops it and runs `setup`. |
 | `routes` | Every route's method and path, in matching order. |
-| `server --port 8080` | Build, serve, and watch for edits. |
+| `server --port 8080` | Start the development database, then build, serve, and watch for edits. |
 | `build` | Build the app and its configured CSS assets. |
 | `gen dockerfile` | Generate the Linux container build and runtime recipe. |
 

@@ -4,7 +4,8 @@ This tutorial is exercised by roost-cli's `scripts/check_generated_app.py`. The 
 run creates an app with two resources, applies its migrations to an isolated
 PostgreSQL database, runs its generated tests, and checks two users over HTTP.
 
-Use Swift 6.3 or later, PostgreSQL, and the `roost` CLI. ESW 1.6.0 includes the
+Use Swift 6.3 or later, the `roost` CLI, and Apple's container tool or Docker
+for the development database (or a PostgreSQL server of your own). ESW 1.6.0 includes the
 typed views and namespaced templates used below; Spectro 2.x (from 2.0.0) includes the
 required database fixes. No companion source checkouts are needed.
 
@@ -62,16 +63,45 @@ the signed-in user's ID to the context. Actions decode input with
 For other scope types, generate `--model-only` and write the scope resolution for
 your domain explicitly.
 
-Configure the local database. For example, with Postgres.app's local user:
+Start the database, then the server:
 
 ```sh
-export DB_USER="$USER"
-export DB_PASSWORD=""
 roost db setup
-ROOST_ENV=test roost db setup
-swift test
-roost server --port 8080
+roost server
 ```
+
+`roost db setup` starts PostgreSQL 18 in a container named `roost-todoapp-db`,
+with Apple's container tool or Docker, creates the `todo_app_dev` database, and
+runs the migrations. It prints the database's address, a port on `127.0.0.1`
+derived from the app's name:
+
+```text
+[roost] Postgres: 127.0.0.1:16028 (roost-todoapp-db, docker)
+```
+
+`roost server` reuses the container and serves on port 8080, or the next free
+port, which it prints.
+
+`swift test` doesn't go through the CLI, so it connects to `localhost:5432`
+unless your shell says otherwise. The generated tests open no database. Before
+writing tests that do, create the test database in the container and give the
+tests the printed port:
+
+```sh
+ROOST_ENV=test roost db setup
+DB_HOST=127.0.0.1 DB_PORT=16028 swift test
+```
+
+To run your own PostgreSQL instead, export `DB_HOST`, which turns the
+container off, and `DB_PORT`, `DB_USER`, and `DB_PASSWORD`. For Postgres.app's
+local user:
+
+```sh
+export DB_HOST=localhost DB_PORT=5432 DB_USER="$USER" DB_PASSWORD=""
+```
+
+`roost db reset` drops the database and sets it up again. Removing the
+container, with `docker rm -f roost-todoapp-db`, discards every database in it.
 
 Visit `/auth/register`, then `/todos`. Register a second user in another browser
 profile. Each user should see and modify only their own Todos. `/notes` is the
