@@ -51,9 +51,11 @@ let pending = app.jobs.pending(WelcomeEmailJob.self)
 - `app.jobs.triggerScheduled(_:)` runs a job from
   ``/Roost/RoostApp/scheduledJobs`` at once, and `app.jobs.schedule` lists
   them.
-- A job that runs in a test gets a `JobContext` whose `spectro` is `nil`:
-  `TestApp` doesn't give the queue a database client, so a job that loads
-  records through `context.spectro` finds none.
+- A job that runs in a test gets the app's database client in
+  `context.spectro`, as it does in the running app. With
+  `TestApp(_:repository:)`, as under `withTestRollback`, `TestApp` creates no
+  client, so `context.spectro` is `nil`: a job can't write outside the test's
+  transaction, and one that needs the database finds none.
 
 ### Read the mail
 

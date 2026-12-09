@@ -81,6 +81,28 @@ private struct DailyReportJob: RoostJob {
     }
 }
 
+// MARK: - Fixture: DatabaseJob
+
+/// Records whether the job's context has a database client.
+private struct DatabaseJob: RoostJob {
+    struct Parameters: Codable, Sendable {}
+
+    init() {}
+
+    func execute(parameters: Parameters, context: JobContext) async throws {
+        let recorder = context.userInfo["recorder"] as! JobRecorder
+        recorder.record(context.spectro == nil ? "no database" : "database")
+    }
+}
+
+/// An app with a database. `TestApp` creates its client without connecting.
+private struct DatabaseApp: RoostApp {
+    var database: Database? {
+        Database(hostname: "127.0.0.1", port: 1, username: "postgres", password: "", database: "jobs_app")
+    }
+    var routes: [Route] { [] }
+}
+
 // MARK: - Fixture: SimpleApp
 
 private struct SimpleApp: RoostApp {
@@ -152,6 +174,22 @@ struct JobsTests {
 
             #expect(response.status == .ok)
             #expect(recorder.executed == ["from_route"])
+        }
+    }
+
+    @Suite("Database")
+    struct DatabaseTests {
+
+        @Test("A job run through TestApp receives the app's database client")
+        func jobReceivesDatabase() async throws {
+            let recorder = JobRecorder()
+            let app = try await TestApp(DatabaseApp.self)
+            app.jobs.userInfo["recorder"] = recorder
+
+            try await app.jobs.push(DatabaseJob.self, parameters: .init())
+            await app.shutdown()
+
+            #expect(recorder.executed == ["database"])
         }
     }
 

@@ -118,7 +118,7 @@ public struct TestApp<App: RoostApp>: Sendable {
     ///   - database: Override database config. Pass `.some(nil)` for no DB, or omit to use the app's default.
     ///   - assigns: Socket assigns to inject into every socket created via `connectSocket(_:)`.
     ///   - runJobsInline: When `true` (default), jobs execute synchronously inside `push()`. Set to `false` to inspect the queue without executing.
-    ///   - repository: A caller-owned repository, usually from `withTestRollback`. Skips creating a database client.
+    ///   - repository: A caller-owned repository, usually from `withTestRollback`. Skips creating a database client, so jobs get no `JobContext.spectro`.
     ///   - store: The store behind `conn.store`. Defaults to a new `MemoryKeyValueStore`.
     public init(_ type: App.Type, database: Database?? = nil, assigns: SocketAssigns = [:], runJobsInline: Bool = true, repository: (any Repo)? = nil, store: (any KeyValueStore)? = nil) async throws {
         let app = Roost.$environmentOverride.withValue(.test) {
@@ -157,6 +157,8 @@ public struct TestApp<App: RoostApp>: Sendable {
                 database: dbConfig.database
             )
             spectro = client
+            // As in `main()`: jobs see the app's database.
+            jobQueue.spectro = client
             do { try await app.willStart(spectro: client) }
             catch {
                 await client.shutdown()

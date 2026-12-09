@@ -87,7 +87,8 @@ decodable by both versions, such as with new optional properties.
 `TestApp` always uses an in-memory queue, so app tests don't need the job tables.
 Jobs run inside `push` by default; pass `runJobsInline: false` to inspect
 `app.jobs.pending(_:)` instead, and call `app.jobs.triggerScheduled(_:)` to run a
-scheduled job.
+scheduled job. A job's ``JobContext/spectro`` is the test app's database client,
+or `nil` when the test passes its own repository to `TestApp`.
 
 ## Topics
 
