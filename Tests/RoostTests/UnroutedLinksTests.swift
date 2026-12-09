@@ -26,6 +26,18 @@ private struct LinkedApp: RoostApp {
     }
 }
 
+/// Sends every request it doesn't know to the login page before routing, as
+/// a `requireAuth()` in `plugs` does.
+private struct GuardedApp: RoostApp {
+    var plugs: [Plug] {
+        [{ conn in conn.requestPath == "/posts" ? conn : conn.redirect(to: "/login").halted() }]
+    }
+
+    @RouteBuilder var routes: [Route] {
+        GET("/posts") { $0.text("posts") }
+    }
+}
+
 private func page(_ body: String, location: String? = nil) -> TestResponse {
     var headers = HTTPFields()
     if let location { headers[.location] = location }
@@ -97,5 +109,12 @@ struct UnroutedLinksTests {
         let app = try await TestApp(LinkedApp.self, database: .some(nil))
         let response = page(#"<a href="/post">A</a> <a href="/post?x=1">B</a>"#, location: "/post")
         #expect(try await app.unroutedLinks(in: response) == ["GET /post"])
+    }
+
+    @Test("A GET a plug answers with a redirect before the router is reported")
+    func redirectingPlug() async throws {
+        let app = try await TestApp(GuardedApp.self, database: .some(nil))
+        let response = page(#"<a href="/posts">Posts</a> <a href="/psots">Typo</a>"#)
+        #expect(try await app.unroutedLinks(in: response) == ["GET /psots"])
     }
 }

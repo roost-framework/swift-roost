@@ -57,8 +57,11 @@ are skipped.
 Each target is matched by a `Router` built from the app's routes with stub
 handlers, so Roost doesn't copy Nexus's internal path matching. A GET that no
 route matches then goes once through the app's real pipeline, so a file that
-`roost_staticFiles()` serves counts as routed; it is reported only when the
-answer is a 404. A path served only for another method is reported.
+`roost_staticFiles()` serves counts as routed. It counts as routed only when
+that answer has a 2xx status: an app-level plug that halts before the router,
+such as a `requireAuth()` in `plugs` that redirects to the login page, would
+otherwise answer every misspelled link with a 302 and hide it. A path served
+only for another method is reported.
 
 ESW always quotes attributes with `"`, so scanning the HTML with patterns is
 enough. Don't add an HTML parser.

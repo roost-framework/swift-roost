@@ -13,7 +13,9 @@ extension TestApp {
     /// elements with the form's method or its hidden `_method` field, and the
     /// `Location` header as GET. Only paths that start with `/` are checked,
     /// without their query and fragment. A GET no route serves goes through
-    /// the app once, so a file `roost_staticFiles()` serves counts as routed.
+    /// the app once and counts as routed only when it answers with a 2xx
+    /// status, so a file `roost_staticFiles()` serves counts, and a redirect
+    /// from a plug that runs before the router, such as `requireAuth()`, doesn't.
     ///
     /// ```swift
     /// let queue = try await browser.get("/bookmarks")
@@ -27,14 +29,15 @@ extension TestApp {
         for (method, target) in linkTargets(in: response) {
             guard let path = localPath(target), seen.insert("\(method.rawValue) \(path)").inserted else { continue }
             let conn = TestConnection.build(method: method, path: path, body: .empty, headers: HTTPFields())
-            var status = try await router(conn).response.status
-            if method == .get, status == .notFound || status == .methodNotAllowed {
+            var routed = try await router(conn).response.status == .noContent
+            if !routed, method == .get {
+                // Only a success counts: a plug that redirects every request, such as
+                // `requireAuth()` in `plugs`, would otherwise hide a misspelled link.
                 // Read the status alone: a static file's body is a stream `get(_:)` can't buffer.
-                status = try await Roost.$environmentOverride.withValue(.test) { try await plug(conn) }.response.status
+                let status = try await Roost.$environmentOverride.withValue(.test) { try await plug(conn) }.response.status
+                routed = status.kind == .successful
             }
-            if status == .notFound || status == .methodNotAllowed {
-                unrouted.append("\(method.rawValue) \(path)")
-            }
+            if !routed { unrouted.append("\(method.rawValue) \(path)") }
         }
         return unrouted
     }

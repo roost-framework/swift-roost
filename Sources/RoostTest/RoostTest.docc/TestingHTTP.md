@@ -79,8 +79,10 @@ the form's method, or the value of its hidden `_method` field, and the
 `Location` header as a GET. It checks targets that start with `/`, without
 their query and fragment, and skips other sites, anchors, and `mailto:` links.
 A path the app serves only for another method is reported. A GET that no route
-matches goes through the app once, so a file `roost_staticFiles()` serves
-counts as routed, and so does any path a plug answers before the router.
+matches goes through the app once and counts as routed only when it answers
+with a 2xx status: a file `roost_staticFiles()` serves counts, but a redirect
+from a plug that runs before the router, such as a `requireAuth()` in the app's
+`plugs`, doesn't, so a misspelled link behind it is still reported.
 
 It checks only the pages a test fetches, and not URLs that JavaScript builds.
 
