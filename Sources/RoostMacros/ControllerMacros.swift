@@ -327,7 +327,9 @@ enum ControllerDiagnostic: DiagnosticMessage {
 // MARK: - Names
 
 /// The plural roost-cli gives generated types, such as `BookmarksIndexView`.
-/// Keep it in step with `pluralize` in roost-cli's FieldParser.swift.
+/// Keep it in step with `pluralize` in roost-cli's FieldParser.swift: both are
+/// tested against the same word list, in ControllerMacroTests and roost-cli's
+/// FieldParserTests.
 func pluralize(_ word: String) -> String {
     let lower = word.lowercased()
     let irregulars: [String: String] = [
@@ -340,16 +342,18 @@ func pluralize(_ word: String) -> String {
     if let irregular = irregulars[lower] {
         return word.first?.isUppercase == true ? irregular.prefix(1).uppercased() + irregular.dropFirst() : irregular
     }
+    if irregulars.values.contains(lower) { return word }
     for suffix in ["ies", "ves", "oes", "ses", "xes", "zes", "ches", "shes"] where lower.hasSuffix(suffix) {
         return word
     }
     if lower.hasSuffix("s") && !lower.hasSuffix("ss") && !lower.hasSuffix("us") && !lower.hasSuffix("is") && lower.count >= 4 {
         return word
     }
-    if lower.hasSuffix("ss") || lower.hasSuffix("sh") || lower.hasSuffix("ch") || lower.hasSuffix("x") || lower.hasSuffix("z") {
+    if lower.hasSuffix("ss") || lower.hasSuffix("us") || lower.hasSuffix("sh") || lower.hasSuffix("ch")
+        || lower.hasSuffix("x") || lower.hasSuffix("z")
+    {
         return word + "es"
     }
-    if lower.hasSuffix("us") { return String(word.dropLast(2)) + "i" }
     if lower.hasSuffix("is") { return String(word.dropLast(2)) + "es" }
     if lower.hasSuffix("y") && !["ay", "ey", "oy", "uy"].contains(where: lower.hasSuffix) {
         return String(word.dropLast()) + "ies"

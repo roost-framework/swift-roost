@@ -28,6 +28,9 @@
   only the reading queue and the "mark as read" action. `BookmarksContext`
   conforms to `ResourceContext`, so its methods are now `list()`, `get(_:)`,
   `create(_:)`, `update(_:with:)`, and `delete(_:)`.
+- `@Resource` pluralizes a name that ends in `us` with `es`, so
+  `BusController` reads `BusesContext` instead of `BiContext`, and leaves a
+  plural it knows as it is, such as `People`.
 
 ## 2.5.0 — 2026-10-22
 

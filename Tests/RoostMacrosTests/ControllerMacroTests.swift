@@ -178,9 +178,21 @@ struct ControllerMacroTests {
         #expect(humanize(name) == words)
     }
 
+    // roost-cli's FieldParserTests checks its copy of `pluralize` against this same list.
     @Test("Names are pluralized as roost-cli names generated views", arguments: [
-        ("Bookmark", "Bookmarks"), ("Category", "Categories"), ("Box", "Boxes"),
-        ("Person", "People"), ("Day", "Days"), ("ReadingList", "ReadingLists"),
+        // Regular
+        ("Bookmark", "Bookmarks"), ("Box", "Boxes"), ("Match", "Matches"), ("Dish", "Dishes"),
+        ("Class", "Classes"), ("Day", "Days"),
+        // Irregular
+        ("Person", "People"), ("Child", "Children"), ("Status", "Statuses"), ("Index", "Indices"),
+        // Words in us, is, y and f
+        ("Bus", "Buses"), ("Campus", "Campuses"), ("Virus", "Viruses"), ("Analysis", "Analyses"),
+        ("Category", "Categories"), ("Leaf", "Leaves"), ("Knife", "Knives"),
+        // Already plural
+        ("Bookmarks", "Bookmarks"), ("Buses", "Buses"), ("Categories", "Categories"),
+        ("People", "People"), ("Children", "Children"),
+        // Several words
+        ("BlogPost", "BlogPosts"), ("ReadingList", "ReadingLists"), ("UserCategory", "UserCategories"),
     ])
     func plurals(singular: String, plural: String) {
         #expect(pluralize(singular) == plural)
