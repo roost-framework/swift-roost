@@ -8,7 +8,8 @@ Roost connects Nexus for HTTP, Spectro for PostgreSQL, and ESW for templates.
 Define an application with ``RoostApp``, keep domain operations in
 repository-backed contexts, and expose them through HTML pages or JSON routes.
 
-Start with <doc:GettingStarted>. For a complete workflow, follow
+Start with <doc:GettingStarted>, or with <doc:ComingFromPhoenix> if you know
+Phoenix. For a complete workflow, follow
 <doc:CLIAndGenerators> through authentication and an ownership-scoped resource.
 
 These pages document Roost 2.5.0 with Nexus 2.x (from 2.1.0), Spectro 2.x (from 2.3.1), and ESW 1.7.0.
@@ -20,6 +21,7 @@ for the current implementation boundaries.
 ### Build an application
 
 - <doc:GettingStarted>
+- <doc:ComingFromPhoenix>
 - <doc:Controllers>
 - <doc:RoutingAndMiddleware>
 - <doc:ViewsAndForms>
