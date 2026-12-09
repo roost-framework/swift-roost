@@ -84,6 +84,8 @@ public struct ResourceMacro: MemberMacro, ExtensionMacro {
         if !controller.declares("Context") {
             decls.insert("\(raw: controller.access)typealias Context = \(raw: plural)Context", at: 0)
         }
+        let conventional = restActions.filter(missing.contains).map { ".\($0)" }.joined(separator: ", ")
+        decls.append("\(raw: controller.access)nonisolated static var _conventionalActions: Set<Action> {\n[\(raw: conventional)]\n}")
         if !controller.declares("flash") {
             let flash = ["created", "updated", "deleted"].map { "\($0): \(literal("\(human) \($0)"))" }.joined(separator: ", ")
             decls.append("\(raw: controller.access)nonisolated static var flash: ResourceFlash { ResourceFlash(\(raw: flash)) }")

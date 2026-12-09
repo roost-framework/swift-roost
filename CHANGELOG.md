@@ -28,6 +28,12 @@
   only the reading queue and the "mark as read" action. `BookmarksContext`
   conforms to `ResourceContext`, so its methods are now `list()`, `get(_:)`,
   `create(_:)`, `update(_:with:)`, and `delete(_:)`.
+- `resources(...)` stops the app at startup when it routes a `@Resource`
+  controller's conventional `create` or `update` without `show`, or its
+  conventional `delete` without `index`, because their redirects would reach
+  no route. A `create`, `update` or `delete` the controller writes itself may
+  be routed alone. `@Resource` lists the actions it wrote in
+  `_conventionalActions`.
 - `@Resource` pluralizes a name that ends in `us` with `es`, so
   `BusController` reads `BusesContext` instead of `BiContext`, and leaves a
   plural it knows as it is, such as `People`.

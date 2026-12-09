@@ -20,7 +20,10 @@ its function together.
 
 If the app stops at startup with `resources(...) can't route`, its `only:` list
 names an action that isn't one of the seven REST actions. Route that action with
-`GET`, `POST`, `PUT`, `PATCH`, or `DELETE` instead. `uses pipeline "…", which
+`GET`, `POST`, `PUT`, `PATCH`, or `DELETE` instead. `routes .create, which
+redirects to GET /comments/:id, but doesn't route .show` means a `@Resource`
+controller's conventional write would redirect to a page no route serves: route
+that page, or write the action. `uses pipeline "…", which
 was not declared` means a deprecated string pipeline was used before its
 `pipeline(_:)` declaration; declare it as a `NamedPipeline` value instead.
 

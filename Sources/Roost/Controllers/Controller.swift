@@ -178,8 +178,11 @@ private let restRoutes: [(action: String, method: HTTPRequest.Method, suffix: St
 /// ```
 ///
 /// - Precondition: `only:` and `except:` are not combined, and `only:` names
-///   REST actions. Routes are built at startup, so a mistake stops the app
-///   before it serves requests.
+///   REST actions. A ``Resource()`` controller's conventional `create` and
+///   `update` redirect to the record and `delete` to the list, so they are
+///   routed with `show` and with `index`, unless the controller writes them.
+///   Routes are built at startup, so a mistake stops the app before it serves
+///   requests.
 public func resources<C: Controller>(
     _ path: String,
     _ controller: C.Type,
@@ -196,11 +199,30 @@ public func resources<C: Controller>(
             """)
     }
     let base = path.hasSuffix("/") ? String(path.dropLast()) : path
-    return restRoutes.compactMap { route in
+    let routed = restRoutes.compactMap { route -> (action: C.Action, method: HTTPRequest.Method, path: String)? in
         guard let action = C.Action(rawValue: route.action),
               only?.contains(action) ?? true,
               !except.contains(action) else { return nil }
         let suffix = base.isEmpty && route.suffix.isEmpty ? "/" : route.suffix
-        return Route(method: route.method, path: base + suffix, handler: C.roost_handler(for: action))
+        return (action, route.method, base + suffix)
+    }
+    if let resource = C.self as? any ResourceController.Type {
+        checkRedirectTargets(resource, path: path, routed: Set(routed.map(\.action.rawValue)))
+    }
+    return routed.map { Route(method: $0.method, path: $0.path, handler: C.roost_handler(for: $0.action)) }
+}
+
+/// Stops the app when a conventional `create`, `update` or `delete` is routed
+/// without the page its redirect goes to, which would answer a 404 or a 405.
+private func checkRedirectTargets<R: ResourceController>(_: R.Type, path: String, routed: Set<String>) {
+    let conventional = Set(R._conventionalActions.map(\.rawValue))
+    let base = path.hasSuffix("/") ? String(path.dropLast()) : path
+    for (action, target, route) in [("create", "show", "GET \(base)/:id"), ("update", "show", "GET \(base)/:id"),
+                                    ("delete", "index", "GET \(base.isEmpty ? "/" : base)")]
+    where conventional.contains(action) && routed.contains(action) && !routed.contains(target) {
+        preconditionFailure("""
+            resources(\"\(path)\", \(R.self).self) routes .\(action), which redirects to \(route), but doesn't route \
+            .\(target). Route .\(target), or write \(action)() in \(R.self) to redirect elsewhere.
+            """)
     }
 }

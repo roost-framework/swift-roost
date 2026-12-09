@@ -161,6 +161,14 @@ struct ControllerMacroTests {
         #expect(source.contains("case .`show`:\n            Self(conn).`show`()"))
     }
 
+    @Test("@Resource lists the REST actions it writes by convention")
+    func conventionalActions() {
+        let source = expand("@Resource struct BookmarkController { func create() -> Connection { conn } }").source
+        #expect(source.contains("nonisolated static var _conventionalActions: Set<Action> {\n        [.index, .new, .show, .edit, .update, .delete]\n    }"))
+        let all = expand("@Resource public struct BookmarkController {}").source
+        #expect(all.contains("public nonisolated static var _conventionalActions: Set<Action> {\n        [.index, .new, .create, .show, .edit, .update, .delete]\n    }"))
+    }
+
     @Test("Titles and flash messages name a multi-word resource in words")
     func humanNames() {
         let source = expand("@Resource struct ReadingListController {}").source

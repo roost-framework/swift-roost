@@ -104,6 +104,11 @@ by the new record's key, and `update` and `delete` to the path up to the
 record's key and up to the list. Under Nexus's `forward(_:to:)`, which removes
 its prefix from the path, they lack the prefix.
 
+Those redirects need routes, so ``resources(_:_:only:except:)`` stops the app
+at startup when it routes a conventional `create` or `update` without `show`,
+or a conventional `delete` without `index`. Route the missing action, or write
+the action yourself to redirect elsewhere.
+
 Write a method to replace a convention, or to add an action. Inside it, `id` is
 the `:id` path parameter and `context` is the request's context:
 
@@ -201,9 +206,10 @@ resources("/comments", CommentController.self, except: [.delete])
 ```
 
 Route any other action with ``GET(_:_:_:)``, ``POST(_:_:_:)``, ``PUT(_:_:_:)``,
-``PATCH(_:_:_:)``, or ``DELETE(_:_:_:)``. Naming a non-REST action in `only:`, or
-combining `only:` with `except:`, stops the app when its routes are built at
-startup.
+``PATCH(_:_:_:)``, or ``DELETE(_:_:_:)``. Naming a non-REST action in `only:`,
+combining `only:` with `except:`, or routing a ``Resource()`` controller's
+conventional write without the page it redirects to stops the app when its
+routes are built at startup.
 
 Routes can still take a closure, which is useful for a health check. Use a
 controller for application endpoints so they are logged and traced by action.
