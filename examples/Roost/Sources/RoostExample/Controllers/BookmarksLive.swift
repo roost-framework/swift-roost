@@ -2,7 +2,7 @@ import Roost
 
 struct BookmarksLive: LivePage {
     /// A change made in another tab, or through the HTML or JSON controllers.
-    enum Info: Sendable { case changed }
+    typealias Info = BookmarkEvent
 
     struct State: Sendable {
         let readerID: UUID
@@ -36,7 +36,7 @@ struct BookmarksLive: LivePage {
         [try conn.bookmarks().topic]
     }
 
-    func handleInfo(_ info: Info, state: State, conn: Connection) async throws -> State {
+    func handleInfo(_ info: BookmarkEvent, state: State, conn: Connection) async throws -> State {
         guard try conn.requireScope(ReaderScope.self).userID == state.readerID else { throw LiveError.unauthorized }
         var next = state
         next.bookmarks = try await conn.bookmarks().list()

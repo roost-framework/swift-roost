@@ -103,7 +103,11 @@ func readingWorkflow() async throws {
             headers: ["Content-Type": "application/json", "X-CSRF-Token": token])
         #expect(apiCreated.status == .created)
         #expect(try await bob.get("/api/bookmarks").text == "[]")
-        #expect(try await alice.post(location, form: ["_method": "DELETE", "_csrf_token": token]).status == .seeOther)
+        let removed = try await alice.post(location, form: ["_method": "DELETE", "_csrf_token": token])
+        #expect(removed.status == .seeOther)
+        // The live page serves the list that `delete` redirects to.
+        #expect(removed.headers[.location] == "/bookmarks")
+        #expect(try await app.unroutedLinks(in: removed) == [])
         #expect(try await alice.get(apiPath).status == .notFound)
         #expect(try await alice.post("/auth/logout", form: ["_method": "DELETE", "_csrf_token": token]).status == .seeOther)
         #expect(try await alice.get("/bookmarks").status == .seeOther)
@@ -133,7 +137,7 @@ func contextRollback() async throws {
             session.token = Auth.sha256Hex(token)
             session.context = "session"
             _ = try await transaction.insert(session)
-            let context = BookmarksContext(repo: transaction, reader: ReaderScope(userID: user.id))
+            let context = BookmarksContext(repo: transaction, reader: ReaderScope(userID: user.id), pubSub: PubSub.inMemory())
             let bookmark = try await context.create(link("Inside the transaction"))
             let app = try await TestApp(RoostExample.self, repository: transaction)
             let page = try await app.get("/bookmarks/\(bookmark.id)", session: ["_roost_auth_token": token])
@@ -152,7 +156,7 @@ func contextRollback() async throws {
             #expect(try await context.get(bookmark.id).readAt == earlier)
 
             // Scoped writes are single statements, so they check the owner inside the transaction too.
-            let stranger = BookmarksContext(repo: transaction, reader: ReaderScope(userID: UUID()))
+            let stranger = BookmarksContext(repo: transaction, reader: ReaderScope(userID: UUID()), pubSub: PubSub.inMemory())
             await #expect(throws: NexusHTTPError.self) { try await stranger.setRead(id: bookmark.id, read: false) }
             await #expect(throws: NexusHTTPError.self) { try await stranger.delete(bookmark.id) }
             #expect(try await context.get(bookmark.id).read)

@@ -7,7 +7,8 @@ func seedDemo(repo: any Repo) async throws {
     let (user, _) = try await AccountsContext(repo: repo).register(
         email: email, password: "Read-with-Roost-2026"
     )
-    let context = BookmarksContext(repo: repo, reader: ReaderScope(userID: user.id))
+    // No page is open before the server starts, so nothing listens to its broadcasts.
+    let context = BookmarksContext(repo: repo, reader: ReaderScope(userID: user.id), pubSub: PubSub.inMemory())
     let links: [(String, String, String, Bool)] = [
         ("A tour of Swift", "https://docs.swift.org/swift-book/documentation/the-swift-programming-language/guidedtour/",
          "Revisit the language, one small example at a time.", false),

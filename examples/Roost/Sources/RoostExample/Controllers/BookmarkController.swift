@@ -3,18 +3,13 @@ import Roost
 /// The reading queue's pages. Every action belongs to the signed-in reader.
 ///
 /// `@Resource` gives the REST actions their conventional behavior, through
-/// `BookmarksContext` and the bookmark views. The reading queue and the
-/// "mark as read" button are the only actions written here.
+/// `BookmarksContext` and the bookmark views. The reading queue is the live
+/// page `BookmarksLive`, and the "mark as read" button is the only action
+/// written here.
 @Resource
 struct BookmarkController {
     static let plugs: [ActionPlug<Action>] = [.plug(requireAuth())]
     static let flash = ResourceFlash(created: "Link saved", updated: "Changes saved", deleted: "Link removed")
-
-    /// The reading queue is a live page, which loads its bookmarks itself.
-    func index() async throws -> Connection {
-        try await RoostExample.readingQueue.render(conn, title: "Your reading queue",
-            context: LiveContext(parameters: ["filter": conn.queryParams["filter"] ?? ""]))
-    }
 
     /// The "mark as read" button: only the reading state and the list to return to.
     struct ReadParams: Codable, Sendable {
