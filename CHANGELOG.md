@@ -102,6 +102,16 @@
 - `conn.pubSub` works in every app: the pipeline uses an in-memory PubSub when
   `RoostApp.pubSub` is `nil`, and `TestApp.pubSub` returns it, so
   `conn[PubSubKey.self]` is no longer `nil` in such an app.
+- Documentation for developers who know Phoenix: "Coming from Phoenix" maps
+  each Phoenix concept and `mix` task to Roost with its status, "The request
+  lifecycle" lists the pipeline's steps, and the Todo tutorial moves into the
+  DocC catalog. The README, the CLI guide, and the tutorial now start the
+  development database in roost-cli's container and explain how `swift test`
+  reaches it. "Configuration and deployment" walks through a Docker deploy:
+  migrations as a release step, a health check, shutdown on SIGTERM, TLS, and
+  several servers, with what the generated Dockerfile lacks. A RoostTest
+  article covers `app.jobs`, `app.mailbox`, `app.store`, `connectSocket`,
+  `app.presence`, `collectSSE`, and `TestSession.signedIn`.
 
 ### Upgrade
 
