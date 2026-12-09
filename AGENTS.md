@@ -61,6 +61,7 @@ python3 scripts/check_local.py               # every ci.yml job on this machine,
 - Auth state lives under typed `AssignKey`s named after the 2.1 `AuthAssign` strings (`_roost_current_user`, …), because Nexus stores a typed assign under `String(describing:)` of its key type. Typed and string access share one slot until 3.0 removes `AuthAssign`.
 - A `roost_` prefix marks Roost's versions of things Nexus also provides, such as `roost_requestLogger` and `roost_csrfProtection`. It also marks internal helpers on Nexus types (`roost_recordingMatchedRoute`). Cross-module internals shared with `RoostTest` use `package` access.
 - Commits follow Conventional Commits (`feat:`, `fix:`, `docs:`, `ci:`, `refactor:`).
+- Work directly on `main`, without feature branches or pull requests, and commit each finished step locally. Before committing, fetch `origin/main` and rebase local commits onto it, because another session may have moved it. Ask before pushing, once `scripts/check_local.py` passes. Leave other git worktrees and their branches alone.
 - New DocC articles must be added to the `Topics` section of their module's landing page (`Roost.md` / `RoostTest.md`) to appear in the navigator.
 - `specs/` holds historical design documents and sprint plans. The `.swift` files there are not compiled and may not match the current API. Treat the sources and tests as the source of truth.
 
