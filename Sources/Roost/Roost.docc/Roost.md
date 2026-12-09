@@ -112,6 +112,7 @@ for the current implementation boundaries.
 
 - <doc:LivePages>
 - ``LivePage``
+- ``live(_:_:title:capacity:lifetime:authorize:)``
 - ``LiveRoute``
 - ``ServerSentEvent``
 - ``SSEBroadcaster``

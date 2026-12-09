@@ -26,29 +26,45 @@ struct Counter: LivePage {
 
 @main
 struct CounterApp: RoostApp {
-    static let counter = LiveRoute(Counter(), path: "/_live/counter")
     let sessionStore: (any SessionStore)? = MemorySessionStore()
-    var services: [any Service] { [Self.counter] }
     var plugs: [Plug] { browserPlugs() }
 
     @RouteBuilder var routes: [Route] {
-        GET("/") { conn in try await Self.counter.render(conn, title: "Counter") }
-        Self.counter.routes
+        live("/", Counter(), title: "Counter")
     }
 }
 ```
 
-Keep the route instance stable. `render` applies the application's normal layout,
-creates a session-owned instance, and serves the ESW client from local bundled
-assets. `routes` supplies the asset, stream, and event endpoints under `path`.
-Give each route a distinct root-relative path and include its transport routes
-at the router's top level. Ordinary ESW `Interactive` views also work when
-they don't need a connection.
+``live(_:_:title:capacity:lifetime:authorize:)`` returns four routes: the page
+at its path, and the page's client, stream and events under `path/_live/`. The
+page applies the application's normal layout, creates a session-owned instance,
+and serves the ESW client from local bundled assets. It builds the client's
+URLs from the request's own path, so a `scope` prefix applies to all four
+routes, and the scope's plugs run on every request:
 
-Include each live route in ``RoostApp/services``. These services stop before the
-HTTP server drains connections, closing open streams and pending live sessions.
-A standalone adapter or test can call `await live.shutdown()` explicitly; a
-closed route cannot be restarted. `TestApp` does not run application services.
+```swift
+scope("/", through: [requireAuth()]) {
+    live("/bookmarks", BookmarksLive(), title: "Your reading queue")
+}
+// `delete` redirects to the list, which the live page serves.
+resources("/bookmarks", BookmarkController.self, except: [.index])
+```
+
+The page's `LiveContext` holds the request's query parameters and its path
+parameters, which win over a query parameter of the same name. A path can't
+hold a wildcard. `App routes` lists the four routes.
+
+The app runs each page's host and stops it before the HTTP server drains
+connections, closing open streams and pending live sessions. `TestApp` stops
+them in `shutdown()`. Only the pages in ``RoostApp/routes`` are run this way:
+a `live(...)` evaluated in a `Router` built by hand serves the page, but
+nothing stops its host and no broadcast reaches it. Ordinary ESW `Interactive`
+views also work when they don't need a connection, with ``LiveRoute``.
+
+``LiveRoute`` remains available: create a stable instance, include its
+`routes` at the router's top level and the instance in ``RoostApp/services``,
+and render its page from a controller with `render(_:title:context:)`. Its
+transport sits at its own `path`, which a `scope` doesn't change.
 
 ## Reuse domain actions
 
@@ -58,8 +74,8 @@ POST controller. It then reloads the list and renders its new state. The reader
 scope still constrains the database update; a browser-supplied ID grants no
 access by itself.
 
-`LiveRoute`'s `authorize` closure runs for the initial page and every stream/event
-request. Use it to require the appropriate authenticated scope. Handlers should
+The `authorize` closure runs on the page and on its client, stream and event
+requests. Use it to require the appropriate authenticated scope. Handlers should
 also apply domain authorization when they perform writes. The connection passed
 to a handler belongs to that event's request, including after it waits behind
 another event. Store page data in `State`; don't retain a connection, transaction,
@@ -67,8 +83,8 @@ or request-scoped repository in that state.
 
 Mount runs for initial HTTP rendering and once more for the first connected
 stream. `context.isConnected` distinguishes these calls. Keep mount read-only;
-use event handlers for mutations. Pass selected route/query parameters explicitly
-with `LiveContext(parameters: ...)`. Reconnection to an existing instance reuses
+use event handlers for mutations. Validate the parameters in `context` as any
+other input. Reconnection to an existing instance reuses
 its state and sends a complete snapshot, without calling mount again.
 
 Session changes, redirects, and response headers belong in ordinary controller
@@ -78,19 +94,22 @@ responses. Live handlers return new page state, not a modified connection.
 
 A page can listen to topics and handle messages the server broadcasts to them,
 like a Phoenix LiveView subscribed to PubSub. Declare the message type as `Info`,
-the page's topics, and the state a message leads to:
+the page's topics, and the state a message leads to. The message type belongs
+to the domain, so a context can send it without knowing which pages listen:
 
 ```swift
+enum BookmarkEvent: Codable, Sendable { case changed }
+
 struct BookmarksLive: LivePage {
-    enum Info: Sendable { case changed }
+    typealias Info = BookmarkEvent
 
     func topics(_ conn: Connection, context: LiveContext) throws -> [String] {
         [try conn.bookmarks().topic]
     }
 
-    func handleInfo(_ info: Info, state: State, conn: Connection) async throws -> State {
+    func handleInfo(_ info: BookmarkEvent, state: State, conn: Connection) async throws -> State {
         var next = state
-        next.bookmarks = try await conn.bookmarks().listBookmarks()
+        next.bookmarks = try await conn.bookmarks().list()
         return next
     }
 
@@ -98,41 +117,48 @@ struct BookmarksLive: LivePage {
 }
 ```
 
-Broadcast after a write, from a context, a controller, or another page's handler:
+Broadcast after a write with ``RoostPubSub/broadcast(_:to:)``, from a context,
+a controller, or another page's handler. `conn.pubSub` works in every app:
+Roost uses an in-memory PubSub when ``RoostApp/pubSub`` is `nil`.
 
 ```swift
-RoostExample.readingQueue.broadcast(.changed, to: "bookmarks:\(reader.userID)")
+struct BookmarksContext {
+    let pubSub: any RoostPubSub
+    // ...
+
+    private func changed() async {
+        await pubSub.broadcast(BookmarkEvent.changed, to: topic)
+    }
+}
 ```
 
 `topics` runs when the page is rendered, with that request. `handleInfo` receives
 the request of the page's open stream, with its repository and authenticated
-scope, and the page's new render streams to its browser. Messages are Swift
-values, serialized only to reach other servers. A browser can't send one: the event that carries a
-message is rejected when it comes from a browser.
+scope, and the page's new render streams to its browser. A browser can't send a
+message: the event that carries one is rejected when it comes from a browser.
 
-`broadcast` returns without waiting for the pages. The page whose handler
-broadcasts doesn't receive the message, because its handler already returns its
-new state. Each other page handles the message in turn with its own events. An
-event its browser sent before the new render arrived is rejected as stale: the
-client shows an error and resynchronizes, and the reader repeats the action.
+A message reaches the pages whose `Info` is its type, and pages of another
+`Info` that listen to the same topic ignore it. It travels as JSON, tagged with
+the type's full name, on one PubSub topic, `roost.live`, so it reaches the
+pages open on every server that shares the app's PubSub, such as a
+``ValkeyPubSub``. A server drops a message its `Info` can't decode, such as
+during a rolling deploy that changes `Info`. A page without messages keeps the
+default `Info`, `Never`.
+
+`broadcast` returns once the PubSub has published the message, without waiting
+for the pages; a failed publish is logged. The page whose handler broadcasts
+doesn't receive the message, because its handler already returns its new state.
+Each other page handles the message in turn with its own events. An event its
+browser sent before the new render arrived is rejected as stale: the client
+shows an error and resynchronizes, and the reader repeats the action.
 
 Delivery reaches only pages with an open stream. A disconnected page misses the
 message and keeps its previous state when it reconnects, because reconnection
 doesn't mount the page again.
 
-Delivery stays within this process, unless the route has a PubSub. To update the
-pages open on every server, make `Info` `Codable` and create the route with the
-app's PubSub, such as a ``ValkeyPubSub``:
-
-```swift
-static let pubSub = PubSub.valkey(url: "valkey://cache.internal:6379")
-static let readingQueue = LiveRoute(BookmarksLive(), path: "/_live/bookmarks", pubSub: pubSub)
-
-var pubSub: (any RoostPubSub)? { Self.pubSub }
-```
-
-Messages then travel as JSON. A server drops a message its `Info` can't decode,
-such as during a rolling deploy that changes `Info`.
+A ``LiveRoute`` created by hand doesn't receive these broadcasts. Its own
+``LiveRoute/broadcast(_:to:)`` delivers within this process, or to every
+server when the route was created with a `pubSub`.
 
 ## Templates and browser behavior
 
@@ -166,9 +192,10 @@ validate CSRF themselves, even if outer middleware skips JSON validation. Other
 sessions cannot subscribe or send events to an instance. Responses are private
 and not cacheable.
 
-Call `await live.invalidate(conn)` **before** login, logout, or session identity
-changes. This closes existing streams and cancels pending work. For several live
-routes, invalidate each one. Revoking a database permission should similarly
+Call `await conn.invalidateLivePages()` **before** login, logout, or session
+identity changes. This closes the session's pages, including their open streams,
+and cancels pending work. A ``LiveRoute`` created by hand needs its own
+`await route.invalidate(conn)`. Revoking a database permission should similarly
 invalidate affected owners when open views must close immediately; middleware
 is not rerun for every update on an already-open stream.
 
@@ -179,6 +206,18 @@ for external effects. Use domain transactions and idempotency where necessary.
 Application errors are returned as a generic `eventFailed` code, never exception
 text. Invalid events do not run handlers. Expired or removed streams return 204,
 which stops EventSource; the UI should offer a reload.
+
+### Plugs in a live page's scope
+
+The scope's plugs run on the stream and event requests too. A plug such as
+`requireAuth()` that halts one with a redirect keeps the handler from running,
+and the ESW client ends in the `expired` state: its EventSource follows the
+redirect to a page that isn't an event stream and closes, and its event
+request follows it to an answer that isn't a live update, so the client
+doesn't apply it, resynchronizes, and expires when the stream fails. A 401,
+403 or 404 expires the page at once. So a plug in that scope may halt with a
+redirect or an error status. It must not halt with a successful JSON body or
+an event stream, which the client could take for the page's own answer.
 
 State and retry history live in memory, with a default fixed lifetime of one
 hour and capacity of 1,000 instances per route. This integration uses ESW's
@@ -195,8 +234,8 @@ restart, gets a 204, and an event gets a 404: the page enters the `expired`
 state and the event doesn't run.
 
 So the load balancer must send a browser's page request and its live requests,
-everything under the route's `path` such as `/_live/bookmarks`, to the same
-server. Key that affinity on a cookie the load balancer sets itself:
+the page's path and everything under it such as `/bookmarks/_live/`, to the
+same server. Key that affinity on a cookie the load balancer sets itself:
 
 - Don't hash `_roost_session`. A new visitor's first page sets it in the same
   response that renders the page, so that request has none, and

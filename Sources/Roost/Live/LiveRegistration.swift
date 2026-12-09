@@ -16,10 +16,10 @@ import ServiceLifecycle
 ///
 /// The page's URLs come from the request's own path, so a `scope` prefix
 /// applies to all four routes and the scope's plugs run on every request.
-/// The page's ``LiveContext`` holds the query parameters and the path
+/// The page's `LiveContext` holds the query parameters and the path
 /// parameters, which win. `authorize` runs on all four routes.
 ///
-/// The app runs the page's host and stops it with the server, ``TestApp``
+/// The app runs the page's host and stops it with the server, `TestApp`
 /// stops it in `shutdown()`, and broadcasts sent with
 /// ``RoostPubSub/broadcast(_:to:)`` reach it. Outside ``RoostApp/routes``,
 /// such as in a `Router` built by hand, the page is served but nothing stops

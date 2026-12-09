@@ -34,7 +34,7 @@ does not run that check or establish production readiness.
 | Mail | `SMTPDelivery` sends through an SMTP relay with implicit TLS or STARTTLS, one connection per email; `LoggerDelivery` logs, and `TestApp` collects mail in its `mailbox`. See <doc:SendingEmail>. |
 | Channels | Clients connect over WebSocket with Phoenix's JavaScript client, and its `Presence` follows who's online. Broadcasts reach every server through the app's PubSub; presence covers each server's own sockets. See <doc:Channels>. |
 | TLS / HTTP/2 | `ServerConfig(tls:)` serves HTTPS and negotiates HTTP/2, falling back to HTTP/1.1, except in an app with channels. HTTP/2 without TLS is rejected at startup. |
-| Live pages | `LivePage` and `LiveRoute` integrate ESWLive over SSE and POST, with session ownership, CSRF, reconnects, and shutdown. `broadcast(_:to:)` updates other open pages, on every server when the route has a PubSub. Page state is process-local; see <doc:LivePages>. |
+| Live pages | `live(path, page)` serves a `LivePage` with ESWLive over SSE and POST, with session ownership, CSRF, reconnects, and shutdown; a `scope` prefix and its plugs apply to the page and its transport. `pubSub.broadcast(_:to:)` updates the open pages whose `Info` is the message's type, on every server that shares the PubSub. `LiveRoute` remains for a page rendered from a controller. Page state is process-local; see <doc:LivePages>. |
 
 Reference pages include these public declarations so you can inspect their
 contracts. Their presence in the navigator does not mean their external

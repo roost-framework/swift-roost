@@ -5,8 +5,9 @@ import Nexus
 /// Use its repository and authenticated scope just as in a controller. State
 /// should contain page data, never a retained Connection or transaction.
 public protocol LivePage: Interactive {
-    /// Messages the server sends to open pages with ``LiveRoute/broadcast(_:to:)``,
-    /// like the messages a Phoenix LiveView receives in `handle_info`.
+    /// Messages the server sends to open pages with ``RoostPubSub/broadcast(_:to:)``
+    /// or ``LiveRoute/broadcast(_:to:)``, like the messages a Phoenix LiveView
+    /// receives in `handle_info`.
     associatedtype Info: Sendable = Never
 
     func mount(_ conn: Connection, context: LiveContext) async throws -> State

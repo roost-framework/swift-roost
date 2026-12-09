@@ -375,8 +375,10 @@ ESW stays independent of HTTP; request context and this component belong to Roos
 
 `LivePage` receives the current Roost connection in its mount and event handlers,
 so interactive pages reuse the same authenticated scopes and contexts as controllers.
-`LiveRoute` connects ESWLive's initial HTML, SSE updates, and POST events, and
-runs with the application's services to close streams during shutdown.
+`live("/bookmarks", BookmarksLive())` serves a page with ESWLive's initial HTML,
+SSE updates, and POST events, inside a `scope` like any route, and the app
+closes its streams during shutdown. A context updates open pages with
+`pubSub.broadcast(event, to: topic)`, without naming them.
 
 The reading-list example updates rows and counts without navigation, retains
 native form submissions without JavaScript, and exercises offline recovery,
