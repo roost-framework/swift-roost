@@ -76,6 +76,14 @@
   recipient, the sender, or the subject contains CR or LF. A subject outside
   ASCII is encoded.
 - `LoggerDelivery` logs the body, so a developer can follow a link in a mail.
+  The default mailer in production without `ROOST_SMTP_URL` leaves the body
+  out, because a body can hold a credential such as a password reset link.
+- `SMTPDelivery` also throws `MailError.invalidHeader` when an address is
+  empty, isn't ASCII, or contains `<`, `>`, whitespace or a control character,
+  which could add a parameter to `MAIL FROM` or `RCPT TO`. A display name
+  outside ASCII in `from` or `to` is encoded.
+- `MailError.invalidURL` says what an SMTP URL needs and never holds the URL,
+  so a `ROOST_SMTP_URL` that can't be read doesn't print its password.
 - `Roost.url(_:)` builds an absolute link from `ROOST_URL`, never from the
   request's `Host` header. Outside production, an unset `ROOST_URL` falls back
   to `http://ROOST_HOST:ROOST_PORT`; in production, it throws.
