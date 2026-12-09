@@ -75,8 +75,8 @@ when the recipient, the sender, or the subject contains a CR or LF, so a
 value from a form can't add a `Bcc:` header. It also throws when an address,
 the part inside `<…>` if there is one, is empty or contains `<`, `>`,
 whitespace or a control character, which could add a parameter to the SMTP
-command that carries it. A subject outside ASCII is
-encoded for you.
+command that carries it, or isn't ASCII, which the client can't send. A subject outside ASCII is
+encoded for you, and so is a display name, as in `Équipe <team@example.com>`.
 
 ### Test mail
 

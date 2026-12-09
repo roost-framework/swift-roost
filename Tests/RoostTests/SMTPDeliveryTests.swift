@@ -118,6 +118,36 @@ struct SMTPDeliveryTests {
         }
     }
 
+    @Test(arguments: [("to", "ada@exämple.com"), ("from", "Équipe <équipe@example.com>")])
+    func rejectsAddressesOutsideASCII(field: String, value: String) async throws {
+        let email = Email(to: field == "to" ? value : "a@example.com", from: field == "from" ? value : "b@example.com",
+                          subject: "Hi", body: "Hi")
+        await #expect(throws: MailError.invalidHeader(field)) {
+            try await SMTPDelivery(host: "localhost", port: 9, username: "", password: "", security: .none)
+                .deliver(email)
+        }
+    }
+
+    @Test func encodesDisplayNamesOutsideASCII() async throws {
+        try await withFakeSMTPServer(.init()) { port, transcript in
+            let email = Email(to: "\"Zoë Ådahl\" <zoe@example.com>", from: "Équipe <no-reply@example.com>",
+                              subject: "Hi", body: "Hi")
+            try await delivery(port: port, security: .none).deliver(email)
+            let data = await transcript.data
+            #expect(data.allSatisfy { $0.unicodeScalars.allSatisfy(\.isASCII) })
+            #expect(await transcript.lines.contains("MAIL FROM:<no-reply@example.com>"))
+            for (header, name, address) in [("From", "Équipe", "no-reply@example.com"),
+                                             ("To", "Zoë Ådahl", "zoe@example.com")] {
+                let line = try #require(data.first { $0.hasPrefix("\(header): ") })
+                let word = try #require(line.dropFirst(header.count + 2).split(separator: " ").first)
+                #expect(word.hasPrefix("=?UTF-8?B?") && word.hasSuffix("?="))
+                let base64 = String(word.dropFirst("=?UTF-8?B?".count).dropLast(2))
+                #expect(String(decoding: try #require(Data(base64Encoded: base64)), as: UTF8.self) == name)
+                #expect(line.hasSuffix(" <\(address)>"))
+            }
+        }
+    }
+
     @Test func parsesURLs() throws {
         let starttls = try SMTPDelivery(url: "smtp://apikey:p%40ss@smtp.example.com")
         #expect(starttls.host == "smtp.example.com")

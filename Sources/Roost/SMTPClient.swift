@@ -165,8 +165,8 @@ func roost_smtpMessage(_ email: Email, date: Date = Date()) -> String {
         : [Data(lines.joined(separator: "\r\n").utf8).base64EncodedString(options: .lineLength76Characters)]
 
     let headers = [
-        "From: \(email.from)",
-        "To: \(email.to)",
+        "From: \(addressHeader(email.from))",
+        "To: \(addressHeader(email.to))",
         "Subject: \(encodedHeader(email.subject))",
         "Date: \(formatter.string(from: date))",
         "Message-ID: <\(UUID().uuidString)@\(domain)>",
@@ -176,6 +176,15 @@ func roost_smtpMessage(_ email: Email, date: Date = Date()) -> String {
     ]
     // Base64 lines never start with a dot, so the encoded body needs no stuffing.
     return (headers + [""] + body).map { $0.hasPrefix(".") ? "." + $0 : $0 }.joined(separator: "\r\n")
+}
+
+/// `Name <address>` with the name encoded as `encodedHeader(_:)` encodes it when
+/// it isn't ASCII. `SMTPDelivery` has already rejected an address outside ASCII.
+private func addressHeader(_ value: String) -> String {
+    guard !value.unicodeScalars.allSatisfy(\.isASCII), let open = value.lastIndex(of: "<") else { return value }
+    var name = value[..<open].trimmingCharacters(in: .whitespaces)
+    if name.count >= 2, name.hasPrefix("\""), name.hasSuffix("\"") { name = String(name.dropFirst().dropLast()) }
+    return "\(encodedHeader(name)) <\(roost_mailAddress(value))>"
 }
 
 /// ASCII as it is; otherwise RFC 2047 encoded words of at most 75 characters,

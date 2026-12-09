@@ -262,8 +262,8 @@ public struct SMTPDelivery: MailDelivery {
     /// - Throws: ``MailError/invalidHeader(_:)`` before connecting when the
     ///   recipient, the sender or the subject contains CR or LF, or when the
     ///   address of the recipient or the sender, the part inside `<…>` if
-    ///   there is one, is empty or contains `<`, `>`, whitespace or a control
-    ///   character;
+    ///   there is one, is empty, isn't ASCII, or contains `<`, `>`, whitespace
+    ///   or a control character;
     ///   ``MailError/rejected(code:message:)`` when the server refuses a command.
     public func deliver(_ email: Email) async throws {
         for (field, value) in [("to", email.to), ("from", email.from), ("subject", email.subject)]
@@ -271,12 +271,13 @@ public struct SMTPDelivery: MailDelivery {
             throw MailError.invalidHeader(field)
         }
         // `MAIL FROM:<…>` and `RCPT TO:<…>` interpolate the address: an angle bracket or a
-        // space would let it close the path and add an SMTP parameter.
+        // space would let it close the path and add an SMTP parameter. Without SMTPUTF8,
+        // which the client doesn't use, an address must be ASCII.
         let from = roost_mailAddress(email.from)
         let to = roost_mailAddress(email.to)
         for (field, address) in [("to", to), ("from", from)]
         where address.isEmpty || address.unicodeScalars.contains(where: { scalar in
-            scalar == "<" || scalar == ">" || scalar.properties.isWhitespace
+            !scalar.isASCII || scalar == "<" || scalar == ">" || scalar.properties.isWhitespace
                 || scalar.properties.generalCategory == .control
         }) {
             throw MailError.invalidHeader(field)
