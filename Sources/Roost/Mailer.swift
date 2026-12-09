@@ -142,7 +142,8 @@ public actor TestDelivery: MailDelivery {
 public enum MailError: Error, Equatable, Sendable {
     /// The recipient, the sender or the subject, named by the associated value
     /// (`"to"`, `"from"` or `"subject"`), contains a CR or LF, which would let it
-    /// add headers of its own.
+    /// add headers of its own, or the recipient's or sender's address can't be
+    /// sent as it is.
     case invalidHeader(String)
     /// An SMTP URL that can't be read. The associated value says what an SMTP
     /// URL needs; it never holds the URL, whose user info is a credential.
@@ -259,19 +260,32 @@ public struct SMTPDelivery: MailDelivery {
     /// Sends `email`, on a connection opened for it.
     ///
     /// - Throws: ``MailError/invalidHeader(_:)`` before connecting when the
-    ///   recipient, the sender or the subject contains CR or LF;
+    ///   recipient, the sender or the subject contains CR or LF, or when the
+    ///   address of the recipient or the sender, the part inside `<…>` if
+    ///   there is one, is empty or contains `<`, `>`, whitespace or a control
+    ///   character;
     ///   ``MailError/rejected(code:message:)`` when the server refuses a command.
     public func deliver(_ email: Email) async throws {
         for (field, value) in [("to", email.to), ("from", email.from), ("subject", email.subject)]
         where value.unicodeScalars.contains(where: { $0 == "\r" || $0 == "\n" }) {
             throw MailError.invalidHeader(field)
         }
+        // `MAIL FROM:<…>` and `RCPT TO:<…>` interpolate the address: an angle bracket or a
+        // space would let it close the path and add an SMTP parameter.
+        let from = roost_mailAddress(email.from)
+        let to = roost_mailAddress(email.to)
+        for (field, address) in [("to", to), ("from", from)]
+        where address.isEmpty || address.unicodeScalars.contains(where: { scalar in
+            scalar == "<" || scalar == ">" || scalar.properties.isWhitespace
+                || scalar.properties.generalCategory == .control
+        }) {
+            throw MailError.invalidHeader(field)
+        }
         let client = SMTPClient(
             host: host, port: port, username: username, password: password, security: security,
             tlsConfiguration: tlsConfiguration, timeout: timeout
         )
-        try await client.send(
-            from: roost_mailAddress(email.from), to: roost_mailAddress(email.to), message: roost_smtpMessage(email))
+        try await client.send(from: from, to: to, message: roost_smtpMessage(email))
     }
 }
 

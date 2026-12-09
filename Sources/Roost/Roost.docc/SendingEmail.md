@@ -72,7 +72,10 @@ Outside production, an unset `ROOST_URL` falls back to
 
 ``SMTPDelivery`` throws ``MailError/invalidHeader(_:)`` before it connects
 when the recipient, the sender, or the subject contains a CR or LF, so a
-value from a form can't add a `Bcc:` header. A subject outside ASCII is
+value from a form can't add a `Bcc:` header. It also throws when an address,
+the part inside `<…>` if there is one, is empty or contains `<`, `>`,
+whitespace or a control character, which could add a parameter to the SMTP
+command that carries it. A subject outside ASCII is
 encoded for you.
 
 ### Test mail

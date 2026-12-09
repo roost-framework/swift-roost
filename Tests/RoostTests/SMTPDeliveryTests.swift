@@ -101,6 +101,23 @@ struct SMTPDeliveryTests {
         }
     }
 
+    @Test(arguments: [
+        ("to", "a@b.example> NOTIFY=NEVER"),
+        ("to", "Ada <a@b.example> NOTIFY=NEVER>"),
+        ("from", "<>"),
+        ("from", "   "),
+        ("to", "a b@example.com"),
+        ("from", "a\u{7}b@example.com"),
+    ])
+    func rejectsEnvelopeAddressesThatCouldAddSMTPParameters(field: String, value: String) async throws {
+        let email = Email(to: field == "to" ? value : "a@example.com", from: field == "from" ? value : "b@example.com",
+                          subject: "Hi", body: "Hi")
+        await #expect(throws: MailError.invalidHeader(field)) {
+            try await SMTPDelivery(host: "localhost", port: 9, username: "", password: "", security: .none)
+                .deliver(email)
+        }
+    }
+
     @Test func parsesURLs() throws {
         let starttls = try SMTPDelivery(url: "smtp://apikey:p%40ss@smtp.example.com")
         #expect(starttls.host == "smtp.example.com")
