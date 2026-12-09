@@ -177,6 +177,20 @@ struct PermittedTests {
         }
     }
 
+    @Test("A form field named by key path has the permitted name, the submitted value, and its errors")
+    func keyPathFields() throws {
+        let values = ["title": "Plan", "rating": "many"]
+        let errors = try #require(throws: ValidationErrors.self) { try FormValues(values).decode(Note.editable) }
+        let form = FormValues(values, errors: errors)
+        #expect(form[\Note.title] == form["title"])
+        #expect(form[\Note.title].value == "Plan")
+        #expect(form[\Note.rating].name == "rating")
+        #expect(form[\Note.rating].errors == ["is invalid"])
+        #expect(form[\Note.updatedAt].name == "updatedAt")
+        // A property that isn't a column has the name Permitted gives it.
+        #expect(form[\Note.shoutedTitle].name == Changes<Note>.name(of: \Note.shoutedTitle))
+    }
+
     @Test("conn.permit reads query, form, and path parameters")
     func connectionForm() throws {
         let conn = TestConnection.build(method: .post, path: "/notes?title=Query&rating=1")

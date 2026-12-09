@@ -146,6 +146,17 @@ validation errors. Use ``FormValues`` to keep submitted text and errors together
 </.form>
 ```
 
+A string names a field the compiler doesn't check, so a misspelled or renamed
+field shows an empty input. Name a model's field by key path instead, with the
+model, because nothing in the template can infer it:
+
+```html
+<.input field={form[\Bookmark.title]} label="Title" required={true} maxLength={160} />
+```
+
+The key path gives the same name as ``Permitted`` and the validation errors
+use for that field: the property's name.
+
 The field's raw value is escaped, including after a failed submission. Password
 inputs are always empty. A checkbox submits `true` when checked and is omitted
 when unchecked, as ``FormValues`` expects; no duplicate hidden value is added.

@@ -39,6 +39,10 @@
   `"METHOD /path"`, so a test checks a page's links in one line:
   `#expect(try await app.unroutedLinks(in: page) == [])`. A file
   `roost_staticFiles()` serves counts as routed.
+- `FormValues` names a field by key path, as `Permitted` does:
+  `<.input field={form[\Bookmark.title]} ... />` has the name, value, and
+  errors of `form["title"]`, and a renamed property fails to compile. The
+  bookmarks example's form uses it.
 - `@Resource` pluralizes a name that ends in `us` with `es`, so
   `BusController` reads `BusesContext` instead of `BiContext`, and leaves a
   plural it knows as it is, such as `People`.

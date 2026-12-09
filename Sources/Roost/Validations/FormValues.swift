@@ -1,4 +1,5 @@
 import Foundation
+import Spectro
 
 /// Cast URL-encoded form values without discarding the submitted text.
 /// Keep `values` when rendering validation errors; never reconstruct invalid input
@@ -15,6 +16,13 @@ public struct FormValues: Sendable {
     /// The original text and errors, suitable for `<.input field={form["title"]} ... />`.
     public subscript(_ name: String) -> FormInput {
         FormInput(name: name, value: values[name] ?? "", errors: errors[name])
+    }
+
+    /// The field `Permitted` and validation errors name with the same key
+    /// path, for `<.input field={form[\Bookmark.title]} ... />`. A renamed
+    /// property then fails to compile instead of showing an empty input.
+    public subscript<Model: Schema, Value>(_ field: KeyPath<Model, Value>) -> FormInput {
+        self[Changes<Model>.name(of: field)]
     }
 
     public func decode<T: Decodable>(_ name: String, as type: T.Type = T.self) throws -> T {
