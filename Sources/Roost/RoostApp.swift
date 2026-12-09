@@ -70,6 +70,16 @@ public protocol RoostApp {
     /// across a restart.
     var jobs: (any RoostJobQueue)? { get }
 
+    /// Where emails go: ``Nexus/Connection/mailer`` on each request, and
+    /// ``Mailer/delivery``.
+    ///
+    /// Default: an ``SMTPDelivery`` from `ROOST_SMTP_URL` when it's set,
+    /// otherwise a ``LoggerDelivery``, which warns on the first email in
+    /// production. A `ROOST_SMTP_URL` that isn't an SMTP URL stops the app at
+    /// startup. `TestApp` ignores this property and collects emails in its
+    /// `mailbox`.
+    var mailer: any MailDelivery { get }
+
     /// Recurring jobs to run on a schedule.
     /// Default: `[]` (no scheduled jobs).
     var scheduledJobs: [ScheduledJobEntry] { get }
@@ -134,6 +144,10 @@ extension RoostApp {
 
     public var jobs: (any RoostJobQueue)? { nil }
 
+    public var mailer: any MailDelivery {
+        Mailer.environmentDelivery(ProcessInfo.processInfo.environment, env: Roost.env)
+    }
+
     public var scheduledJobs: [ScheduledJobEntry] { [] }
 
     public func authenticateSocket(_ conn: Connection) async throws -> SocketAssigns { [:] }
@@ -182,8 +196,11 @@ extension RoostApp {
             break
         }
 
-        // A store, server, or job queue configuration error stops the app before it opens the database.
+        // A store, mailer, server, or job queue configuration error stops the app before it opens the database.
         let store = try app.store.resolve(app: String(describing: Self.self), environment: Roost.env)
+        let mailer = app.mailer
+        if let misconfigured = mailer as? MisconfiguredDelivery { throw misconfigured.error }
+        Mailer.delivery = mailer
         let config = app.server
         let serverBuilder = try config.serverBuilder()
         let jobQueueAdapter = app.jobs
@@ -220,7 +237,7 @@ extension RoostApp {
         }
 
         let finalPlug = roost_applicationPipeline(
-            app, spectro: spectro, store: store.store, channels: channelRegistry,
+            app, spectro: spectro, store: store.store, mailer: mailer, channels: channelRegistry,
             jobs: jobQueueAdapter, pubSub: pubSubAdapter
         )
 

@@ -88,6 +88,17 @@ public struct TestApp<App: RoostApp>: Sendable {
     /// Use `app.jobs.pending(_:)`, `app.jobs.discarded(_:)`, and `app.jobs.failedAttempts(_:)` to inspect state.
     public let jobs: InMemoryJobQueue
 
+    /// The mails this app sent, through `conn.mailer`. Each test app has its
+    /// own, whatever `RoostApp.mailer` says, so tests don't send mail or see
+    /// each other's.
+    ///
+    /// ```swift
+    /// _ = try await app.post("/users", form: ["email": "ada@example.com"])
+    /// let sent = await app.mailbox.sentEmails
+    /// #expect(sent.map(\.to) == ["ada@example.com"])
+    /// ```
+    public let mailbox: TestDelivery
+
     /// The channel router from the app (for creating `TestChannelSocket` instances).
     private let channelRouter: ChannelRouter
 
@@ -152,11 +163,13 @@ public struct TestApp<App: RoostApp>: Sendable {
 
         let store = store ?? MemoryKeyValueStore()
         self.store = store
+        let mailbox = TestDelivery()
+        self.mailbox = mailbox
         self.ownedClient = spectro
         self.routes = Roost.$environmentOverride.withValue(.test) { app.routes }
         self.plug = Roost.$environmentOverride.withValue(.test) {
             roost_applicationPipeline(app, spectro: spectro, repository: repository, store: store,
-                channels: registry, jobs: jobQueue, pubSub: pubSubAdapter)
+                mailer: mailbox, channels: registry, jobs: jobQueue, pubSub: pubSubAdapter)
         }
     }
 

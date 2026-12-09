@@ -70,6 +70,8 @@ let package = Package(
             url: "https://github.com/valkey-io/valkey-swift.git",
             from: "1.5.0"
         ),
+        // SMTP delivery. Already in the graph through Hummingbird.
+        .package(url: "https://github.com/apple/swift-nio.git", from: "2.98.0"),
         .package(
             url: "https://github.com/apple/swift-nio-ssl.git",
             from: "2.29.0"
@@ -116,6 +118,8 @@ let package = Package(
                 .product(name: "Tracing", package: "swift-distributed-tracing"),
                 .product(name: "Logging", package: "swift-log"),
                 .product(name: "Valkey", package: "valkey-swift", condition: .when(traits: ["Valkey"])),
+                .product(name: "NIOCore", package: "swift-nio"),
+                .product(name: "NIOPosix", package: "swift-nio"),
                 .product(name: "NIOSSL", package: "swift-nio-ssl"),
                 .product(name: "Jobs", package: "swift-jobs"),
                 .product(name: "JobsPostgres", package: "swift-jobs-postgres"),
@@ -141,6 +145,8 @@ let package = Package(
                 .product(name: "HummingbirdTesting", package: "hummingbird"),
                 .product(name: "HummingbirdWSTesting", package: "hummingbird-websocket"),
                 .product(name: "HummingbirdWSClient", package: "hummingbird-websocket"),
+                .product(name: "NIOCore", package: "swift-nio"),
+                .product(name: "NIOPosix", package: "swift-nio"),
                 .product(name: "NIOSSL", package: "swift-nio-ssl"),
                 .product(name: "PostgresNIO", package: "postgres-nio"),
                 .product(name: "Logging", package: "swift-log"),

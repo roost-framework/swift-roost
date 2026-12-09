@@ -8,13 +8,15 @@ package func roost_applicationPipeline<App: RoostApp>(
     spectro: SpectroClient?,
     repository: (any Repo)? = nil,
     store: any KeyValueStore,
+    mailer: any MailDelivery,
     channels: ChannelRegistry,
     jobs: (any RoostJobQueue)?,
     pubSub: (any RoostPubSub)?
 ) -> Plug {
     let router = Router { roost_recordingMatches(app.routes) }
     let plugs = roost_routerInputs(
-        app, spectro: spectro, repository: repository, store: store, channels: channels, jobs: jobs, pubSub: pubSub
+        app, spectro: spectro, repository: repository, store: store, mailer: mailer, channels: channels, jobs: jobs,
+        pubSub: pubSub
     ) + [{ conn in try await router(conn) }]
     let handle = roost_liveReload(roost_requestPipeline(plugs, customErrorPage: app.customErrorPage))
     // `KeyValueSessionStore()` has no connection, wherever it's installed, so it reads the store from the task.
@@ -33,8 +35,10 @@ package func roost_channelSockets<App: RoostApp>(
     pubSub: (any RoostPubSub)?
 ) -> ChannelSocketServer? {
     guard !channels.router.routes.isEmpty else { return nil }
+    // No mailer: `conn.mailer` falls back to `Mailer.delivery`, which `main()` sets to the app's.
     let handle = pipeline(roost_routerInputs(
-        app, spectro: spectro, repository: nil, store: store, channels: channels, jobs: jobs, pubSub: pubSub))
+        app, spectro: spectro, repository: nil, store: store, mailer: nil, channels: channels, jobs: jobs,
+        pubSub: pubSub))
     // `RoostApp` isn't `Sendable`, but its requirements read configuration, as `main()` does from every task.
     nonisolated(unsafe) let app: any RoostApp = app
     return ChannelSocketServer(path: channels.router.path + "/websocket", registry: channels) { conn in
@@ -50,6 +54,7 @@ private func roost_routerInputs<App: RoostApp>(
     spectro: SpectroClient?,
     repository: (any Repo)?,
     store: any KeyValueStore,
+    mailer: (any MailDelivery)?,
     channels: ChannelRegistry,
     jobs: (any RoostJobQueue)?,
     pubSub: (any RoostPubSub)?
@@ -62,6 +67,7 @@ private func roost_routerInputs<App: RoostApp>(
         if let layout { result = result.assign(HTMLLayoutKey.self, value: layout) }
         if let spectro { result = result.assign(SpectroKey.self, value: spectro) }
         if let repository { result = result.assign(RepositoryKey.self, value: repository) }
+        if let mailer { result = result.assign(MailerKey.self, value: mailer) }
         if let jobs { result = result.assign(JobQueueKey.self, value: jobs) }
         if let pubSub { result = result.assign(PubSubKey.self, value: pubSub) }
         return result

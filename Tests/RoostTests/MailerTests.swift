@@ -1,4 +1,5 @@
 import Foundation
+import RoostTest
 import Testing
 
 @testable import Roost
@@ -121,5 +122,43 @@ struct MailerTests {
         )
 
         #expect(email.isHTML == false)
+    }
+}
+
+// MARK: - Wiring
+
+private struct WelcomeApp: RoostApp {
+    @RouteBuilder var routes: [Route] {
+        POST("/welcome") { conn in
+            try await conn.mailer.deliver(Email(
+                to: "ada@example.com", from: "noreply@example.com", subject: "Welcome", body: "Hi"))
+            return conn.text("sent")
+        }
+    }
+}
+
+@Suite("Mailer wiring")
+struct MailerWiringTests {
+    @Test func eachTestAppHasItsOwnMailbox() async throws {
+        let first = try await TestApp(WelcomeApp.self, database: .some(nil))
+        let second = try await TestApp(WelcomeApp.self, database: .some(nil))
+
+        _ = try await first.post("/welcome", form: [:])
+
+        #expect(await first.mailbox.sentEmails.map(\.to) == ["ada@example.com"])
+        #expect(await second.mailbox.sentEmails.isEmpty)
+    }
+
+    @Test func defaultMailerReadsROOST_SMTP_URL() throws {
+        let smtp = try #require(
+            Mailer.environmentDelivery(["ROOST_SMTP_URL": "smtps://u:p@smtp.example.com"], env: .prod)
+                as? SMTPDelivery)
+        #expect(smtp.host == "smtp.example.com")
+        #expect(smtp.security == .implicitTLS)
+
+        #expect(Mailer.environmentDelivery([:], env: .dev) is LoggerDelivery)
+        #expect(Mailer.environmentDelivery([:], env: .prod) is ProductionLoggerDelivery)
+        let misconfigured = Mailer.environmentDelivery(["ROOST_SMTP_URL": "mailto:ops@example.com"], env: .prod)
+        #expect((misconfigured as? MisconfiguredDelivery)?.error == .invalidURL("mailto:ops@example.com"))
     }
 }

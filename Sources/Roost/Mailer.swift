@@ -1,5 +1,8 @@
 import Foundation
 import Logging
+import Nexus
+import NIOSSL
+import Synchronization
 
 // MARK: - Email
 
@@ -41,7 +44,7 @@ public protocol MailDelivery: Sendable {
 
 // MARK: - LoggerDelivery
 
-/// Development email backend that logs email details instead of sending.
+/// Development email backend that logs each email, body included, instead of sending it.
 public struct LoggerDelivery: MailDelivery {
     private let label: String
 
@@ -60,8 +63,45 @@ public struct LoggerDelivery: MailDelivery {
                 "from": .string(email.from),
                 "subject": .string(email.subject),
                 "isHTML": .string(String(email.isHTML)),
+                "body": .string(email.body),
             ]
         )
+    }
+}
+
+/// The default mailer in production without `ROOST_SMTP_URL`: logs each email,
+/// and warns once, on the first, that none leaves the server.
+actor ProductionLoggerDelivery: MailDelivery {
+    private let base = LoggerDelivery()
+    private var warned = false
+
+    func deliver(_ email: Email) async throws {
+        if !warned {
+            warned = true
+            Logger(label: "roost.mailer").warning("""
+                Mail isn't leaving the server: ROOST_SMTP_URL is unset in production, so emails are only logged. \
+                Set ROOST_SMTP_URL, or declare `var mailer: any MailDelivery` on your RoostApp.
+                """)
+        }
+        try await base.deliver(email)
+    }
+}
+
+/// The default mailer when `ROOST_SMTP_URL` can't be parsed. `main()` stops the app with its error.
+struct MisconfiguredDelivery: MailDelivery {
+    let error: MailError
+
+    func deliver(_ email: Email) async throws { throw error }
+}
+
+extension Mailer {
+    /// ``RoostApp/mailer``'s default: `ROOST_SMTP_URL` when it's set, otherwise the logger.
+    static func environmentDelivery(_ environment: [String: String], env: Environment) -> any MailDelivery {
+        if let url = environment["ROOST_SMTP_URL"], !url.isEmpty {
+            do { return try SMTPDelivery(url: url) }
+            catch { return MisconfiguredDelivery(error: error as? MailError ?? .invalidURL(url)) }
+        }
+        return env == .prod ? ProductionLoggerDelivery() : LoggerDelivery()
     }
 }
 
@@ -84,46 +124,132 @@ public actor TestDelivery: MailDelivery {
     }
 }
 
-// MARK: - SMTPDelivery (Stub)
+// MARK: - MailError
 
-/// Placeholder SMTP delivery backend. Requires `swift-nio-smtp` or similar for production use.
-@available(*, deprecated, message: "SMTPDelivery doesn't send mail: it logs a warning. Implement MailDelivery with an SMTP or API client. Roost 3.0 removes it from the stable API until it is implemented.")
+/// Why an email wasn't sent.
+public enum MailError: Error, Equatable, Sendable {
+    /// The recipient, the sender or the subject, named by the associated value
+    /// (`"to"`, `"from"` or `"subject"`), contains a CR or LF, which would let it
+    /// add headers of its own.
+    case invalidHeader(String)
+    /// An SMTP URL that isn't `smtp://` or `smtps://` with a host.
+    case invalidURL(String)
+    /// The SMTP server refused a command with this reply.
+    case rejected(code: Int, message: String)
+    /// The SMTP server didn't offer what the delivery needs, such as STARTTLS or
+    /// a supported AUTH mechanism, closed the connection, or took too long.
+    case protocolError(String)
+}
+
+// MARK: - SMTPDelivery
+
+/// Sends each email over SMTP, on its own connection.
+///
+/// Every email provider offers an SMTP relay. Set `ROOST_SMTP_URL` and the
+/// default ``RoostApp/mailer`` uses it:
+///
+/// ```sh
+/// ROOST_SMTP_URL=smtps://apikey:secret@smtp.example.com:465
+/// ```
+///
+/// The client authenticates with AUTH PLAIN or AUTH LOGIN, whichever the server
+/// offers, and skips authentication when the username is empty.
 public struct SMTPDelivery: MailDelivery {
-    private let host: String
-    private let port: Int
-    private let username: String
-    private let password: String
-    private let useTLS: Bool
+    /// How the connection to the server is secured.
+    public enum Security: Sendable {
+        /// TLS from the first byte, usually on port 465.
+        case implicitTLS
+        /// A plain connection upgraded with STARTTLS, usually on port 587.
+        /// The delivery fails if the server doesn't offer STARTTLS.
+        case startTLS
+        /// No encryption: the password crosses the network in the clear.
+        /// For a relay on the same machine, such as Mailpit.
+        case none
+    }
+
+    let host: String
+    let port: Int
+    let username: String
+    let password: String
+    let security: Security
+    /// The TLS settings for both kinds of TLS. Tests trust their own certificate here.
+    var tlsConfiguration = TLSConfiguration.makeClientConfiguration()
+    /// How long one email may take, from connecting to the server's last answer.
+    var timeout: Duration = .seconds(60)
+
+    /// Reads the server and credentials from a URL.
+    ///
+    /// `smtps://user:password@host:465` uses implicit TLS, and
+    /// `smtp://user:password@host:587` requires STARTTLS. The port defaults to
+    /// 465 and 587 respectively. Percent-encode reserved characters in the
+    /// username and password.
+    ///
+    /// - Throws: ``MailError/invalidURL(_:)`` for another scheme or a URL without a host.
+    public init(url: String) throws {
+        guard let components = URLComponents(string: url), let host = components.host, !host.isEmpty else {
+            throw MailError.invalidURL(url)
+        }
+        let security: Security
+        switch components.scheme?.lowercased() {
+        case "smtps": security = .implicitTLS
+        case "smtp": security = .startTLS
+        default: throw MailError.invalidURL(url)
+        }
+        self.init(
+            host: host,
+            port: components.port ?? (security == .implicitTLS ? 465 : 587),
+            username: components.user ?? "",
+            password: components.password ?? "",
+            security: security
+        )
+    }
 
     /// Creates an SMTP delivery backend.
-    ///
-    /// > Note: This is a stub implementation. Production SMTP requires a library
-    ///   like `swift-nio-smtp`. Configure credentials and a real mailer library
-    ///   before using in production.
     public init(
         host: String,
         port: Int = 587,
         username: String,
         password: String,
-        useTLS: Bool = true
+        security: Security = .startTLS
     ) {
         self.host = host
         self.port = port
         self.username = username
         self.password = password
-        self.useTLS = useTLS
+        self.security = security
     }
 
-    public func deliver(_ email: Email) async throws {
-        let logger = Logger(label: "roost.mailer")
-        logger.warning(
-            "SMTP delivery is a stub — configure a real SMTP library like swift-nio-smtp to send emails",
-            metadata: [
-                "to": .string(email.to),
-                "subject": .string(email.subject),
-                "host": .string(host),
-            ]
+    /// Creates an SMTP delivery backend. `useTLS` means implicit TLS on port 465
+    /// and STARTTLS on any other port; `false` means ``Security/none``.
+    public init(
+        host: String,
+        port: Int = 587,
+        username: String,
+        password: String,
+        useTLS: Bool
+    ) {
+        self.init(
+            host: host, port: port, username: username, password: password,
+            security: useTLS ? (port == 465 ? .implicitTLS : .startTLS) : .none
         )
+    }
+
+    /// Sends `email`, on a connection opened for it.
+    ///
+    /// - Throws: ``MailError/invalidHeader(_:)`` before connecting when the
+    ///   recipient, the sender or the subject contains CR or LF;
+    ///   ``MailError/rejected(code:message:)`` when the server refuses a command.
+    public func deliver(_ email: Email) async throws {
+        for (field, value) in [("to", email.to), ("from", email.from), ("subject", email.subject)]
+        where value.unicodeScalars.contains(where: { $0 == "\r" || $0 == "\n" }) {
+            throw MailError.invalidHeader(field)
+        }
+        let client = SMTPClient(
+            host: host, port: port, username: username, password: password, security: security,
+            tlsConfiguration: tlsConfiguration, timeout: timeout
+        )
+        try await client.send(
+            from: roost_mailAddress(email.from), to: roost_mailAddress(email.to), message: roost_smtpMessage(email))
     }
 }
 
@@ -145,22 +271,16 @@ public struct SMTPDelivery: MailDelivery {
 /// ))
 /// ```
 public enum Mailer {
-    private nonisolated(unsafe) static var _delivery: (any MailDelivery)?
+    private static let _delivery = Mutex<(any MailDelivery)?>(nil)
 
     /// The active email delivery backend.
     ///
-    /// Must be set before sending any emails. Defaults to `LoggerDelivery()`
-    /// on first access in debug/test environments.
+    /// `RoostApp.main()` sets it to ``RoostApp/mailer``. Until something sets
+    /// it, it's a ``LoggerDelivery``. In a request, prefer
+    /// ``Nexus/Connection/mailer``, which `TestApp` replaces with its mailbox.
     public static var delivery: any MailDelivery {
-        get {
-            if _delivery == nil {
-                _delivery = LoggerDelivery()
-            }
-            return _delivery!
-        }
-        set {
-            _delivery = newValue
-        }
+        get { _delivery.withLock { $0 ?? LoggerDelivery() } }
+        set { _delivery.withLock { $0 = newValue } }
     }
 
     /// Sends an email through the configured delivery backend.
@@ -168,4 +288,25 @@ public enum Mailer {
     public static func deliver(_ email: Email) async throws {
         try await delivery.deliver(email)
     }
+}
+
+// MARK: - Connection
+
+/// The app's mailer on each request, set from ``RoostApp/mailer``.
+public enum MailerKey: AssignKey {
+    public typealias Value = any MailDelivery
+}
+
+extension Connection {
+    /// The app's mailer, from ``RoostApp/mailer``. `TestApp` sets it to its
+    /// `mailbox`.
+    ///
+    /// ```swift
+    /// try await conn.mailer.deliver(Email(
+    ///     to: user.email, from: "noreply@example.com",
+    ///     subject: "Confirm your account", body: "Open \(try Roost.url("/confirm/\(token)"))"))
+    /// ```
+    ///
+    /// On a connection that didn't come through a Roost app, it's ``Mailer/delivery``.
+    public var mailer: any MailDelivery { self[MailerKey.self] ?? Mailer.delivery }
 }
