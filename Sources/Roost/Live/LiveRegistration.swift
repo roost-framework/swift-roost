@@ -1,11 +1,67 @@
+import ESWLive
 import Foundation
 import Logging
 import Nexus
+import NexusRouter
 import ServiceLifecycle
+
+/// Serves a live page at `path`, with its client, stream and events under
+/// `path/_live/`, like Phoenix's `live "/path", Module`.
+///
+/// ```swift
+/// scope("/", through: [requireAuth()]) {
+///     live("/bookmarks", BookmarksLive(), title: "Your reading queue")
+/// }
+/// ```
+///
+/// The page's URLs come from the request's own path, so a `scope` prefix
+/// applies to all four routes and the scope's plugs run on every request.
+/// The page's ``LiveContext`` holds the query parameters and the path
+/// parameters, which win. `authorize` runs on all four routes.
+///
+/// The app runs the page's host and stops it with the server, ``TestApp``
+/// stops it in `shutdown()`, and broadcasts sent with
+/// ``RoostPubSub/broadcast(_:to:)`` reach it. Outside ``RoostApp/routes``,
+/// such as in a `Router` built by hand, the page is served but nothing stops
+/// its host and no broadcast reaches it.
+///
+/// - Precondition: `path` has no wildcard.
+public func live<Page: LivePage>(
+    _ path: String, _ page: Page, title: String = "",
+    capacity: Int = 1_000, lifetime: Duration = .seconds(3_600),
+    authorize: @escaping @Sendable (Connection) async throws -> Void = { _ in }
+) -> [Route] where Page.Info: Codable {
+    precondition(path.hasPrefix("/") && !path.contains("*"), "A live page's path starts with / and has no wildcard: \(path)")
+    let base = (path.hasSuffix("/") ? String(path.dropLast()) : path) + "/_live"
+    let route = LiveRoute(page, path: base, capacity: capacity, lifetime: lifetime, relay: nil, authorize: authorize)
+    LiveRegistry.current?.register(route)
+    return [GET(path) { conn in
+        // The request's path carries the scope's prefix and the page's parameters.
+        let own = "/" + conn.pathInfo.joined(separator: "/")
+        let context = LiveContext(parameters: conn.queryParams.merging(conn.params) { $1 })
+        return try await route.render(conn, title: title, context: context,
+                                      transport: (own == "/" ? "" : own) + "/_live")
+    }] + route.transportRoutes(at: base, id: "live_id", asset: "live_asset", authorizingAssets: true)
+}
+
+extension Connection {
+    /// Closes this session's live pages. Call it before login and logout.
+    ///
+    /// It closes the pages that ``live(_:_:title:capacity:lifetime:authorize:)``
+    /// serves, including their open streams. A ``LiveRoute`` created by hand
+    /// needs its own ``LiveRoute/invalidate(_:)``.
+    public func invalidateLivePages() async {
+        await self[LiveRegistryKey.self]?.invalidate(self)
+    }
+}
 
 /// The live pages one app pipeline serves. It delivers the broadcasts of its
 /// PubSub to them, closes a session's pages, and stops their hosts.
 package final class LiveRegistry: Service, @unchecked Sendable {
+    /// The registry that ``live(_:_:title:capacity:lifetime:authorize:)`` adds its
+    /// page to, bound while the pipeline evaluates the app's routes.
+    @TaskLocal static var current: LiveRegistry?
+
     private struct Page: Sendable {
         /// The full name of the page's `Info`, which a broadcast's tag must match.
         let type: String

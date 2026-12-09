@@ -28,7 +28,7 @@ package func roost_applicationPipeline<App: RoostApp>(
     // `conn.pubSub` works in every app, and live broadcasts need one.
     let pubSub = pubSub ?? InMemoryPubSub()
     let live = LiveRegistry(pubSub: pubSub)
-    let routes = app.routes
+    let routes = LiveRegistry.$current.withValue(live) { app.routes }
     let router = Router { roost_recordingMatches(routes) }
     let plugs = roost_routerInputs(
         app, spectro: spectro, repository: repository, store: store, mailer: mailer, channels: channels, jobs: jobs,

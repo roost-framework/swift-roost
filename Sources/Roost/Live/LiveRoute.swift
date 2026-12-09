@@ -22,14 +22,15 @@ public struct LiveRoute<View: Interactive>: Sendable, Service {
     public init(_ view: View, path: String = "/_live", capacity: Int = 1_000,
                 lifetime: Duration = .seconds(3_600),
                 authorize: @escaping @Sendable (Connection) async throws -> Void = { _ in }) {
+        Self.checkPath(path)
         self.init(view, path: path, capacity: capacity, lifetime: lifetime, relay: nil, authorize: authorize)
     }
 
-    private init(_ view: View, path: String, capacity: Int, lifetime: Duration,
-                 relay: (@Sendable (any Sendable, String, String?) async throws -> Void)?,
-                 authorize: @escaping @Sendable (Connection) async throws -> Void) {
-        precondition(path.hasPrefix("/") && !path.hasPrefix("//") && !path.hasSuffix("/")
-            && !path.contains(where: { $0.isWhitespace || "?#\\:%".contains($0) }))
+    /// `path` is the transport's route pattern. Only the public initializers check it,
+    /// because ``live(_:_:title:capacity:lifetime:authorize:)`` passes one with the page's parameters.
+    init(_ view: View, path: String, capacity: Int, lifetime: Duration,
+         relay: (@Sendable (any Sendable, String, String?) async throws -> Void)?,
+         authorize: @escaping @Sendable (Connection) async throws -> Void) {
         self.host = LiveHost(view, capacity: capacity, lifetime: lifetime)
         self.path = path
         self.view = view
@@ -38,7 +39,17 @@ public struct LiveRoute<View: Interactive>: Sendable, Service {
         self.authorize = authorize
     }
 
+    private static func checkPath(_ path: String) {
+        precondition(path.hasPrefix("/") && !path.hasPrefix("//") && !path.hasSuffix("/")
+            && !path.contains(where: { $0.isWhitespace || "?#\\:%".contains($0) }))
+    }
+
     public func render(_ connection: Connection, title: String = "", context: LiveContext = .init()) async throws -> Connection {
+        try await render(connection, title: title, context: context, transport: path)
+    }
+
+    /// Renders the page with its stream, events and client at `transport`, a request path.
+    func render(_ connection: Connection, title: String, context: LiveContext, transport: String) async throws -> Connection {
         try await authorize(connection)
         guard connection[RoostSessionKey.self] != nil else { throw LiveError.unauthorized }
         var conn = try await roost_csrfProtection()(connection)
@@ -58,8 +69,8 @@ public struct LiveRoute<View: Interactive>: Sendable, Service {
                 listeners.register(mount.id, topics: try page.topics(conn, context: context), lifetime: lifetime)
             }
             let fragment = """
-            <div id="esw-live-\(mount.id)" data-esw-live data-esw-id="\(mount.id)" data-esw-state="connecting" data-esw-stream="\(ESW.escape(path))/\(mount.id)/stream" data-esw-event="\(ESW.escape(path))/\(mount.id)/event" data-esw-csrf="\(ESW.escape(conn.csrfToken))">\(mount.render.html)</div>
-            <script type="module" src="\(ESW.escape(path))/assets/esw-live.js"></script>
+            <div id="esw-live-\(mount.id)" data-esw-live data-esw-id="\(mount.id)" data-esw-state="connecting" data-esw-stream="\(ESW.escape(transport))/\(mount.id)/stream" data-esw-event="\(ESW.escape(transport))/\(mount.id)/event" data-esw-csrf="\(ESW.escape(conn.csrfToken))">\(mount.render.html)</div>
+            <script type="module" src="\(ESW.escape(transport))/assets/esw-live.js"></script>
             """
             return try conn.render(LiveHTML(html: fragment), title: title).putRespHeader(.cacheControl, "private, no-store")
         } catch {
@@ -68,21 +79,29 @@ public struct LiveRoute<View: Interactive>: Sendable, Service {
         }
     }
 
-    @RouteBuilder public var routes: [Route] {
-        GET("\(path)/assets/:name") { conn in
-            guard let name = conn.params["name"], let source = LiveAssets.javascript(named: name) else {
+    public var routes: [Route] { transportRoutes(at: path, id: "id", asset: "name", authorizingAssets: false) }
+
+    /// The client, stream and event routes under `base`, whose instance and
+    /// asset parameters are named `id` and `asset`.
+    @RouteBuilder func transportRoutes(at base: String, id idParameter: String, asset: String,
+                                       authorizingAssets: Bool) -> [Route] {
+        GET("\(base)/assets/:\(asset)") { conn in
+            if authorizingAssets {
+                do { try await authorize(conn) } catch { return failure(error, conn: conn) }
+            }
+            guard let name = conn.params[asset], let source = LiveAssets.javascript(named: name) else {
                 return conn.respond(status: .notFound, body: .empty)
             }
             return conn.respond(status: .ok, body: .string(source))
                 .putRespHeader(.contentType, "text/javascript; charset=utf-8")
                 .putRespHeader(.cacheControl, "no-cache")
         }
-        GET("\(path)/:id/stream") { conn in
+        GET("\(base)/:\(idParameter)/stream") { conn in
             do {
                 try await authorize(conn)
                 try checkFetchOrigin(conn)
                 let prepared = try await roost_csrfProtection()(conn)
-                let id = conn.params["id"] ?? ""
+                let id = conn.params[idParameter] ?? ""
                 let updates = try await LiveRequest.withConnection(prepared) {
                     try await host.subscribe(id, owner: owner(prepared))
                 }
@@ -98,7 +117,7 @@ public struct LiveRoute<View: Interactive>: Sendable, Service {
                 return conn.respond(status: .noContent, body: .empty).putRespHeader(.cacheControl, "no-store")
             } catch { return failure(error, conn: conn) }
         }
-        POST("\(path)/:id/event") { conn in
+        POST("\(base)/:\(idParameter)/event") { conn in
             do {
                 try await authorize(conn)
                 try checkFetchOrigin(conn)
@@ -109,7 +128,7 @@ public struct LiveRoute<View: Interactive>: Sendable, Service {
                       case .buffered(let data) = conn.requestBody, data.count <= 65_536,
                       let event = try? JSONDecoder().decode(LiveEvent.self, from: data),
                       let revision = event.baseRevision, revision >= 0 else { throw LiveError.invalidEvent }
-                let id = conn.params["id"] ?? ""
+                let id = conn.params[idParameter] ?? ""
                 let update = try await LiveRequest.$instance.withValue(id) {
                     try await LiveRequest.withConnection(checked) {
                         try await host.handle(id, owner: owner(conn), event: event)
@@ -227,6 +246,7 @@ extension LiveRoute where View: LivePage, View.Info: Codable {
     public init(_ view: View, path: String = "/_live", capacity: Int = 1_000,
                 lifetime: Duration = .seconds(3_600), pubSub: any RoostPubSub,
                 authorize: @escaping @Sendable (Connection) async throws -> Void = { _ in }) {
+        Self.checkPath(path)
         let channel = "roost.live:\(path)"
         self.init(view, path: path, capacity: capacity, lifetime: lifetime, relay: { info, topic, sender in
             let json = try JSONEncoder().encode(info as! View.Info)
