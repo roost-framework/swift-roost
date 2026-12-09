@@ -58,8 +58,6 @@ func readingWorkflow() async throws {
         ])
         #expect(saved.status == .seeOther)
         #expect(try await app.unroutedLinks(in: saved) == [])
-        let queue = try await alice.get("/bookmarks")
-        #expect(try await app.unroutedLinks(in: queue) == [])
         let location = try #require(saved.headers[.location])
         let id = try #require(location.split(separator: "/").last)
         let apiPath = "/api/bookmarks/\(id)"
@@ -67,6 +65,9 @@ func readingWorkflow() async throws {
         #expect(detail.text.contains("Swift &lt;notes&gt; &amp; ideas"))
         #expect(detail.text.contains("Link saved"))
         #expect(try await !alice.get(location).text.contains("Link saved"))
+        // After the flash assertions: the page that follows a write shows its flash once.
+        let queue = try await alice.get("/bookmarks")
+        #expect(try await app.unroutedLinks(in: queue) == [])
 
         let finished = try await alice.post(location + "/read", form: ["read": "true", "_csrf_token": token])
         #expect(finished.status == .seeOther)
