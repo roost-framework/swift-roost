@@ -2,7 +2,7 @@
 
 **Status:** Approved
 **Date:** 2026-12-09
-**Depends on:** specs 20 and 23, released in the framework version the CLI pins.
+**Depends on:** specs 28 and 31, released in the framework version the CLI pins.
 
 ---
 
@@ -91,7 +91,7 @@ struct TodosContext: ResourceContext {
 
 ### `pluralize`
 
-Apply the change of spec 20, section 3, to `FieldParser.swift`, and test the
+Apply the change of spec 28, section 3, to `FieldParser.swift`, and test the
 same word list as `Tests/RoostMacrosTests/ControllerMacroTests.swift`. The two
 copies stay copies.
 
@@ -130,7 +130,7 @@ The generated test reads the link from `app.mailbox`.
 
 - The generated `Package.swift` asks for ESW `from: "1.7.0"`, which the
   framework's Troubleshooting article already requires.
-- `RoostCLI.frameworkVersion` rises to the release that carries specs 20 and 23.
+- `RoostCLI.frameworkVersion` rises to the release that carries specs 28 and 31.
 
 ## 5. Tests and the acceptance check
 

@@ -2,7 +2,7 @@
 
 **Status:** Approved
 **Date:** 2026-12-09
-**Depends on:** specs 20 to 24, whose features the new pages describe.
+**Depends on:** specs 28 to 32, whose features the new pages describe.
 
 ---
 
@@ -69,8 +69,8 @@ part of this spec.
 `Sources/Roost/Roost.docc/TestingYourApp.md` is a page of pointers, and no
 article covers these parts of `RoostTest`: `app.jobs` and `runJobsInline`,
 `app.store`, `app.presence`, `connectSocket` and `TestChannelSocket`,
-`collectSSE`, `TestSession.signedIn`, `app.mailbox` (spec 23) and
-`unroutedLinks` (spec 21). Cover them in the RoostTest catalog, and link to
+`collectSSE`, `TestSession.signedIn`, `app.mailbox` (spec 31) and
+`unroutedLinks` (spec 29). Cover them in the RoostTest catalog, and link to
 them from `TestingYourApp.md`.
 
 ### 2.5 `RequestLifecycle.md`
@@ -97,7 +97,7 @@ persistence before response hooks.
 
 ## 4. Out of scope
 
-The website. roost-cli's own README and its Dockerfile template (spec 26).
+The website. roost-cli's own README and its Dockerfile template (spec 34).
 
 ## 5. Done when
 

@@ -2,7 +2,7 @@
 
 **Status:** Approved
 **Date:** 2026-12-09
-**Depends on:** nothing. Spec 26 builds roost-cli's password reset on it.
+**Depends on:** nothing. Spec 34 builds roost-cli's password reset on it.
 
 ---
 

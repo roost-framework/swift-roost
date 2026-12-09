@@ -26,13 +26,13 @@ a conventional `delete` without `index`, reading a list of conventional actions
 that `@Resource` generated. It was dropped: `resources` sees only its own
 routes, so it stopped a correct app whose redirect target another declaration
 serves, such as `live("/bookmarks", BookmarksLive())` beside
-`resources("/bookmarks", BookmarkController.self, except: [.index])` in spec 24.
+`resources("/bookmarks", BookmarkController.self, except: [.index])` in spec 32.
 Stopping a correct app is worse than the 405 it prevented.
 
 Instead, `resources`' documentation and `Controllers.md` state the
 requirement: a conventional `create` and `update` redirect to the record's
 page and `delete` to the list, so some route must serve those paths. An app
-checks it in a test with `unroutedLinks(in:)` (spec 21) on the response of the
+checks it in a test with `unroutedLinks(in:)` (spec 29) on the response of the
 write.
 
 **Tests.** A `@Resource` routed with `only: [.create, .delete]`: a POST that
@@ -48,7 +48,7 @@ loses it for `i`. Such words take `es` instead: `Bus` gives `Buses` and
 Add one word list to `Tests/RoostMacrosTests/ControllerMacroTests.swift` that
 covers regular and irregular words, words in `us`, `is`, `y` and `f`, words
 that are already plural, and multi-word names such as `BlogPost`. roost-cli's
-copy of `pluralize` changes the same way under spec 26 and tests the same
+copy of `pluralize` changes the same way under spec 34 and tests the same
 list, so update the comment above the function to say the list is shared.
 
 ## 4. Statements the sources contradict
@@ -107,8 +107,8 @@ the handler never runs.
 
 ## 6. Out of scope
 
-The development database's documentation and new articles (spec 25).
-roost-cli (spec 26). Mounting a page again after a restart, which needs a
+The development database's documentation and new articles (spec 33).
+roost-cli (spec 34). Mounting a page again after a restart, which needs a
 signed context token and an instance epoch in ESW's protocol.
 
 ## 7. Done when

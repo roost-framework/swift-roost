@@ -156,7 +156,7 @@ replaces the static `LiveRoute`, its `services` entry, its routes and its
 ## 10. Out of scope
 
 Live state shared between servers, and mounting a page again after a restart
-(spec 20, section 5, documents the affinity that replaces them). Presence
+(spec 28, section 5, documents the affinity that replaces them). Presence
 across servers.
 
 ## 11. Done when
