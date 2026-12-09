@@ -74,9 +74,11 @@ public protocol RoostApp {
     /// ``Mailer/delivery``.
     ///
     /// Default: an ``SMTPDelivery`` from `ROOST_SMTP_URL` when it's set,
-    /// otherwise a ``LoggerDelivery``, which warns on the first email in
-    /// production. A `ROOST_SMTP_URL` that can't be read stops the app at
-    /// startup with ``MailError/invalidURL(_:)``, which doesn't print the URL.
+    /// otherwise a logger: ``LoggerDelivery`` outside production, and in
+    /// production one that leaves out the body, which can hold credentials,
+    /// and warns on the first email. A `ROOST_SMTP_URL` that can't be read
+    /// stops the app at startup with ``MailError/invalidURL(_:)``, which
+    /// doesn't print the URL.
     /// `TestApp` ignores this property and collects emails in its `mailbox`.
     var mailer: any MailDelivery { get }
 

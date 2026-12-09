@@ -44,46 +44,58 @@ public protocol MailDelivery: Sendable {
 
 // MARK: - LoggerDelivery
 
-/// Development email backend that logs each email, body included, instead of sending it.
+/// Development email backend that logs each email instead of sending it.
+///
+/// It logs the body, so a developer can follow the links in an email. A body
+/// can hold credentials, such as a password reset link, so it's for
+/// development: in production without `ROOST_SMTP_URL`, the default
+/// ``RoostApp/mailer`` logs each email without its body.
 public struct LoggerDelivery: MailDelivery {
-    private let label: String
+    private let logger: Logger
 
     /// Creates a logger-based delivery backend.
     /// - Parameter label: Logger label. Defaults to "roost.mailer".
     public init(label: String = "roost.mailer") {
-        self.label = label
+        self.logger = Logger(label: label)
     }
 
+    init(logger: Logger) { self.logger = logger }
+
     public func deliver(_ email: Email) async throws {
-        let logger = Logger(label: label)
-        logger.info(
-            "Email (dev mode — not sent)",
-            metadata: [
-                "to": .string(email.to),
-                "from": .string(email.from),
-                "subject": .string(email.subject),
-                "isHTML": .string(String(email.isHTML)),
-                "body": .string(email.body),
-            ]
-        )
+        var metadata = Self.metadata(email)
+        metadata["body"] = .string(email.body)
+        logger.info("Email (dev mode — not sent)", metadata: metadata)
+    }
+
+    /// Everything but the body.
+    static func metadata(_ email: Email) -> Logger.Metadata {
+        [
+            "to": .string(email.to),
+            "from": .string(email.from),
+            "subject": .string(email.subject),
+            "isHTML": .string(String(email.isHTML)),
+        ]
     }
 }
 
-/// The default mailer in production without `ROOST_SMTP_URL`: logs each email,
-/// and warns once, on the first, that none leaves the server.
+/// The default mailer in production without `ROOST_SMTP_URL`: logs each email
+/// without its body, which can hold credentials, and warns once, on the first,
+/// that none leaves the server.
 actor ProductionLoggerDelivery: MailDelivery {
-    private let base = LoggerDelivery()
+    private let logger: Logger
     private var warned = false
+
+    init(logger: Logger = Logger(label: "roost.mailer")) { self.logger = logger }
 
     func deliver(_ email: Email) async throws {
         if !warned {
             warned = true
-            Logger(label: "roost.mailer").warning("""
-                Mail isn't leaving the server: ROOST_SMTP_URL is unset in production, so emails are only logged. \
-                Set ROOST_SMTP_URL, or declare `var mailer: any MailDelivery` on your RoostApp.
+            logger.warning("""
+                Mail isn't leaving the server: ROOST_SMTP_URL is unset in production, so emails are only logged, \
+                without their body. Set ROOST_SMTP_URL, or declare `var mailer: any MailDelivery` on your RoostApp.
                 """)
         }
-        try await base.deliver(email)
+        logger.info("Email (not sent)", metadata: LoggerDelivery.metadata(email))
     }
 }
 

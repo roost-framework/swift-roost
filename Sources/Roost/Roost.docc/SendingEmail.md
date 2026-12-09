@@ -31,7 +31,7 @@ Code without a connection, such as a job, calls ``Mailer/deliver(_:)``.
 | --- | --- |
 | `smtps://user:password@smtp.example.com:465` | ``SMTPDelivery`` with implicit TLS. The port defaults to 465. |
 | `smtp://user:password@smtp.example.com:587` | ``SMTPDelivery`` that requires STARTTLS. The port defaults to 587. |
-| Unset | ``LoggerDelivery``, which logs each email, body included, so you can follow its links. In production it warns on the first email that none leaves the server. |
+| Unset | Outside production, ``LoggerDelivery``, which logs each email, body included, so you can follow its links. In production, a logger that leaves the body out, because a body can hold a credential such as a password reset link, and warns on the first email that none leaves the server. |
 
 Percent-encode reserved characters in the username and password. A value that
 can't be read stops the app at startup. The error says what an SMTP URL needs

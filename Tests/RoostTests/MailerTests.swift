@@ -1,4 +1,5 @@
 import Foundation
+import Logging
 import RoostTest
 import Testing
 
@@ -161,5 +162,58 @@ struct MailerWiringTests {
         let misconfigured = Mailer.environmentDelivery(["ROOST_SMTP_URL": "mailto:ops@example.com"], env: .prod)
         let error = try #require((misconfigured as? MisconfiguredDelivery)?.error)
         #expect(!String(describing: error).contains("ops@example.com"))
+    }
+}
+
+// MARK: - Logged mail
+
+private final class MailLogCapture: @unchecked Sendable {
+    private let lock = NSLock()
+    private var _events: [(level: Logger.Level, message: String, metadata: Logger.Metadata)] = []
+    var events: [(level: Logger.Level, message: String, metadata: Logger.Metadata)] { lock.withLock { _events } }
+    func append(_ level: Logger.Level, _ message: String, _ metadata: Logger.Metadata) {
+        lock.withLock { _events.append((level, message, metadata)) }
+    }
+
+    var logger: Logger { Logger(label: "test") { _ in MailLogHandler(capture: self) } }
+}
+
+private struct MailLogHandler: LogHandler {
+    let capture: MailLogCapture
+    var logLevel: Logger.Level = .trace
+    var metadata: Logger.Metadata = [:]
+    subscript(metadataKey key: String) -> Logger.Metadata.Value? {
+        get { metadata[key] }
+        set { metadata[key] = newValue }
+    }
+    func log(event: LogEvent) {
+        capture.append(event.level, event.message.description, event.metadata ?? [:])
+    }
+}
+
+@Suite("Logged mail")
+struct LoggedMailTests {
+    let email = Email(to: "ada@example.com", from: "noreply@example.com", subject: "Reset",
+                      body: "https://example.com/password/reset/SECRET-TOKEN")
+
+    @Test func loggerDeliveryLogsTheBodyForDevelopment() async throws {
+        let capture = MailLogCapture()
+        try await LoggerDelivery(logger: capture.logger).deliver(email)
+        #expect(capture.events.first?.metadata["body"] == .string(email.body))
+    }
+
+    @Test func productionFallbackWarnsOnceAndNeverLogsTheBody() async throws {
+        let capture = MailLogCapture()
+        let delivery = ProductionLoggerDelivery(logger: capture.logger)
+        try await delivery.deliver(email)
+        try await delivery.deliver(email)
+
+        let events = capture.events
+        #expect(events.filter { $0.level == .warning }.count == 1)
+        let infos = events.filter { $0.level == .info }
+        #expect(infos.count == 2)
+        #expect(Set(infos[0].metadata.keys) == ["to", "from", "subject", "isHTML"])
+        #expect(infos[0].metadata["to"] == .string("ada@example.com"))
+        #expect(!events.contains { "\($0.message)\($0.metadata)".contains("SECRET-TOKEN") })
     }
 }
