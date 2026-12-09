@@ -87,6 +87,21 @@
 - `Roost.url(_:)` builds an absolute link from `ROOST_URL`, never from the
   request's `Host` header. Outside production, an unset `ROOST_URL` falls back
   to `http://ROOST_HOST:ROOST_PORT`; in production, it throws.
+- `live("/bookmarks", BookmarksLive(), title: ...)` serves a live page in one
+  line, like Phoenix's `live`: the page, and its client, stream and events
+  under `/bookmarks/_live/`. The page builds those URLs from the request's
+  path, so a `scope` prefix and the scope's plugs apply to all four routes.
+  The page's `LiveContext` holds the query and path parameters. The app runs
+  and stops the page's host without a `services` entry, `TestApp.shutdown()`
+  stops it, and `conn.invalidateLivePages()` closes a session's pages before
+  login and logout. `LiveRoute` stays, for a page rendered from a controller.
+- `pubSub.broadcast(info, to: topic)` sends a `Codable` message to the live
+  pages that listen to `topic`, on every server that shares the PubSub, so a
+  context broadcasts without naming the page. Only pages whose `Info` is the
+  message's type receive it, and the page whose handler broadcasts is skipped.
+- `conn.pubSub` works in every app: the pipeline uses an in-memory PubSub when
+  `RoostApp.pubSub` is `nil`, and `TestApp.pubSub` returns it, so
+  `conn[PubSubKey.self]` is no longer `nil` in such an app.
 
 ### Upgrade
 
@@ -97,6 +112,15 @@ real email. Set `ROOST_SMTP_URL` to send through your provider's relay, and
 An app whose `RoostApp` type already has a property named `mailer` must check
 that it still compiles: of type `any MailDelivery`, it now chooses the app's
 mailer.
+
+Optionally, replace a static `LiveRoute` with `live(...)`: delete the `static
+let`, its `services` entry and its `routes`, and the controller action that
+rendered it, then add `live("/path", Page(), title: ...)` to `routes`. Replace
+`Route.invalidate(conn)` with `conn.invalidateLivePages()`, and
+`Route.broadcast(info, to:)` with `await conn.pubSub.broadcast(info, to:)`,
+which needs a `Codable` `Info`. The transport moves under the page's path, so
+update a script that imports the client from the old path, and a load
+balancer's affinity rule.
 
 ## 2.5.0 — 2026-10-22
 
