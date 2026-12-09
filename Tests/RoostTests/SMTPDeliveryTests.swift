@@ -118,6 +118,22 @@ struct SMTPDeliveryTests {
         #expect(throws: MailError.self) { try SMTPDelivery(url: "smtp://") }
     }
 
+    @Test(arguments: [
+        "smtp://qz7user:zx9/pass#qw3@mx.qz7.test:587",
+        "smtp://qz7user:zx9?qw3@mx.qz7.test",
+        "http://qz7user:zx9qw3@mx.qz7.test",
+        "smtp://qz7user:zx9qw3@",
+    ])
+    func anInvalidURLNeverRevealsItsCredentials(url: String) throws {
+        let error = try #require(throws: MailError.self) { try SMTPDelivery(url: url) }
+        let fallback = try #require(
+            Mailer.environmentDelivery(["ROOST_SMTP_URL": url], env: .prod) as? MisconfiguredDelivery)
+        for printed in [String(describing: error), String(reflecting: error), error.localizedDescription,
+                        String(reflecting: fallback.error)] {
+            #expect(!printed.contains("qz7") && !printed.contains("zx9") && !printed.contains("qw3"), "\(printed)")
+        }
+    }
+
     private func delivery(port: Int, security: SMTPDelivery.Security) -> SMTPDelivery {
         var delivery = SMTPDelivery(host: "localhost", port: port, username: "user", password: "secret",
                                     security: security)

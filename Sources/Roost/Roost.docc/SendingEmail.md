@@ -34,7 +34,8 @@ Code without a connection, such as a job, calls ``Mailer/deliver(_:)``.
 | Unset | ``LoggerDelivery``, which logs each email, body included, so you can follow its links. In production it warns on the first email that none leaves the server. |
 
 Percent-encode reserved characters in the username and password. A value that
-isn't an SMTP URL stops the app at startup.
+can't be read stops the app at startup. The error says what an SMTP URL needs
+and doesn't print the URL, so the password stays out of the logs.
 
 Every email provider offers an SMTP relay. ``SMTPDelivery`` opens one
 connection per email, authenticates with AUTH PLAIN or AUTH LOGIN, whichever

@@ -159,6 +159,7 @@ struct MailerWiringTests {
         #expect(Mailer.environmentDelivery([:], env: .dev) is LoggerDelivery)
         #expect(Mailer.environmentDelivery([:], env: .prod) is ProductionLoggerDelivery)
         let misconfigured = Mailer.environmentDelivery(["ROOST_SMTP_URL": "mailto:ops@example.com"], env: .prod)
-        #expect((misconfigured as? MisconfiguredDelivery)?.error == .invalidURL("mailto:ops@example.com"))
+        let error = try #require((misconfigured as? MisconfiguredDelivery)?.error)
+        #expect(!String(describing: error).contains("ops@example.com"))
     }
 }

@@ -99,7 +99,7 @@ extension Mailer {
     static func environmentDelivery(_ environment: [String: String], env: Environment) -> any MailDelivery {
         if let url = environment["ROOST_SMTP_URL"], !url.isEmpty {
             do { return try SMTPDelivery(url: url) }
-            catch { return MisconfiguredDelivery(error: error as? MailError ?? .invalidURL(url)) }
+            catch { return MisconfiguredDelivery(error: .invalidURL(MailError.smtpURLRequirements)) }
         }
         return env == .prod ? ProductionLoggerDelivery() : LoggerDelivery()
     }
@@ -132,13 +132,21 @@ public enum MailError: Error, Equatable, Sendable {
     /// (`"to"`, `"from"` or `"subject"`), contains a CR or LF, which would let it
     /// add headers of its own.
     case invalidHeader(String)
-    /// An SMTP URL that isn't `smtp://` or `smtps://` with a host.
+    /// An SMTP URL that can't be read. The associated value says what an SMTP
+    /// URL needs; it never holds the URL, whose user info is a credential.
     case invalidURL(String)
     /// The SMTP server refused a command with this reply.
     case rejected(code: Int, message: String)
     /// The SMTP server didn't offer what the delivery needs, such as STARTTLS or
     /// a supported AUTH mechanism, closed the connection, or took too long.
     case protocolError(String)
+}
+
+extension MailError {
+    static let smtpURLRequirements = """
+        The SMTP URL can't be read. Its scheme must be smtp or smtps, it needs a host, \
+        and reserved characters in the username and password must be percent-encoded.
+        """
 }
 
 // MARK: - SMTPDelivery
@@ -184,16 +192,18 @@ public struct SMTPDelivery: MailDelivery {
     /// 465 and 587 respectively. Percent-encode reserved characters in the
     /// username and password.
     ///
-    /// - Throws: ``MailError/invalidURL(_:)`` for another scheme or a URL without a host.
+    /// - Throws: ``MailError/invalidURL(_:)`` for another scheme, a URL without
+    ///   a host, or one that can't be parsed, such as a password with an
+    ///   unencoded `/`, `#` or `?`. The error doesn't contain the URL.
     public init(url: String) throws {
         guard let components = URLComponents(string: url), let host = components.host, !host.isEmpty else {
-            throw MailError.invalidURL(url)
+            throw MailError.invalidURL(MailError.smtpURLRequirements)
         }
         let security: Security
         switch components.scheme?.lowercased() {
         case "smtps": security = .implicitTLS
         case "smtp": security = .startTLS
-        default: throw MailError.invalidURL(url)
+        default: throw MailError.invalidURL(MailError.smtpURLRequirements)
         }
         self.init(
             host: host,
