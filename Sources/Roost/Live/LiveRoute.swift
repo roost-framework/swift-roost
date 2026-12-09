@@ -187,7 +187,7 @@ extension LiveRoute where View: LivePage {
         }
     }
 
-    fileprivate func deliver(_ info: View.Info, to topic: String, except sender: String?) {
+    func deliver(_ info: View.Info, to topic: String, except sender: String?) {
         for (id, conn) in listeners.streams(listeningTo: topic) where id != sender {
             Task {
                 do {

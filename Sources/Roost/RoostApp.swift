@@ -238,7 +238,7 @@ extension RoostApp {
             }
         }
 
-        let finalPlug = roost_applicationPipeline(
+        let pipeline = roost_applicationPipeline(
             app, spectro: spectro, store: store.store, mailer: mailer, channels: channelRegistry,
             jobs: jobQueueAdapter, pubSub: pubSubAdapter
         )
@@ -248,10 +248,10 @@ extension RoostApp {
             print("Roost running on \(config.tls == nil ? "http" : "https")://\(config.host):\(config.port)")
         }
 
-        let adapter = NexusHummingbirdAdapter(plug: finalPlug)
+        let adapter = NexusHummingbirdAdapter(plug: pipeline.plug)
         let sockets = roost_channelSockets(
             app, spectro: spectro, store: store.store, channels: channelRegistry, jobs: jobQueueAdapter,
-            pubSub: pubSubAdapter
+            pubSub: pipeline.pubSub
         )
         // Services stop in reverse order, after the server stops accepting requests:
         // the job workers finish before the PubSub and store connections close.
@@ -266,7 +266,8 @@ extension RoostApp {
 
         do {
             let group = ServiceGroup(configuration: .init(
-                services: [server] + app.services,
+                // The live pages stop after the app's services, before the server drains.
+                services: [server, pipeline.live] + app.services,
                 gracefulShutdownSignals: [.sigterm, .sigint],
                 logger: server.logger
             ))

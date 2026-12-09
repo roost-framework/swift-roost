@@ -63,9 +63,13 @@ public struct TestApp<App: RoostApp>: Sendable {
     let plug: Plug
     private let ownedClient: SpectroClient?
 
-    /// The PubSub adapter injected into the pipeline, if configured.
+    /// The PubSub adapter injected into the pipeline: the app's, or an
+    /// in-memory one when the app has none. It's never `nil`.
     /// Use this in tests to subscribe or broadcast directly.
     public let pubSub: (any RoostPubSub)?
+
+    /// The live pages the app's routes serve, which ``shutdown()`` stops.
+    private let live: LiveRegistry
 
     /// The channel registry shared across all `TestApp<App>` instances.
     /// Use `app.channels.broadcast(topic:event:payload:)` to push server-initiated events.
@@ -125,7 +129,6 @@ public struct TestApp<App: RoostApp>: Sendable {
 
         // PubSub setup (call once to get a stable shared instance)
         let pubSubAdapter = app.pubSub
-        self.pubSub = pubSubAdapter
 
         // Channel setup — shared registry per App.Type so cross-instance broadcasts work
         let router = app.channels
@@ -166,15 +169,22 @@ public struct TestApp<App: RoostApp>: Sendable {
         let mailbox = TestDelivery()
         self.mailbox = mailbox
         self.ownedClient = spectro
-        self.routes = Roost.$environmentOverride.withValue(.test) { app.routes }
-        self.plug = Roost.$environmentOverride.withValue(.test) {
+        let pipeline = Roost.$environmentOverride.withValue(.test) {
             roost_applicationPipeline(app, spectro: spectro, repository: repository, store: store,
                 mailer: mailbox, channels: registry, jobs: jobQueue, pubSub: pubSubAdapter)
         }
+        self.plug = pipeline.plug
+        self.routes = pipeline.routes
+        self.pubSub = pipeline.pubSub
+        self.live = pipeline.live
     }
 
-    /// Closes a database client created by this harness. Injected repositories are caller-owned.
-    public func shutdown() async { await ownedClient?.shutdown() }
+    /// Closes the app's live pages, and a database client created by this
+    /// harness. Injected repositories are caller-owned.
+    public func shutdown() async {
+        await live.shutdown()
+        await ownedClient?.shutdown()
+    }
 
     // MARK: - Channel Methods
 

@@ -2,6 +2,18 @@ import Nexus
 import NexusRouter
 import Spectro
 
+/// The app's request handler, and what it was built from.
+package struct RoostPipeline: Sendable {
+    /// The app's full pipeline, as the server runs it.
+    package let plug: Plug
+    /// The app's routes, evaluated once.
+    package let routes: [Route]
+    /// The app's PubSub, or the in-memory one the pipeline uses when the app has none.
+    package let pubSub: any RoostPubSub
+    /// The live pages the routes serve. Run it, or shut it down, with the pipeline.
+    package let live: LiveRegistry
+}
+
 /// Compose the application identically for HTTP serving and in-process requests.
 package func roost_applicationPipeline<App: RoostApp>(
     _ app: App,
@@ -12,15 +24,20 @@ package func roost_applicationPipeline<App: RoostApp>(
     channels: ChannelRegistry,
     jobs: (any RoostJobQueue)?,
     pubSub: (any RoostPubSub)?
-) -> Plug {
-    let router = Router { roost_recordingMatches(app.routes) }
+) -> RoostPipeline {
+    // `conn.pubSub` works in every app, and live broadcasts need one.
+    let pubSub = pubSub ?? InMemoryPubSub()
+    let live = LiveRegistry(pubSub: pubSub)
+    let routes = app.routes
+    let router = Router { roost_recordingMatches(routes) }
     let plugs = roost_routerInputs(
         app, spectro: spectro, repository: repository, store: store, mailer: mailer, channels: channels, jobs: jobs,
-        pubSub: pubSub
+        pubSub: pubSub, live: live
     ) + [{ conn in try await router(conn) }]
     let handle = roost_liveReload(roost_requestPipeline(plugs, customErrorPage: app.customErrorPage))
     // `KeyValueSessionStore()` has no connection, wherever it's installed, so it reads the store from the task.
-    return { conn in try await RequestKeyValueStore.$current.withValue(store) { try await handle(conn) } }
+    let plug: Plug = { conn in try await RequestKeyValueStore.$current.withValue(store) { try await handle(conn) } }
+    return RoostPipeline(plug: plug, routes: routes, pubSub: pubSub, live: live)
 }
 
 /// The app's channel socket, or `nil` for an app without channels. An upgrade
@@ -38,7 +55,7 @@ package func roost_channelSockets<App: RoostApp>(
     // No mailer: `conn.mailer` falls back to `Mailer.delivery`, which `main()` sets to the app's.
     let handle = pipeline(roost_routerInputs(
         app, spectro: spectro, repository: nil, store: store, mailer: nil, channels: channels, jobs: jobs,
-        pubSub: pubSub))
+        pubSub: pubSub, live: nil))
     // `RoostApp` isn't `Sendable`, but its requirements read configuration, as `main()` does from every task.
     nonisolated(unsafe) let app: any RoostApp = app
     return ChannelSocketServer(path: channels.router.path + "/websocket", registry: channels) { conn in
@@ -57,7 +74,8 @@ private func roost_routerInputs<App: RoostApp>(
     mailer: (any MailDelivery)?,
     channels: ChannelRegistry,
     jobs: (any RoostJobQueue)?,
-    pubSub: (any RoostPubSub)?
+    pubSub: (any RoostPubSub)?,
+    live: LiveRegistry?
 ) -> [Plug] {
     let layout = app.layout
     var plugs: [Plug] = [{ conn in
@@ -70,6 +88,7 @@ private func roost_routerInputs<App: RoostApp>(
         if let mailer { result = result.assign(MailerKey.self, value: mailer) }
         if let jobs { result = result.assign(JobQueueKey.self, value: jobs) }
         if let pubSub { result = result.assign(PubSubKey.self, value: pubSub) }
+        if let live { result = result.assign(LiveRegistryKey.self, value: live) }
         return result
     }]
     if let sessions = app.sessionStore { plugs.append(session(store: sessions)) }
