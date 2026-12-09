@@ -85,7 +85,7 @@ public macro Controller() = #externalMacro(module: "RoostMacros", type: "Control
 /// Each convention is a method of the controller, so a method of the same name
 /// that can't replace it, such as a private `show()` in the struct or a
 /// `show()` in an extension, fails to compile instead of being skipped.
-@attached(member, names: named(Action), named(action), named(_perform), named(conn), named(init), named(Context), named(flash), named(_conventionalActions),
+@attached(member, names: named(Action), named(action), named(_perform), named(conn), named(init), named(Context), named(flash),
                   named(index), named(new), named(create), named(show), named(edit), named(update), named(delete))
 @attached(extension, conformances: ResourceController)
 public macro Resource() = #externalMacro(module: "RoostMacros", type: "ResourceMacro")
@@ -169,15 +169,6 @@ public protocol ResourceController: Controller {
     /// ``Resource()`` declares "Bookmark created", "Bookmark updated", and
     /// "Bookmark deleted" unless the controller declares its own.
     static var flash: ResourceFlash { get }
-
-    /// The REST actions ``Resource()`` wrote by convention, which redirect to
-    /// the record's page or to the list. ``resources(_:_:only:except:)``
-    /// checks that those routes exist. Default: none.
-    static var _conventionalActions: Set<Action> { get }
-}
-
-extension ResourceController {
-    public static var _conventionalActions: Set<Action> { [] }
 }
 
 /// The flash messages a ``ResourceController`` shows after each write.

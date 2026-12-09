@@ -20,26 +20,24 @@ none waits on another spec.
 which is the example in `resources`' own documentation, routes neither target.
 The browser follows the redirect to a 404 or a 405. The code is unreleased.
 
-**Fix.** `resources(...)` stops the app at startup when it routes a
-*conventional* `create` or `update` without `show`, or a conventional `delete`
-without `index`. It already stops for an `only:` that names an action that is
-not a REST action (`Sources/Roost/Controllers/Controller.swift`), and the new
-message follows that one: it names the controller, the action, and the route
-that is missing, and says to route it or to write the action.
+**Fix (revised).** A first version stopped the app at startup when
+`resources(...)` routed a conventional `create` or `update` without `show`, or
+a conventional `delete` without `index`, reading a list of conventional actions
+that `@Resource` generated. It was dropped: `resources` sees only its own
+routes, so it stopped a correct app whose redirect target another declaration
+serves, such as `live("/bookmarks", BookmarksLive())` beside
+`resources("/bookmarks", BookmarkController.self, except: [.index])` in spec 24.
+Stopping a correct app is worse than the 405 it prevented.
 
-A hand-written `create` may redirect anywhere, so it must not stop the app.
-`resources` can't tell which actions are hand-written, but the macro reads the
-struct's body and can. Have `@Resource` generate a member that lists the REST
-actions it filled in by convention, and have `resources` read it. A controller
-that is not a `ResourceController` has none.
+Instead, `resources`' documentation and `Controllers.md` state the
+requirement: a conventional `create` and `update` redirect to the record's
+page and `delete` to the list, so some route must serve those paths. An app
+checks it in a test with `unroutedLinks(in:)` (spec 21) on the response of the
+write.
 
-If the macro can't expose that list without awkward public API, don't add the
-precondition. Document the requirement in `Controllers.md` instead, and say so
-in the report.
-
-**Tests.** A macro expansion test for the new member. For the precondition,
-follow how the existing `only:` precondition is tested; if it isn't, test the
-decision as a pure function instead of the trap.
+**Tests.** A `@Resource` routed with `only: [.create, .delete]`: a POST that
+creates a record, and `unroutedLinks(in:)` on its response reporting the
+`Location`.
 
 ## 3. `pluralize("Bus")` returns `Bi`
 

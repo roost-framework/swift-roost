@@ -310,19 +310,6 @@ private struct LabelEditView: ESWView {
 @Resource
 private struct LabelController {}
 
-/// Writes every REST action, so it may redirect wherever it likes.
-@Resource
-private struct InboxController {
-    typealias Context = WidgetsContext
-    func index() -> Connection { conn.text("inbox") }
-    func new() -> Connection { conn.text("new") }
-    func create() -> Connection { conn.redirect(to: "/") }
-    func show() -> Connection { conn.text("show") }
-    func edit() -> Connection { conn.text("edit") }
-    func update() -> Connection { conn.redirect(to: "/") }
-    func delete() -> Connection { conn.redirect(to: "/") }
-}
-
 /// A public controller needs public members to conform to Controller.
 @Controller
 public struct PublicController {
@@ -360,6 +347,21 @@ private struct ResourceApp: RoostApp {
         }
         GET("/", PageController.self, .home)
         GET("/about", PageController.self, .about)
+    }
+}
+
+/// Routes the conventional `create` and `delete` without the pages they redirect to.
+private struct PartialResourceApp: RoostApp {
+    let store = WidgetStore()
+
+    var sessionStore: SessionStore? { MemorySessionStore() }
+
+    var plugs: [Plug] {
+        [bodyParser(), methodOverride(), flashPlug(), { [store] conn in conn.assign(WidgetStoreKey.self, value: store) }]
+    }
+
+    @RouteBuilder var routes: [Route] {
+        resources("/widgets", WidgetController.self, only: [.create, .delete])
     }
 }
 
@@ -509,32 +511,12 @@ struct ResourceControllerTests {
         #expect(try await app.get("/about?x=1").text == "about /about")
     }
 
-    @Test("resources stops the app when a conventional create or update has no show route to redirect to")
-    func createWithoutShow() async {
-        await #expect(processExitsWith: .failure) {
-            _ = resources("/widgets", WidgetController.self, only: [.create])
-        }
-        await #expect(processExitsWith: .failure) {
-            _ = resources("/widgets", WidgetController.self, except: [.show])
-        }
-    }
-
-    @Test("resources stops the app when a conventional delete has no index route to redirect to")
-    func deleteWithoutIndex() async {
-        await #expect(processExitsWith: .failure) {
-            _ = resources("/widgets", WidgetController.self, only: [.show, .delete])
-        }
-    }
-
-    @Test("A hand-written create, update or delete may redirect anywhere, so resources routes it alone")
-    func handWrittenRedirects() {
-        #expect(resources("/inbox", InboxController.self, only: [.create, .update, .delete]).count == 4)
-        #expect(resources("/widgets", WidgetController.self, only: [.index, .create, .show, .update, .delete]).count == 6)
-    }
-
-    @Test("A controller lists the REST actions @Resource wrote by convention")
-    func conventionalActions() {
-        #expect(InboxController._conventionalActions == [])
-        #expect(GizmoController._conventionalActions == [.index, .new, .create, .edit, .update, .delete])
+    @Test("unroutedLinks reports a conventional create's redirect to a page no route serves")
+    func unroutedRedirect() async throws {
+        let app = try await TestApp(PartialResourceApp.self, database: .some(nil))
+        let created = try await app.browser().post("/widgets", form: ["name": "Sprocket"])
+        #expect(created.status == .seeOther)
+        let location = try #require(created.headers[.location])
+        #expect(try await app.unroutedLinks(in: created) == ["GET \(location)"])
     }
 }
