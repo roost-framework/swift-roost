@@ -57,6 +57,17 @@ private struct ConfiguredSessionApp: RoostApp {
     var routes: [Route] { SessionLifecycleApp().routes }
 }
 
+/// An app that serves HTTPS itself. `TestApp` never opens the certificate files.
+private struct TLSSessionApp: RoostApp {
+    static let store = MemorySessionStore()
+    var server: ServerConfig { ServerConfig(tls: .init(certificatePath: "/unused/cert.pem", keyPath: "/unused/key.pem")) }
+    var sessionStore: SessionStore? { Self.store }
+    @RouteBuilder var routes: [Route] {
+        GET("/") { conn in conn.text("ok") }
+        DELETE("/session") { conn in conn.clearSessionID().text("cleared") }
+    }
+}
+
 private struct FailingSessionStore: SessionStore {
     enum Operation: Sendable, CaseIterable { case read, write, delete }
     struct Unavailable: Error {}
@@ -86,6 +97,24 @@ struct SessionLifecycleTests {
         let next = try await app.get("/session", headers: ["Cookie": "\(defaultSessionCookie)=\(sessionID)"])
         #expect(next.json["user_id"] as? String == "user-42")
         #expect(next.json["token"] as? String == login.text)
+    }
+
+    @Test("the session cookie is Secure when the app serves TLS itself")
+    func secureCookieOverOwnTLS() async throws {
+        let app = try await TestApp(TLSSessionApp.self)
+        let cookie = try #require(try await app.get("/").header("Set-Cookie"))
+        #expect(cookie.hasSuffix("; Secure"), "\(cookie)")
+        let cleared = try #require(try await app.delete("/session").header("Set-Cookie"))
+        #expect(cleared.contains("Max-Age=0") && cleared.hasSuffix("; Secure"), "\(cleared)")
+    }
+
+    @Test("the session cookie is Secure when a proxy forwards an HTTPS request")
+    func secureCookieBehindProxy() async throws {
+        let app = try await TestApp(ConfiguredSessionApp.self)
+        let https = try #require(try await app.get("/session", headers: ["X-Forwarded-Proto": "https"]).header("Set-Cookie"))
+        #expect(https.hasSuffix("; Secure"), "\(https)")
+        let http = try #require(try await app.get("/session").header("Set-Cookie"))
+        #expect(!http.contains("Secure"), "\(http)")
     }
 
     @Test("login persists identity before the next request and rotates the old session")

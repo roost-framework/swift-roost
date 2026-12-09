@@ -78,10 +78,12 @@ private func roost_routerInputs<App: RoostApp>(
     live: LiveRegistry?
 ) -> [Plug] {
     let layout = app.layout
+    let servesTLS = app.server.tls != nil
     var plugs: [Plug] = [{ conn in
         var result = conn.roost_recordingMatchedRoute()
             .assign(ChannelRegistryKey.self, value: channels)
             .assign(KeyValueStoreKey.self, value: store)
+        if servesTLS { result = result.assign(ServesTLSKey.self, value: true) }
         if let layout { result = result.assign(HTMLLayoutKey.self, value: layout) }
         if let spectro { result = result.assign(SpectroKey.self, value: spectro) }
         if let repository { result = result.assign(RepositoryKey.self, value: repository) }

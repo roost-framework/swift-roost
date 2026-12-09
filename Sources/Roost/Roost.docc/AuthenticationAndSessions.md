@@ -27,6 +27,13 @@ directly in `plugs` instead of configuring `sessionStore`. Choose one method;
 `KeyValueSessionStore()` uses the app's store either way. The defaults are
 `_roost_session` and 24 hours.
 
+The session cookie is `HttpOnly` and `SameSite=Lax`. Over HTTPS it is also
+`Secure`, so a browser never sends it over plain HTTP. A request is HTTPS when
+the app serves TLS itself with `ServerConfig(tls:)`, or when the proxy that
+ended TLS sends `X-Forwarded-Proto: https`. Over plain HTTP the cookie isn't
+`Secure`, so an app on `http://localhost` keeps its session. See "End TLS" in
+<doc:ConfigurationAndDeployment>.
+
 ``KeyValueSessionStore`` keeps sessions in the app's key-value store. That
 store is in memory until you set `ROOST_STORE_URL`; with Valkey, sessions
 survive restarts and are shared between replicas. See <doc:KeyValueStores>.

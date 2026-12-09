@@ -97,7 +97,7 @@ public func session(
             guard c[SessionCookieSuppressedKey.self] != true else { return c }
             var conn = c
             let ops = conn[SessionPendingOpsKey.self] ?? SessionPendingOps()
-            let cookie: String
+            var cookie: String
             if ops.clearAll {
                 cookie = "\(cookieName)=deleted; Path=/; HttpOnly; Max-Age=0"
             } else if let newID = ops.renewToNewID ?? conn[NewSessionIDKey.self] {
@@ -105,6 +105,8 @@ public func session(
             } else {
                 return conn
             }
+            // A browser then never sends the session over plain HTTP.
+            if conn.roost_isHTTPS { cookie += "; Secure" }
             conn.response.headerFields.append(HTTPField(name: .setCookie, value: cookie))
             return conn
         }

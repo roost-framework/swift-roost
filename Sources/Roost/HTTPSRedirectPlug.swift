@@ -56,6 +56,29 @@ private func isSecure(_ conn: Connection) -> Bool {
     return false
 }
 
+/// Set by the request pipeline when the app serves TLS itself (`ServerConfig(tls:)`).
+/// Hummingbird reports `http` as the scheme of an HTTP/1.1 request it received
+/// over TLS, so the request's scheme can't tell.
+enum ServesTLSKey: AssignKey {
+    typealias Value = Bool
+}
+
+extension Connection {
+    /// Whether the client reached the app over HTTPS: the app served the request
+    /// over its own TLS, or a proxy that ended TLS says so in `X-Forwarded-Proto`
+    /// or `X-Forwarded-SSL`.
+    var roost_isHTTPS: Bool {
+        if self[ServesTLSKey.self] == true { return true }
+        if let proto = request.headerFields[.xForwardedProto] {
+            return proto.lowercased() == "https"
+        }
+        if let ssl = request.headerFields[.xForwardedSsl] {
+            return ssl.lowercased() == "on"
+        }
+        return false
+    }
+}
+
 // MARK: - Forwarded headers
 
 extension HTTPField.Name {
