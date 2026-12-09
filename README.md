@@ -9,7 +9,7 @@
     <a href="Documentation/README.md">Documentation</a> ·
     <a href="#quickstart">Quickstart</a> ·
     <a href="examples/Roost">Try the reading-list example</a> ·
-    <a href="guides/tutorial-todo-app.md">Build a Todo app</a> ·
+    <a href="Sources/Roost/Roost.docc/BuildATodoApp.md">Build a Todo app</a> ·
     <a href="#the-stack">The stack</a> ·
     <a href="Sources/Roost/Roost.docc/ProjectStatus.md">Project status</a>
   </p>
@@ -152,16 +152,8 @@ the complete reference locally or prepare it for static hosting.
 
 ## Quickstart
 
-The [Roost reading-list example](examples/Roost) is a complete app with
-authentication, ESW pages, a JSON API, and database-backed tests. With this
-checkout and PostgreSQL configured, start it with:
-
-```sh
-cd examples/Roost
-./dev
-```
-
-Its README walks through the generated code and the application-specific additions.
+Install the CLI, generate an app with one route, then one with a database, and
+finish with the complete reading-list example.
 
 ### 1. Install the CLI
 
@@ -278,7 +270,7 @@ cookie-authenticated JSON requests also require an `X-CSRF-Token` header.
 The development server watches Swift and template files. After a successful
 rebuild it restarts the app; a compiler error leaves the previous server running.
 
-The [full tutorial](guides/tutorial-todo-app.md) covers a second resource, contexts,
+The [full tutorial](Sources/Roost/Roost.docc/BuildATodoApp.md) covers a second resource, contexts,
 browser tests, and migrations in more detail.
 
 Migration commands use **Spectro's migration manager**, through Roost's application
@@ -287,6 +279,21 @@ and `-- migrate:down` sections. Spectro applies them transactionally and records
 their versions in `schema_migrations`. An app can also declare a
 `MigrationRegistry` that adds Swift migrations to that SQL history; the
 reading-list example does.
+
+### 5. Run the reading-list example
+
+The [Roost reading-list example](examples/Roost) is a complete app with
+authentication, ESW pages, a live page, a JSON API, and database-backed tests.
+Its helpers expect a local PostgreSQL server with `psql`, `createdb`, and
+`dropdb` on your `PATH`, and the `roost` CLI. From this checkout:
+
+```sh
+cd examples/Roost
+./dev     # serves the example on port 4000
+./check   # runs its tests in a throwaway database
+```
+
+Its README walks through the generated code and the application-specific additions.
 
 ## The stack
 
@@ -559,8 +566,8 @@ and PubSub, with different levels of implementation:
 
 - PubSub has in-memory and Valkey implementations. Jobs run in the background
   from PostgreSQL, through swift-jobs, or inline in memory.
-- Channels accept Phoenix's JavaScript client over WebSocket. SMTP delivery is
-  a stub.
+- Channels accept Phoenix's JavaScript client over WebSocket. Mail goes
+  through an SMTP relay with `SMTPDelivery`, one connection per email.
 
 The framework is now **Roost.** Existing apps should follow the
 [rename guide](guides/renaming-to-roost.md) for imports, environment variables,
@@ -575,7 +582,7 @@ against PostgreSQL and Valkey, the example app with its browser tests, and the
 generated-app acceptance check from a roost-cli checkout beside this one. Include
 the relevant companion repository revisions when reporting integration results.
 
-Start with the [Todo tutorial](guides/tutorial-todo-app.md) or
+Start with the [Todo tutorial](Sources/Roost/Roost.docc/BuildATodoApp.md) or
 [session lifecycle](guides/server-side-sessions.md). The [specs](specs/README.md)
 describe design work; check the implementation and tests for current behavior.
 

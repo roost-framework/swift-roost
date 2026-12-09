@@ -9,8 +9,8 @@ Define an application with ``RoostApp``, keep domain operations in
 repository-backed contexts, and expose them through HTML pages or JSON routes.
 
 Start with <doc:GettingStarted>, or with <doc:ComingFromPhoenix> if you know
-Phoenix. For a complete workflow, follow
-<doc:CLIAndGenerators> through authentication and an ownership-scoped resource.
+Phoenix. For a complete workflow, follow <doc:BuildATodoApp> through
+authentication, an ownership-scoped resource, tests, and a release.
 
 These pages document Roost 2.5.0 with Nexus 2.x (from 2.1.0), Spectro 2.x (from 2.3.1), and ESW 1.7.0.
 Generated apps resolve published packages directly. See <doc:ProjectStatus>
@@ -22,6 +22,7 @@ for the current implementation boundaries.
 
 - <doc:GettingStarted>
 - <doc:ComingFromPhoenix>
+- <doc:BuildATodoApp>
 - <doc:Controllers>
 - <doc:RoutingAndMiddleware>
 - <doc:RequestLifecycle>

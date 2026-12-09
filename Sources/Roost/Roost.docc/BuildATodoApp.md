@@ -1,19 +1,22 @@
 # Build an authenticated Todo app
 
-This tutorial is exercised by roost-cli's `scripts/check_generated_app.py`. The acceptance
-run creates an app with two resources, applies its migrations to an isolated
-PostgreSQL database, runs its generated tests, and checks two users over HTTP.
+Generate an app with sign-in, an ownership-scoped resource, and a second resource, then test it and prepare a release.
+
+## Overview
+
+roost-cli's acceptance check, `scripts/check_generated_app.py`, runs these
+commands: it creates an app with the same resources, applies its migrations to
+an isolated PostgreSQL database, runs its generated tests, and checks two users
+over HTTP.
 
 Use Swift 6.3 or later, the `roost` CLI, and Apple's container tool or Docker
-for the development database (or a PostgreSQL server of your own). ESW 1.6.0 includes the
-typed views and namespaced templates used below; Spectro 2.x (from 2.0.0) includes the
-required database fixes. No companion source checkouts are needed.
+for the development database (or a PostgreSQL server of your own). The app
+resolves Nexus 2.x (from 2.1.0), Spectro 2.x (from 2.3.1), and ESW 1.7.0 from
+their releases; no companion source checkouts are needed. On Debian/Ubuntu,
+install `zlib1g-dev` before building. The generated Dockerfile installs the
+build headers and runtime zlib package.
 
-Roost requires Spectro 2.x (from 2.0.0) and Nexus 2.0.0. On Debian/Ubuntu, install `zlib1g-dev` before
-building. The generated Dockerfile installs the build headers and runtime zlib
-package, and CI installs the headers too.
-
-## Install the CLI
+### Install the CLI
 
 Install the Roost CLI with [Mint](https://github.com/yonaskolb/Mint) and add
 `~/.mint/bin` to your `PATH`:
@@ -23,14 +26,13 @@ brew install mint
 mint install roost-framework/roost-cli@3.0.1
 ```
 
-Without Mint, build from a checkout as described in the
-[README](../README.md#1-install-the-cli).
+Without Mint, build from a checkout as described in <doc:GettingStarted>.
 
 The generated application resolves Roost and its companions from their releases.
 Framework contributors can opt into local sources with `ROOST_FRAMEWORK_PATH`,
 `ROOST_ECOSYSTEM_PATH`, or `ROOST_ESW_PATH`.
 
-## Generate and start
+### Generate and start
 
 ```sh
 roost new TodoApp
@@ -113,7 +115,7 @@ returns HTTP 422 with the submitted values and field errors. Cookie-authenticate
 JSON routes require an `X-CSRF-Token` header, including `/api/todos`. A bearer-only
 API can use a separate pipeline; JSON content type alone does not disable CSRF.
 
-## Where to put application logic
+### Where to put application logic
 
 `TodosContext` accepts `any Repo`, so the same operations work from controller
 actions, a script, or a transaction-owned test repository:
@@ -148,7 +150,7 @@ The generated `MemorySessionStore` is for a single running process. Configure a
 shared persistent `SessionStore` when deploying multiple instances or when login
 sessions must survive restarts.
 
-## Test a request with rollback
+### Test a request with rollback
 
 Use `TestApp` for the same middleware and request finalizer as the server.
 `app.browser()` creates a cookie jar; create two to test user isolation. Form
@@ -173,7 +175,7 @@ test database. `TestApp` uses a task-local `.test` environment. If it creates it
 own database client, close it with `await app.shutdown()`; injected repositories
 remain owned by their caller.
 
-## Migrations and release
+### Migrations and release
 
 `roost migrate up|down|status` executes the app's migration entry point. The
 server and migrations therefore use the same `Database` configuration, including
@@ -189,6 +191,7 @@ roost gen dockerfile
 The Dockerfile uses matching Swift 6.3.3 build and runtime images, includes public
 assets and migrations, and sets the runtime working directory. See the official
 [Swift container images](https://hub.docker.com/_/swift/) for the image variants.
+<doc:ConfigurationAndDeployment#Deploy-with-Docker> takes the image to production.
 
 Run the executable acceptance workflow from a roost-cli checkout beside the
 framework checkout:
