@@ -28,6 +28,9 @@ the links, form targets, and redirect in a response that no route serves.
 
 Passing in-process tests proves handler and middleware behavior. It does not
 verify the HTTP listener, browser JavaScript, actual WebSocket transport,
-deployment packaging, or a production database connection. The local
-`scripts/check_generated_app.py` acceptance runner covers generated-app behavior
-over real HTTP and an owned local PostgreSQL database.
+deployment packaging, or a production database connection. roost-cli's
+acceptance runner, `scripts/check_generated_app.py` in the
+[roost-cli](https://github.com/roost-framework/roost-cli) repository, covers
+generated-app behavior over real HTTP and an owned local PostgreSQL database.
+Run it from a roost-cli checkout, with `--framework` naming a Roost checkout to
+test local framework changes.

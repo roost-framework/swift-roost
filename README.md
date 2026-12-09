@@ -448,13 +448,17 @@ import Testing
 import RoostTest
 @testable import TodoApp
 
-@Test func homeResponds() async throws {
+@Test("The app responds through its real middleware")
+func welcome() async throws {
     let app = try await TestApp(TodoApp.self, database: .some(nil))
     let response = try await app.get("/")
-    #expect(response.status == .ok)
-    #expect(response.json["message"] as? String == "Welcome to TodoApp")
+    #expect(response.status.code == 200)
+    #expect(response.text.contains("Welcome to TodoApp"))
 }
 ```
+
+`database: .some(nil)` opens no database client. A test that uses the app's
+database awaits `app.shutdown()` when it finishes, as well as when it throws.
 
 `app.browser()` adds a cookie jar and form submission helpers. For database
 isolation, `withTestRollback` supplies a repository to inject into the app and

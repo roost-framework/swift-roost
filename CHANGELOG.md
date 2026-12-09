@@ -47,6 +47,11 @@
   sends a page's live requests to the server that rendered it, keyed on a
   cookie the load balancer sets, and a reload offered when a deploy expires
   open pages.
+- Documentation: the Dockerfile `roost gen dockerfile` writes resolves the
+  Roost release the app requires, not 2.0.1; the acceptance runner lives in
+  roost-cli; the getting-started guide adds a route without removing the
+  generator markers; and the README's test matches the one roost-cli
+  generates.
 - `@Resource` pluralizes a name that ends in `us` with `es`, so
   `BusController` reads `BusesContext` instead of `BiContext`, and leaves a
   plural it knows as it is, such as `People`.

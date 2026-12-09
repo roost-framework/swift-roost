@@ -90,22 +90,21 @@ struct PageController: Controller {
 }
 ```
 
-Then replace `Sources/HelloApp/App.swift` with this complete application:
+Then route the new action in `Sources/HelloApp/App.swift`. Add one line to
+`routes`, below the `// roost:routes` marker:
 
 ```swift
-import Roost
-
-@main
-struct HelloApp: RoostApp {
     @RouteBuilder var routes: [Route] {
+        // roost:routes
         GET("/", PageController.self, .home)
         GET("/hello/:name", PageController.self, .hello)
     }
-}
 ```
 
-Only the routes are required here. The default application has no database or
-sessions and binds to `127.0.0.1:8080`. Its default middleware logs each request
+Leave the `// roost:plugs` and `// roost:routes` markers in place: the
+generators add their plugs and routes there, and stop with `MissingMarker`
+when a marker is gone. The application has no database and binds to
+`127.0.0.1:8080`. Its middleware logs each request
 with the action that handled it, such as `GET /hello/ada → PageController.hello`.
 The compiler checks that every route names an action the controller declares,
 and that every action has a function. See <doc:Controllers>.
