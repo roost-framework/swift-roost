@@ -184,8 +184,10 @@ Either end TLS at a proxy or load balancer and keep the app on HTTP, or serve
 HTTPS from the app.
 
 Behind a proxy, the app speaks HTTP/1.1. Keep it unreachable except through the
-proxy. `httpsRedirect()` in ``RoostApp/plugs`` redirects requests whose
-`X-Forwarded-Proto` isn't `https`, so the proxy must set that header. An app
+proxy. The proxy must send `X-Forwarded-Proto`: it is how the app knows a
+request is HTTPS. `httpsRedirect()` in ``RoostApp/plugs`` redirects requests
+whose `X-Forwarded-Proto` isn't `https`, and the session cookie is `Secure`
+only when it is `https`. An app
 with channels needs a proxy that passes WebSocket upgrades on, with the
 original `Host` header; see <doc:Channels>.
 
@@ -205,9 +207,10 @@ var server: ServerConfig {
 A missing certificate or key file, or HTTP/2 requested without TLS, stops the
 app at startup with ``ServerConfigError`` before it opens the database. The
 certificate is read once at startup, so restart the app after renewing it. An
-app with channels serves HTTPS over HTTP/1.1 only. Don't add `httpsRedirect()`
-here: requests that arrive over the app's own TLS carry no
-`X-Forwarded-Proto`, so it would redirect them again and again.
+app with channels serves HTTPS over HTTP/1.1 only. Every request the app
+receives over its own TLS is HTTPS: `httpsRedirect()` lets it through, and the
+session cookie is `Secure`. The app listens only for TLS, so it never serves a
+plain-HTTP request to redirect.
 
 ### Run several servers
 

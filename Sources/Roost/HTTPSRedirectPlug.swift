@@ -9,12 +9,13 @@ import Nexus
 /// Returns a 308 Permanent Redirect to the HTTPS equivalent of the
 /// original URL. Skips requests that already arrived via HTTPS.
 ///
-/// HTTPS detection checks (in order):
-/// 1. `X-Forwarded-Proto` header equals `"https"`
-/// 2. `X-Forwarded-Ssl` header equals `"on"`
+/// A request arrived via HTTPS when (in order):
+/// 1. the app serves TLS itself, with `ServerConfig(tls:)`
+/// 2. the `X-Forwarded-Proto` header equals `"https"`
+/// 3. the `X-Forwarded-Ssl` header equals `"on"`
 ///
-/// If neither header is present, the request is assumed to be plaintext
-/// HTTP and will be redirected.
+/// Otherwise the request is assumed to be plaintext HTTP and is redirected.
+/// Behind a proxy that ends TLS, the proxy must send `X-Forwarded-Proto`.
 ///
 /// ```swift
 /// var plugs: [Plug] {
@@ -27,7 +28,7 @@ import Nexus
 /// If the `Host` header is unavailable, falls back to `localhost`.
 public func httpsRedirect() -> Plug {
     { conn in
-        guard !isSecure(conn) else {
+        guard !conn.roost_isHTTPS else {
             return conn
         }
 
@@ -45,16 +46,6 @@ public func httpsRedirect() -> Plug {
 }
 
 // MARK: - HTTPS Detection
-
-private func isSecure(_ conn: Connection) -> Bool {
-    if let proto = conn.request.headerFields[.xForwardedProto] {
-        return proto.lowercased() == "https"
-    }
-    if let ssl = conn.request.headerFields[.xForwardedSsl] {
-        return ssl.lowercased() == "on"
-    }
-    return false
-}
 
 /// Set by the request pipeline when the app serves TLS itself (`ServerConfig(tls:)`).
 /// Hummingbird reports `http` as the scheme of an HTTP/1.1 request it received

@@ -1,7 +1,9 @@
 import Foundation
 import HTTPTypes
 import Nexus
+import NexusRouter
 import NexusTest
+import RoostTest
 import Testing
 
 @testable import Roost
@@ -29,6 +31,15 @@ private func buildConn(
 
 private func runPlug(_ conn: Connection, plug: Plug) async throws -> Connection {
     try await plug(conn)
+}
+
+/// An app that serves HTTPS itself, with no proxy in front. `TestApp` never opens the certificate files.
+private struct TLSRedirectApp: RoostApp {
+    var server: ServerConfig { ServerConfig(tls: .init(certificatePath: "/unused/cert.pem", keyPath: "/unused/key.pem")) }
+    var plugs: [Plug] { [httpsRedirect()] }
+    @RouteBuilder var routes: [Route] {
+        GET("/") { conn in conn.text("ok") }
+    }
 }
 
 @Suite("HTTPS Redirect Plug")
@@ -136,5 +147,15 @@ struct HTTPSRedirectPlugTests {
         let result = try await runPlug(conn, plug: plug)
 
         #expect(!result.isHalted)
+    }
+
+    @Test("passes through a request the app received over its own TLS")
+    func passesThroughOwnTLS() async throws {
+        let app = try await TestApp(TLSRedirectApp.self)
+
+        let response = try await app.get("/")
+
+        #expect(response.status == .ok)
+        #expect(response.text == "ok")
     }
 }

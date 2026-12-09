@@ -6,6 +6,9 @@
   `Secure` over HTTPS: when the app serves TLS itself with
   `ServerConfig(tls:)`, or when a proxy sends `X-Forwarded-Proto: https`. Over
   plain HTTP the cookie is unchanged, in every environment.
+- Fixed: `httpsRedirect()` no longer redirects every request to itself when the
+  app serves TLS with `ServerConfig(tls:)` and no proxy: a request the app
+  received over its own TLS is HTTPS.
 - `@Controller` makes a struct's methods its actions: each instance method that
   takes nothing and returns a `Connection` is an action, and reads the request
   from `conn`. The macro writes the `Action` enum and the dispatch `switch`
