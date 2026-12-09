@@ -180,10 +180,39 @@ Application errors are returned as a generic `eventFailed` code, never exception
 text. Invalid events do not run handlers. Expired or removed streams return 204,
 which stops EventSource; the UI should offer a reload.
 
-State and retry history are **process-local**, with a default fixed lifetime of
-one hour and capacity of 1,000 instances per route. They don't survive a server
-restart. A multi-process deployment needs affinity for live requests; putting
-ordinary sessions in Valkey does not distribute live state. This integration
-uses ESW's protocol, with bounded queues and heartbeat writes, and does not
-implement Phoenix wire compatibility. Broadcasts reach other servers only
-through a PubSub.
+State and retry history live in memory, with a default fixed lifetime of one
+hour and capacity of 1,000 instances per route. This integration uses ESW's
+protocol, with bounded queues and heartbeat writes, and does not implement
+Phoenix wire compatibility. Broadcasts reach other servers only through a
+PubSub.
+
+## Run several servers
+
+A live page's state and retry history stay in the process that rendered the
+page. Sharing sessions through Valkey shares the session, not live state. A
+stream request that reaches another server, or the same server after a
+restart, gets a 204, and an event gets a 404: the page enters the `expired`
+state and the event doesn't run.
+
+So the load balancer must send a browser's page request and its live requests,
+everything under the route's `path` such as `/_live/bookmarks`, to the same
+server. Key that affinity on a cookie the load balancer sets itself:
+
+- Don't hash `_roost_session`. A new visitor's first page sets it in the same
+  response that renders the page, so that request has none, and
+  `renewSessionID()` changes it at login.
+- Don't hash the client's address. Visitors behind one NAT share it, and a
+  mobile network can change it between two requests.
+
+A deploy or a restart still expires every open page. Offer a reload when that
+happens. `esw:status` doesn't bubble, so listen on each live root:
+
+```js
+for (const root of document.querySelectorAll("[data-esw-live]")) {
+  root.addEventListener("esw:status", event => {
+    if (event.detail.state === "expired") {
+      document.querySelector("#reload-banner").hidden = false;
+    }
+  });
+}
+```

@@ -103,6 +103,25 @@ struct LiveRouteTests {
         await live.shutdown()
     }
 
+    @Test func anotherServerKnowsNoPageItDidNotRender() async throws {
+        let calls = Calls()
+        let first = LiveRoute(Page(calls: calls))
+        // The same route in another process, behind the same load balancer.
+        let second = LiveRoute(Page(calls: calls))
+        let router = Router { second.routes }
+        let page = try await first.render(request())
+        let id = try instance(page)
+        let stream = try await router(request("/_live/\(id)/stream", session: page.session))
+        #expect(stream.response.status == .noContent)
+        let event = try JSONEncoder().encode(LiveEvent(id: "lost", name: "increment", baseRevision: 1))
+        let post = try await router(request("/_live/\(id)/event", method: .post, session: page.session,
+            headers: ["Content-Type": "application/json", "X-CSRF-Token": page.csrfToken], body: event))
+        #expect(post.response.status == .notFound)
+        #expect(await calls.requests == ["initial"])
+        await first.shutdown()
+        await second.shutdown()
+    }
+
     @Test func ownershipAuthorizationAndCSRFAreCheckedWithoutBrowserMiddleware() async throws {
         let calls = Calls()
         let live = LiveRoute(Page(calls: calls)) { conn in
