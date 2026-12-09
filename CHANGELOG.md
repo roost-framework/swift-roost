@@ -34,6 +34,25 @@
   `unroutedLinks(in:)` on the write's response. `resources` doesn't stop the
   app over it, because it can't see a route declared elsewhere, such as a live
   page at the list's path.
+- `TestApp.unroutedLinks(in:)` returns the local links, form targets, and
+  redirect in a response that no route serves for their method, as
+  `"METHOD /path"`, so a test checks a page's links in one line:
+  `#expect(try await app.unroutedLinks(in: page) == [])`. A GET no route
+  matches counts as routed only when the app answers it with a 2xx status, so
+  a file `roost_staticFiles()` serves counts and a plug's redirect doesn't.
+- `FormValues` names a field by key path, as `Permitted` does:
+  `<.input field={form[\Bookmark.title]} ... />` has the name, value, and
+  errors of `form["title"]`, and a renamed property fails to compile. The
+  bookmarks example's form uses it.
+- The live pages guide says what several servers need: a load balancer that
+  sends a page's live requests to the server that rendered it, keyed on a
+  cookie the load balancer sets, and a reload offered when a deploy expires
+  open pages.
+- Documentation: the Dockerfile `roost gen dockerfile` writes resolves the
+  Roost release the app requires, not 2.0.1; the acceptance runner lives in
+  roost-cli; the getting-started guide adds a route without removing the
+  generator markers; and the README's test matches the one roost-cli
+  generates.
 - `@Resource` pluralizes a name that ends in `us` with `es`, so
   `BusController` reads `BusesContext` instead of `BiContext`, and leaves a
   plural it knows as it is, such as `People`.
