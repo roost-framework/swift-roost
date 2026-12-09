@@ -24,6 +24,7 @@ for the current implementation boundaries.
 - <doc:ComingFromPhoenix>
 - <doc:Controllers>
 - <doc:RoutingAndMiddleware>
+- <doc:RequestLifecycle>
 - <doc:ViewsAndForms>
 - <doc:DataAndMigrations>
 - <doc:KeyValueStores>

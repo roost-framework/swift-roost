@@ -123,6 +123,7 @@ response retains the connection returned by the last completed step. Session
 writes finish before response hooks run, including on redirects and halted
 responses. A failed session write produces an error without advertising an
 unsaved session cookie.
+See <doc:RequestLifecycle> for each step in order.
 
 Business operations belong in contexts that accept a repository. An action
 should permit its input, obtain trusted identity, call the context, and render
