@@ -34,6 +34,11 @@
   no route. A `create`, `update` or `delete` the controller writes itself may
   be routed alone. `@Resource` lists the actions it wrote in
   `_conventionalActions`.
+- `TestApp.unroutedLinks(in:)` returns the local links, form targets, and
+  redirect in a response that no route serves for their method, as
+  `"METHOD /path"`, so a test checks a page's links in one line:
+  `#expect(try await app.unroutedLinks(in: page) == [])`. A file
+  `roost_staticFiles()` serves counts as routed.
 - `@Resource` pluralizes a name that ends in `us` with `es`, so
   `BusController` reads `BusesContext` instead of `BiContext`, and leaves a
   plural it knows as it is, such as `People`.

@@ -59,6 +59,31 @@ need CSRF tokens. Use <doc:BrowserWorkflows> for the complete browser sequence.
 Cookies in a single ``TestResponse`` are not a browser jar.
 ``TestBrowser`` retains cookies across requests.
 
+### Check that links resolve
+
+A route to an action that doesn't exist fails to compile, but a link or a
+redirect to a path no route serves is a string nobody checks.
+``TestApp/unroutedLinks(in:)`` returns the local targets in a response that no
+route serves for their method, as `"METHOD /path"`:
+
+```swift
+let queue = try await browser.get("/bookmarks")
+#expect(try await app.unroutedLinks(in: queue) == [])
+
+let saved = try await browser.post("/bookmarks", form: form)
+#expect(try await app.unroutedLinks(in: saved) == [])
+```
+
+It reads the `href` of each `<a>` as a GET, the `action` of each `<form>` with
+the form's method, or the value of its hidden `_method` field, and the
+`Location` header as a GET. It checks targets that start with `/`, without
+their query and fragment, and skips other sites, anchors, and `mailto:` links.
+A path the app serves only for another method is reported. A GET that no route
+matches goes through the app once, so a file `roost_staticFiles()` serves
+counts as routed, and so does any path a plug answers before the router.
+
+It checks only the pages a test fetches, and not URLs that JavaScript builds.
+
 ### Close owned resources
 
 If an application or test step can throw after opening a client, close the

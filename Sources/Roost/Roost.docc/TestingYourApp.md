@@ -13,13 +13,18 @@ do this. Import `Testing` and `RoostTest`, then your app module with `@testable`
 Start with the test in <doc:GettingStarted>. In the documentation navigator,
 open **RoostTest** for the detailed guides:
 
-- **Testing HTTP requests** covers request bodies, responses, and owned resources.
+- **Testing HTTP requests** covers request bodies, responses, links that no
+  route serves, and owned resources.
 - **Testing browser workflows** covers cookie jars, CSRF, redirects, and isolation.
 - **Database test isolation** covers repository injection and rollback.
 
 Tests that initialize an app-owned database client must await `app.shutdown()`
 on success and failure. Injected repositories remain the caller's responsibility.
 Use a test database for operations that begin their own transactions.
+
+Links and redirects are strings the compiler doesn't check. Add
+`#expect(try await app.unroutedLinks(in: response) == [])` to a test to report
+the links, form targets, and redirect in a response that no route serves.
 
 Passing in-process tests proves handler and middleware behavior. It does not
 verify the HTTP listener, browser JavaScript, actual WebSocket transport,

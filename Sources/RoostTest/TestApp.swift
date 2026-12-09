@@ -59,7 +59,8 @@ private enum SharedChannelRegistry {
 /// ```
 public struct TestApp<App: RoostApp>: Sendable {
 
-    private let plug: Plug
+    /// The app's full pipeline, as `main()` serves it.
+    let plug: Plug
     private let ownedClient: SpectroClient?
 
     /// The PubSub adapter injected into the pipeline, if configured.
@@ -89,6 +90,9 @@ public struct TestApp<App: RoostApp>: Sendable {
 
     /// The channel router from the app (for creating `TestChannelSocket` instances).
     private let channelRouter: ChannelRouter
+
+    /// The app's routes, which ``unroutedLinks(in:)`` matches links against.
+    let routes: [Route]
 
     /// Creates a test harness for the given app type.
     ///
@@ -149,6 +153,7 @@ public struct TestApp<App: RoostApp>: Sendable {
         let store = store ?? MemoryKeyValueStore()
         self.store = store
         self.ownedClient = spectro
+        self.routes = Roost.$environmentOverride.withValue(.test) { app.routes }
         self.plug = Roost.$environmentOverride.withValue(.test) {
             roost_applicationPipeline(app, spectro: spectro, repository: repository, store: store,
                 channels: registry, jobs: jobQueue, pubSub: pubSubAdapter)

@@ -57,6 +57,9 @@ func readingWorkflow() async throws {
             "title": "Swift <notes> & ideas", "url": "https://swift.org", "note": "A note for later", "_csrf_token": token,
         ])
         #expect(saved.status == .seeOther)
+        #expect(try await app.unroutedLinks(in: saved) == [])
+        let queue = try await alice.get("/bookmarks")
+        #expect(try await app.unroutedLinks(in: queue) == [])
         let location = try #require(saved.headers[.location])
         let id = try #require(location.split(separator: "/").last)
         let apiPath = "/api/bookmarks/\(id)"
