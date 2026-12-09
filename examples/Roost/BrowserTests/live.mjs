@@ -88,7 +88,7 @@ try {
     // Lose the response after the mutation commits. The retry must keep its ID/revision.
     const replies = [];
     let drop = true;
-    await page.route('**/_live/bookmarks/*/event', async route => {
+    await page.route('**/bookmarks/_live/*/event', async route => {
         const request = route.request().postDataJSON();
         const response = await route.fetch();
         const result = await response.json();
@@ -100,11 +100,11 @@ try {
     await eventually(async () => replies.length >= 2 && await page.locator('[data-esw-live]').getAttribute('aria-busy') === 'false', 'Lost response was not retried');
     assert.deepEqual(replies[0], replies[1], 'Retry must return the original acknowledgement');
     assert.equal(await count('finished'), 1);
-    await page.unroute('**/_live/bookmarks/*/event');
+    await page.unroute('**/bookmarks/_live/*/event');
 
     // A rejected handler is visible; resynchronizing does not silently erase the error.
     await page.evaluate(async () => {
-        const { connectLiveViews } = await import('/_live/bookmarks/assets/esw-live.js');
+        const { connectLiveViews } = await import('/bookmarks/_live/assets/esw-live.js');
         connectLiveViews()[0].push('unknown');
     });
     await page.locator('.live-error').waitFor({ state: 'visible' });

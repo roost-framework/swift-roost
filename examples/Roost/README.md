@@ -231,17 +231,20 @@ These files are a small, runnable example of the present framework surface.
 ## Live page and browser regression tests
 
 `BookmarksLive` loads page data and handles the `read` event with the current
-request's `BookmarksContext`. `RoostExample.readingQueue` is a stable `LiveRoute`,
-registered in both `routes` and `services`. Login and logout invalidate its open
-views. Filters use ordinary links, so their URL remains bookmarkable. Forms
+request's `BookmarksContext`. One line in `routes`,
+`live("/bookmarks", BookmarksLive(), title: "Your reading queue")` inside a
+`requireAuth()` scope, serves it with its client, stream and events under
+`/bookmarks/_live/`. Login and logout call `conn.invalidateLivePages()` to close
+its open views. Filters use ordinary links, so their URL remains bookmarkable. Forms
 still POST normally with JavaScript disabled.
 
 The client shows saving, offline, expired, and error states. Reconnection keeps
 pending event IDs, and removing the last visible row returns focus to the queue
-heading. `BookmarksContext` broadcasts after every write, whether it comes from
-a live event, a form, or the JSON API, and `BookmarksLive.handleInfo` reloads the
-list, so the reader's other open tabs update without reloading. Live state and
-broadcasts belong to this server process.
+heading. `BookmarksContext` broadcasts a `BookmarkEvent` through `conn.pubSub`
+after every write, whether it comes from a live event, a form, or the JSON API,
+without naming the page, and `BookmarksLive.handleInfo` reloads the list, so the
+reader's other open tabs update without reloading. Live state belongs to this
+server process; broadcasts reach other servers through a shared PubSub.
 
 With an isolated PostgreSQL database configured by `DB_*`, run:
 
