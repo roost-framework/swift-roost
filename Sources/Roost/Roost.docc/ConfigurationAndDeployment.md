@@ -17,12 +17,14 @@ without mutating global process variables.
 | --- | --- |
 | `ROOST_HOST` | Default `127.0.0.1`. Use `0.0.0.0` when a container must accept connections from outside itself. |
 | `ROOST_PORT` | Default `8080`. |
+| `ROOST_URL` | The app's public address, such as `https://example.com`, for ``Roost/Roost/url(_:)``. Unset, it's `http://ROOST_HOST:ROOST_PORT`, except in production, where building a link throws. |
 | `DB_HOST` | Default `localhost`. |
 | `DB_PORT` | Default `5432`. |
 | `DB_USER` | Default `postgres`. Set your actual database role. |
 | `DB_PASSWORD` | Default `postgres`. Set your actual database password. |
 | `DB_NAME` | Explicit database name; bypasses environment suffixes. |
 | `ROOST_STORE_URL` | The key-value store, such as `valkey://cache.internal:6379`. Unset, the store is in memory. Needs the `Valkey` trait; see <doc:KeyValueStores>. |
+| `ROOST_SMTP_URL` | The SMTP relay for the default ``RoostApp/mailer``: `smtps://user:password@host:465` or `smtp://user:password@host:587` (STARTTLS). Unset, emails are logged, with a warning in production. See <doc:SendingEmail>. |
 
 Explicit host, port, username, and password arguments to
 `Database.postgres(...)` take precedence over the corresponding variables.
@@ -52,6 +54,8 @@ swift build -c release
 export ROOST_ENV=prod
 export ROOST_HOST=0.0.0.0
 export ROOST_PORT=8080
+export ROOST_URL=https://reading.example.com
+export ROOST_SMTP_URL=smtps://apikey:secret@smtp.example.com:465
 export DB_NAME=reading_room
 # Export DB_HOST, DB_PORT, DB_USER, and DB_PASSWORD for the target database.
 

@@ -1,0 +1,105 @@
+# Sending email
+
+Send mail in production, read it in development, and assert on it in tests.
+
+## Overview
+
+A request sends mail through ``Nexus/Connection/mailer``:
+
+```swift
+POST("/password/reset") { conn in
+    let form = try conn.permit(ResetRequest.self)
+    let token = try await Accounts.resetToken(for: form.email, repo: conn.repo())
+    try await conn.mailer.deliver(Email(
+        to: form.email,
+        from: "Reading Room <noreply@example.com>",
+        subject: "Reset your password",
+        body: "Open this link to choose a new password: \(try Roost.url("/password/reset/\(token)"))"
+    ))
+    return conn.redirect(to: "/login")
+}
+```
+
+Code without a connection, such as a job, calls ``Mailer/deliver(_:)``.
+`main()` points ``Mailer/delivery`` at the same mailer.
+
+### Choose where mail goes
+
+``RoostApp/mailer`` decides. Its default reads `ROOST_SMTP_URL`:
+
+| `ROOST_SMTP_URL` | Mailer |
+| --- | --- |
+| `smtps://user:password@smtp.example.com:465` | ``SMTPDelivery`` with implicit TLS. The port defaults to 465. |
+| `smtp://user:password@smtp.example.com:587` | ``SMTPDelivery`` that requires STARTTLS. The port defaults to 587. |
+| Unset | ``LoggerDelivery``, which logs each email, body included, so you can follow its links. In production it warns on the first email that none leaves the server. |
+
+Percent-encode reserved characters in the username and password. A value that
+isn't an SMTP URL stops the app at startup.
+
+Every email provider offers an SMTP relay. ``SMTPDelivery`` opens one
+connection per email, authenticates with AUTH PLAIN or AUTH LOGIN, whichever
+the server offers, and skips authentication when the username is empty. With
+``SMTPDelivery/Security/startTLS``, it refuses to send if the server doesn't
+offer STARTTLS.
+
+To send through a local relay such as Mailpit, which has no TLS, declare the
+mailer yourself:
+
+```swift
+var mailer: any MailDelivery {
+    SMTPDelivery(host: "localhost", port: 1025, username: "", password: "", security: .none)
+}
+```
+
+``SMTPDelivery/Security/none`` sends the password in the clear. Keep it to a
+relay on the same machine.
+
+### Build links
+
+A link in an email leaves the request, so it needs the app's public address.
+``Roost/Roost/url(_:)`` reads it from `ROOST_URL`, never from the request's
+`Host` header, which whoever sends the request chooses:
+
+```sh
+ROOST_URL=https://reading.example.com
+```
+
+Outside production, an unset `ROOST_URL` falls back to
+`http://ROOST_HOST:ROOST_PORT`. In production, it throws.
+
+### Keep headers safe
+
+``SMTPDelivery`` throws ``MailError/invalidHeader(_:)`` before it connects
+when the recipient, the sender, or the subject contains a CR or LF, so a
+value from a form can't add a `Bcc:` header. A subject outside ASCII is
+encoded for you.
+
+### Test mail
+
+`TestApp` gives each test app its own `mailbox`, a ``TestDelivery``, whatever
+``RoostApp/mailer`` says, so tests never send mail and don't see each other's:
+
+```swift
+@Test func resetSendsALink() async throws {
+    let app = try await TestApp(ReadingRoom.self)
+    _ = try await app.post("/password/reset", form: ["email": "ada@example.com"])
+    let sent = await app.mailbox.sentEmails
+    #expect(sent.map(\.to) == ["ada@example.com"])
+    #expect(sent.first?.body.contains("/password/reset/") == true)
+    await app.shutdown()
+}
+```
+
+The mailbox collects what goes through `conn.mailer`. Mail sent with
+``Mailer/deliver(_:)`` from a test goes to ``Mailer/delivery`` instead.
+
+## Topics
+
+- ``Email``
+- ``MailDelivery``
+- ``SMTPDelivery``
+- ``LoggerDelivery``
+- ``TestDelivery``
+- ``Mailer``
+- ``MailerKey``
+- ``MailError``

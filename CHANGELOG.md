@@ -57,6 +57,39 @@
   `BusController` reads `BusesContext` instead of `BiContext`, and leaves a
   plural it knows as it is, such as `People`.
 
+- `SMTPDelivery` sends mail. It speaks SMTP over swift-nio, with implicit TLS
+  (`.implicitTLS`), STARTTLS (`.startTLS`, the default, which refuses to send
+  if the server doesn't offer it), or neither (`.none`, for a local relay such
+  as Mailpit), and authenticates with AUTH PLAIN or LOGIN. It opens one
+  connection per email. `SMTPDelivery(url:)` reads
+  `smtps://user:password@host:465` or `smtp://user:password@host:587`. It's no
+  longer deprecated.
+- `RoostApp.mailer` chooses where mail goes. Its default is an `SMTPDelivery`
+  from `ROOST_SMTP_URL` when it's set, and otherwise a `LoggerDelivery`, which
+  warns on the first email in production. A `ROOST_SMTP_URL` that isn't an SMTP
+  URL stops the app at startup. Requests send through `conn.mailer`
+  (`MailerKey`), and `main()` sets `Mailer.delivery` to the same mailer.
+  Reading and setting `Mailer.delivery` is now safe from any task.
+- `TestApp.mailbox` collects the mail a test app's requests send. Each test app
+  has its own, so tests don't send mail or see each other's.
+- `SMTPDelivery` throws `MailError.invalidHeader` before connecting when the
+  recipient, the sender, or the subject contains CR or LF. A subject outside
+  ASCII is encoded.
+- `LoggerDelivery` logs the body, so a developer can follow a link in a mail.
+- `Roost.url(_:)` builds an absolute link from `ROOST_URL`, never from the
+  request's `Host` header. Outside production, an unset `ROOST_URL` falls back
+  to `http://ROOST_HOST:ROOST_PORT`; in production, it throws.
+
+### Upgrade
+
+`SMTPDelivery` now sends mail: an app that still configures it starts sending
+real email. Set `ROOST_SMTP_URL` to send through your provider's relay, and
+`ROOST_URL` to the app's public address for links in emails.
+
+An app whose `RoostApp` type already has a property named `mailer` must check
+that it still compiles: of type `any MailDelivery`, it now chooses the app's
+mailer.
+
 ## 2.5.0 — 2026-10-22
 
 Channels in Phoenix's protocol, jobs kept in PostgreSQL, live pages the server

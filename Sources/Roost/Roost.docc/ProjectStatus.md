@@ -31,7 +31,7 @@ does not run that check or establish production readiness.
 | Sessions | `KeyValueSessionStore` persists sessions in the key-value store; `MemorySessionStore` works within one process. |
 | PubSub | `InMemoryPubSub` delivers within one process; `ValkeyPubSub` delivers between servers with the `Valkey` trait. |
 | Jobs | `PostgresJobQueue` runs jobs in the background from the app's database, with retries and cron schedules; `InMemoryJobQueue` runs each job inside `push`. See <doc:BackgroundJobs>. |
-| Mail | Logger and test deliveries are available; SMTP delivery is a stub. |
+| Mail | `SMTPDelivery` sends through an SMTP relay with implicit TLS or STARTTLS, one connection per email; `LoggerDelivery` logs, and `TestApp` collects mail in its `mailbox`. See <doc:SendingEmail>. |
 | Channels | Clients connect over WebSocket with Phoenix's JavaScript client, and its `Presence` follows who's online. Broadcasts reach every server through the app's PubSub; presence covers each server's own sockets. See <doc:Channels>. |
 | TLS / HTTP/2 | `ServerConfig(tls:)` serves HTTPS and negotiates HTTP/2, falling back to HTTP/1.1, except in an app with channels. HTTP/2 without TLS is rejected at startup. |
 | Live pages | `LivePage` and `LiveRoute` integrate ESWLive over SSE and POST, with session ownership, CSRF, reconnects, and shutdown. `broadcast(_:to:)` updates other open pages, on every server when the route has a PubSub. Page state is process-local; see <doc:LivePages>. |
@@ -40,11 +40,11 @@ Reference pages include these public declarations so you can inspect their
 contracts. Their presence in the navigator does not mean their external
 transport or storage adapter is complete.
 
-Roost 2.3 deprecates the stubs: `JobQueue.postgres(spectro:)`, `PostgresJobStore`, `JobWorker`, `SMTPDelivery`,
+Roost 2.3 deprecates the stubs: `JobQueue.postgres(spectro:)`, `PostgresJobStore`, `JobWorker`,
 and `channel(_:)`. Their deprecation warnings say what to use instead:
 ``PostgresJobQueue`` runs jobs, and the server upgrades channel sockets without
-a route. They remain through 2.x, and Roost 3.0 removes them. SMTP delivery
-stays out of the stable API until it is implemented.
+a route. They remain through 2.x, and Roost 3.0 removes them. `SMTPDelivery`, a stub
+in 2.3, now sends mail and is no longer deprecated.
 
 ``DriftDetector`` compares schema snapshots, but the `roost` CLI has no command
 that runs it; call it from a test or a CI script.

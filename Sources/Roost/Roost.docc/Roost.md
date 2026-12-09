@@ -26,6 +26,7 @@ for the current implementation boundaries.
 - <doc:DataAndMigrations>
 - <doc:KeyValueStores>
 - <doc:BackgroundJobs>
+- <doc:SendingEmail>
 - <doc:AuthenticationAndSessions>
 - <doc:CLIAndGenerators>
 
@@ -117,9 +118,6 @@ for the current implementation boundaries.
 - ``RoostPubSub``
 - ``InMemoryPubSub``
 - ``ValkeyPubSub``
-- ``Email``
-- ``MailDelivery``
-- ``TestDelivery``
 
 ### Channels and presence
 

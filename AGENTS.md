@@ -53,7 +53,7 @@ python3 scripts/check_local.py               # every ci.yml job on this machine,
 
 **Jobs, PubSub, and channels** are implemented; the DocC article `ProjectStatus.md` is the user-facing status page. `PostgresJobQueue` runs jobs through swift-jobs-postgres. `InMemoryJobQueue` runs each job inside `push`, and `TestApp` always uses it. PubSub has in-memory and Valkey (`ValkeyPubSub`, `Valkey` trait) adapters. Channels speak Phoenix's V2 protocol over WebSocket (`ChannelSocketServer`); the server upgrades their socket before routing.
 
-**Stubs and deprecations.** Four public APIs are stubs, `@available(*, deprecated)` since 2.3 with messages naming what to use instead: `JobQueue.postgres(spectro:)` stops the process, `JobWorker` never runs a job, `PostgresJobStore` stores nothing, and `SMTPDelivery` only logs a warning. Roost's own code must not reference them, so the framework builds without warnings. Other deprecated APIs remain until 3.0: string-named pipelines, `channel(_:)` routes, `AuthAssign`, and `ServerConfig.init(host:port:http2:)`.
+**Stubs and deprecations.** Three public APIs are stubs, `@available(*, deprecated)` since 2.3 with messages naming what to use instead: `JobQueue.postgres(spectro:)` stops the process, `JobWorker` never runs a job, and `PostgresJobStore` stores nothing. Roost's own code must not reference them, so the framework builds without warnings. Other deprecated APIs remain until 3.0: string-named pipelines, `channel(_:)` routes, `AuthAssign`, and `ServerConfig.init(host:port:http2:)`.
 
 ## Conventions
 

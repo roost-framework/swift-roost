@@ -22,6 +22,10 @@ Tests that initialize an app-owned database client must await `app.shutdown()`
 on success and failure. Injected repositories remain the caller's responsibility.
 Use a test database for operations that begin their own transactions.
 
+Each test app collects the mail its requests send through `conn.mailer` in
+its own `mailbox`, whatever the app's ``RoostApp/mailer`` says, so tests
+never send mail: `await app.mailbox.sentEmails`. See <doc:SendingEmail>.
+
 Links and redirects are strings the compiler doesn't check. Add
 `#expect(try await app.unroutedLinks(in: response) == [])` to a test to report
 the links, form targets, and redirect in a response that no route serves.
