@@ -17,6 +17,9 @@ open **RoostTest** for the detailed guides:
   route serves, and owned resources.
 - **Testing browser workflows** covers cookie jars, CSRF, redirects, and isolation.
 - **Database test isolation** covers repository injection and rollback.
+- **Testing jobs, mail, channels, and streams** covers signing a request in,
+  `app.jobs` and `runJobsInline`, `app.mailbox`, `app.store`,
+  `connectSocket` and `app.presence`, and `collectSSE`.
 
 Tests that initialize an app-owned database client must await `app.shutdown()`
 on success and failure. Injected repositories remain the caller's responsibility.

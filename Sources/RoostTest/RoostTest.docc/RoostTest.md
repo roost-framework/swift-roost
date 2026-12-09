@@ -22,11 +22,13 @@ services and in-process channel and SSE helpers.
 - <doc:TestingHTTP>
 - <doc:BrowserWorkflows>
 - <doc:DatabaseIsolation>
+- <doc:TestingServices>
 
 ### Requests and responses
 
 - ``TestApp``
 - ``TestBrowser``
+- ``TestSession``
 - ``TestResponse``
 
 ### Database isolation
