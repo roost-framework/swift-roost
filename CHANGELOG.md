@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `ROOST_SMTP_URL` accepts `smtp://localhost:1025?tls=none`, for a local relay
+  without TLS such as Mailpit. An app had to override `RoostApp.mailer` for
+  that, and lost the default mailer's behaviour in every other environment.
 - When PostgreSQL refuses a connection because it isn't encrypted, the error
   the app logs, and the one `migrate` and `db` print, says what to change:
   add `?sslmode=require` to `DATABASE_URL`, or pass `tls: .require`. The

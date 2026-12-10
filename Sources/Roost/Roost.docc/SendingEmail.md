@@ -38,6 +38,7 @@ code without a connection calls ``Mailer/deliver(_:)``: `main()` points
 | --- | --- |
 | `smtps://user:password@smtp.example.com:465` | ``SMTPDelivery`` with implicit TLS. The port defaults to 465. |
 | `smtp://user:password@smtp.example.com:587` | ``SMTPDelivery`` that requires STARTTLS. The port defaults to 587. |
+| `smtp://localhost:1025?tls=none` | ``SMTPDelivery`` without encryption, for a relay on the same machine such as Mailpit. The port defaults to 25. |
 | Unset | Outside production, ``LoggerDelivery``, which logs each email, body included, so you can follow its links. In production, a logger that leaves the body out, because a body can hold a credential such as a password reset link, and warns on the first email that none leaves the server. |
 
 Percent-encode reserved characters in the username and password. A value that
@@ -50,17 +51,11 @@ the server offers, and skips authentication when the username is empty. With
 ``SMTPDelivery/Security/startTLS``, it refuses to send if the server doesn't
 offer STARTTLS.
 
-To send through a local relay such as Mailpit, which has no TLS, declare the
-mailer yourself:
-
-```swift
-var mailer: any MailDelivery {
-    SMTPDelivery(host: "localhost", port: 1025, username: "", password: "", security: .none)
-}
-```
-
-``SMTPDelivery/Security/none`` sends the password in the clear. Keep it to a
-relay on the same machine.
+A local relay such as Mailpit has no TLS: ask for none by name, with
+`ROOST_SMTP_URL=smtp://localhost:1025?tls=none`. The app keeps the default
+mailer, so production still reads its own `ROOST_SMTP_URL`. Without TLS a
+password crosses the network in the clear: keep `tls=none` to a relay on the
+same machine. In code, the same choice is ``SMTPDelivery/Security/none``.
 
 ### Build links
 

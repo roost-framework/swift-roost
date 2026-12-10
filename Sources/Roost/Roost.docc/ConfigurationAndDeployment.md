@@ -25,7 +25,7 @@ without mutating global process variables.
 | `DB_PASSWORD` | Default `postgres`. Set your actual database password. |
 | `DB_NAME` | Explicit database name; bypasses environment suffixes. |
 | `ROOST_STORE_URL` | The key-value store, such as `valkey://cache.internal:6379`. Unset, the store is in memory. Needs the `Valkey` trait; see <doc:KeyValueStores>. |
-| `ROOST_SMTP_URL` | The SMTP relay for the default ``RoostApp/mailer``: `smtps://user:password@host:465` or `smtp://user:password@host:587` (STARTTLS). Unset, emails are logged, with a warning in production. See <doc:SendingEmail>. |
+| `ROOST_SMTP_URL` | The SMTP relay for the default ``RoostApp/mailer``: `smtps://user:password@host:465` or `smtp://user:password@host:587` (STARTTLS), or `smtp://localhost:1025?tls=none` for a local relay without TLS. Unset, emails are logged, with a warning in production. See <doc:SendingEmail>. |
 
 Explicit host, port, username, password, and `tls` arguments to
 `Database.postgres(...)` take precedence over `DATABASE_URL` and the

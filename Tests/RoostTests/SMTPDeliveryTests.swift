@@ -161,8 +161,19 @@ struct SMTPDeliveryTests {
         #expect(implicit.security == .implicitTLS)
         #expect(implicit.username == "")
 
+        // A local relay without TLS, such as Mailpit, asks for it by name.
+        let plain = try SMTPDelivery(url: "smtp://localhost:1025?tls=none")
+        #expect(plain.security == .none)
+        #expect(plain.port == 1025)
+        #expect(plain.username == "")
+        #expect(try SMTPDelivery(url: "smtp://localhost?tls=none").port == 25)
+        let fromEnvironment = Mailer.environmentDelivery(["ROOST_SMTP_URL": "smtp://localhost:1025?tls=none"], env: .dev)
+        #expect((fromEnvironment as? SMTPDelivery)?.security == SMTPDelivery.Security.none)
+
         #expect(throws: MailError.self) { try SMTPDelivery(url: "http://smtp.example.com") }
         #expect(throws: MailError.self) { try SMTPDelivery(url: "smtp://") }
+        #expect(throws: MailError.self) { try SMTPDelivery(url: "smtps://smtp.example.com?tls=none") }
+        #expect(throws: MailError.self) { try SMTPDelivery(url: "smtp://smtp.example.com?tls=optional") }
     }
 
     @Test(arguments: [

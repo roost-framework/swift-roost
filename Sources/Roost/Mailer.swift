@@ -158,7 +158,8 @@ public enum MailError: Error, Equatable, Sendable {
 extension MailError {
     static let smtpURLRequirements = """
         The SMTP URL can't be read. Its scheme must be smtp or smtps, it needs a host, \
-        and reserved characters in the username and password must be percent-encoded.
+        reserved characters in the username and password must be percent-encoded, \
+        and its only option is ?tls=none on smtp, for a relay without TLS.
         """
 }
 
@@ -202,25 +203,37 @@ public struct SMTPDelivery: MailDelivery {
     ///
     /// `smtps://user:password@host:465` uses implicit TLS, and
     /// `smtp://user:password@host:587` requires STARTTLS. The port defaults to
-    /// 465 and 587 respectively. Percent-encode reserved characters in the
-    /// username and password.
+    /// 465 and 587 respectively. `smtp://localhost:1025?tls=none` sends without
+    /// encryption, to a relay on the same machine such as Mailpit; its port
+    /// defaults to 25. Percent-encode reserved characters in the username and
+    /// password.
     ///
     /// - Throws: ``MailError/invalidURL(_:)`` for another scheme, a URL without
-    ///   a host, or one that can't be parsed, such as a password with an
-    ///   unencoded `/`, `#` or `?`. The error doesn't contain the URL.
+    ///   a host, another `tls` option, or a URL that can't be parsed, such as a
+    ///   password with an unencoded `/`, `#` or `?`. The error doesn't contain the URL.
     public init(url: String) throws {
         guard let components = URLComponents(string: url), let host = components.host, !host.isEmpty else {
             throw MailError.invalidURL(MailError.smtpURLRequirements)
         }
-        let security: Security
+        var security: Security
         switch components.scheme?.lowercased() {
         case "smtps": security = .implicitTLS
         case "smtp": security = .startTLS
         default: throw MailError.invalidURL(MailError.smtpURLRequirements)
         }
+        // Encryption is dropped only by name, and only from smtp, which would otherwise require STARTTLS.
+        if let option = components.queryItems?.first(where: { $0.name == "tls" })?.value {
+            guard option == "none", security == .startTLS else { throw MailError.invalidURL(MailError.smtpURLRequirements) }
+            security = .none
+        }
+        let defaultPort = switch security {
+        case .implicitTLS: 465
+        case .startTLS: 587
+        case .none: 25
+        }
         self.init(
             host: host,
-            port: components.port ?? (security == .implicitTLS ? 465 : 587),
+            port: components.port ?? defaultPort,
             username: components.user ?? "",
             password: components.password ?? "",
             security: security
