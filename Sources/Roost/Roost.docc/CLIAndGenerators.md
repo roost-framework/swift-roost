@@ -21,9 +21,12 @@ Use an app name distinct from `Roost`, `RoostTest`, and `RoostCLI`. Those names
 belong to framework modules.
 
 The resource command creates a Spectro model, a context that conforms to
-``ResourceContext``, a SQL migration, ESW views, an HTML `BookmarkController`
-marked ``Resource()`` and a JSON `BookmarkAPIController`, and input tests. It
-also registers the routes in the generated application:
+``ResourceContext``, a migration, ESW views, an HTML `BookmarkController`
+marked ``Resource()`` and a JSON `BookmarkAPIController`, and input tests. The
+migration is a Swift type added to App.swift's ``RoostApp/migrations``
+registry, which `roost new` declares; an app without a registry gets an SQL
+file in `Sources/Migrations/`. It also registers the routes in the generated
+application:
 
 ```swift
 resources("/bookmarks", BookmarkController.self)
@@ -65,8 +68,9 @@ derived from the app's name: it lies between 15432 and 16431 and stays the same
 from one run to the next. The CLI passes `DB_HOST`, `DB_PORT`, `DB_USER`, and
 `DB_PASSWORD` (`postgres` and `postgres`) to the app it runs. The container
 keeps running after the command ends, and the next command reuses it, starting
-it again if it stopped. An app without `Sources/Migrations/`, such as one made
-with `--no-db`, gets no container, and `roost routes` doesn't start one.
+it again if it stopped. An app with neither a migration registry nor
+`Sources/Migrations/`, such as one made with `--no-db`, gets no container, and
+`roost routes` doesn't start one.
 Without Apple's container or Docker, the CLI says so and the app connects to
 `localhost:5432`.
 
@@ -172,7 +176,7 @@ Its `./dev` and `./check` helpers own local setup and disposable test databases.
 | `gen resource Post title:string --model-only` | Model, context, migration, and input tests. |
 | `gen resource` or `gen schema`, without a model name | Asks in the terminal for the model, its fields, and the options above, then shows the one-line command that generates the same files. |
 | `gen live Post title:string` | HTML resource whose index is a `LivePage`: list, validated create form, and delete without reloads. |
-| `gen migration add_post_index` | Empty SQL migration to fill in. |
+| `gen migration add_post_index` | Empty Swift migration, added to App.swift's registry; `roost migrate` fails until you fill it in. An app without a registry gets an SQL file. |
 | `migrate up / down / status` | App-configured migration operations. |
 | `migrate down --step 2` | Roll back the two newest migrations; `--all` rolls back every one. |
 | `db setup` | Start the development database, create the app's database, migrate it, and run `Seeds/<env>.sql` when it exists. |

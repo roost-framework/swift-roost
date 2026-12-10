@@ -78,14 +78,13 @@ export DB_NAME=reading_room
 .build/release/ReadingRoom
 ```
 
-Run migrations explicitly before starting the app. Ship `Public/` and
-`Sources/Migrations/` with the executable and run from the directory containing
-them. Preserve any additional SwiftPM resource bundles your application uses.
-An app with a ``RoostApp/migrations`` registry carries its SQL history in its
-resource bundle instead of `Sources/Migrations/`: ship the
-`<Package>_<Target>.resources` directory (`.bundle` on macOS) that SwiftPM
-builds next to the executable, or `App migrate` stops with "unable to find
-bundle". The Dockerfile `roost gen dockerfile` writes doesn't copy it yet.
+Run migrations explicitly before starting the app. Ship `Public/` with the
+executable, and the `<Package>_<Target>.resources` directory (`.bundle` on
+macOS) that SwiftPM builds next to it: a ``RoostApp/migrations`` registry reads
+the SQL it bundles from there, and without it `App migrate` stops with "unable
+to find bundle". An app without a registry reads `Sources/Migrations/` from
+its working directory instead: ship it and run from the directory containing
+it. Preserve any other SwiftPM resource bundles your application uses.
 
 ### Deploy with Docker
 
@@ -97,7 +96,8 @@ load balancer. Each step says what Roost does and what you add.
 `swift:6.3.3-noble`, installs `zlib1g-dev`, runs `swift package resolve`, and
 builds the app with `swift build -c release`. The runtime stage uses
 `swift:6.3.3-noble-slim` with `zlib1g`, and holds the executable as
-`/app/app`, `Public/`, and `Sources/Migrations/`. It sets `ROOST_ENV=prod`,
+`/app/app`, its resource bundles, `Public/`, and, for an app without a
+migration registry, `Sources/Migrations/`. It sets `ROOST_ENV=prod`,
 `ROOST_HOST=0.0.0.0`, and `ROOST_PORT=8080`, exposes port 8080, and runs the
 executable as its entry point. Resolution builds the published Roost release
 the app's `Package.swift` requires (`from: "3.2.0"` in an app roost-cli 3.4
@@ -137,12 +137,9 @@ release, before the new version takes traffic:
 docker run --rm --env-file production.env reading_room migrate up
 ```
 
-The image holds `Sources/Migrations/`, where an app without a
-``RoostApp/migrations`` registry reads its SQL. An app with a registry needs
-the resource bundle described in the previous section, which the generated
-Dockerfile doesn't copy; add a `cp -a` of the
-`<Package>_<Target>.resources` directory from the release bin path to
-`/release/` in the build stage.
+The image holds the executable's resource bundles, where an app with a
+``RoostApp/migrations`` registry finds the SQL it bundles, and
+`Sources/Migrations/`, where an app without a registry reads its SQL.
 
 **Add a health check.** Roost has no built-in health route. Add one outside any
 scope that requires a signed-in user, and above plugs that redirect, so that it

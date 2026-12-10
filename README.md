@@ -281,11 +281,13 @@ The [full tutorial](Sources/Roost/Roost.docc/BuildATodoApp.md) covers a second r
 browser tests, and migrations in more detail.
 
 Migration commands use **Spectro's migration manager**, through Roost's application
-configuration. SQL files live in `Sources/Migrations/`, with `-- migrate:up`
-and `-- migrate:down` sections. Spectro applies them transactionally and records
-their versions in `schema_migrations`. An app can also declare a
-`MigrationRegistry` that adds Swift migrations to that SQL history; the
-reading-list example does.
+configuration. A new app lists its migrations in a `MigrationRegistry` in
+App.swift: each is a Swift type in `Sources/<App>/Migrations/`, written with
+Spectro's migration DSL, which the generators write and add to the registry.
+An app created by roost-cli 3.4 or earlier keeps SQL files in
+`Sources/Migrations/`, with `-- migrate:up` and `-- migrate:down` sections, and
+the generators keep writing SQL for it. Spectro applies migrations
+transactionally and records their versions in `schema_migrations`.
 
 ### 5. Run the reading-list example
 
@@ -324,15 +326,15 @@ The generated Todo app keeps domain operations separate from transport and views
 TodoApp/
 ├── Package.swift
 ├── Sources/
-│   ├── TodoApp/
-│   │   ├── App.swift             # Configuration, middleware, and routes
-│   │   ├── Models/              # Spectro schemas
-│   │   ├── Contexts/            # Repository-backed domain operations
-│   │   ├── Controllers/         # HTML and JSON actions
-│   │   ├── Routes/              # Route tables split out of App.swift
-│   │   ├── Plugs/               # Application middleware
-│   │   └── Views/               # ESW layouts and resource templates
-│   └── Migrations/              # Ordered SQL migrations
+│   └── TodoApp/
+│       ├── App.swift             # Configuration, middleware, routes, and migrations
+│       ├── Models/              # Spectro schemas
+│       ├── Contexts/            # Repository-backed domain operations
+│       ├── Controllers/         # HTML and JSON actions
+│       ├── Migrations/          # Swift migrations, listed in App.swift
+│       ├── Routes/              # Route tables split out of App.swift
+│       ├── Plugs/               # Application middleware
+│       └── Views/               # ESW layouts and resource templates
 ├── Public/                      # CSS and other static assets
 └── Tests/TodoAppTests/
 ```
@@ -459,7 +461,7 @@ Run `roost <command> --help` for options.
 | `roost gen resource Post title:string --both --scope user_id` | Generate authenticated HTML and JSON controllers with ownership checks.         |
 | `roost gen resource Post title:string --model-only`           | Generate model, context, migration, and input tests.                            |
 | `roost gen live Post title:string`                            | Generate an HTML resource whose index is a live page, like `mix phx.gen.live`.  |
-| `roost gen migration add_post_index`                          | Create an empty SQL migration.                                                  |
+| `roost gen migration add_post_index`                          | Create an empty Swift migration and add it to App.swift's registry, or SQL without one. |
 | `roost migrate up\|down\|status`                              | Apply, roll back, or inspect migrations using the app's database configuration. |
 | `roost migrate down --step 2`                                 | Roll back the two newest migrations; `--all` rolls back every one.              |
 | `roost db setup`                                              | Create the database, migrate it, and run `Seeds/<env>.sql` when it exists.      |
@@ -534,15 +536,14 @@ export DB_NAME=todo_app
 ```
 
 Run from the application directory, or package the executable alongside `Public/`
-and `Sources/Migrations/`. An app with a migration registry reads its SQL from
-its resource bundle instead: ship the `<Package>_<Target>.resources` directory
-(`.bundle` on macOS) from `.build/release` with the executable. Starting the
-server does not apply migrations.
+and the `<Package>_<Target>.resources` directory (`.bundle` on macOS) from
+`.build/release`, where a migration registry reads any SQL it bundles. An app
+without a registry reads `Sources/Migrations/` instead. Starting the server
+does not apply migrations.
 
 `roost gen dockerfile` generates a Swift 6.3.3 build stage and matching slim
-runtime, installs zlib, and includes public assets and the SQL files in
-`Sources/Migrations/`, but not yet the resource bundle a migration registry
-needs. Supply the
+runtime, installs zlib, and includes public assets, the executable's resource
+bundles, and `Sources/Migrations/` for an app without a registry. Supply the
 `DB_*` variables to the container. Generated Dockerfiles resolve published
 dependencies, including Roost 3.2.0; no framework source checkout is required
 in the container build context.

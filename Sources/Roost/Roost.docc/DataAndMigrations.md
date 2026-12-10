@@ -132,52 +132,29 @@ from the submitted body in place of the authenticated identity.
 ``RoostMigrator`` delegates execution, status, and rollback to Spectro's
 migration manager. It is not a separate migration engine.
 
-SQL files live in `Sources/Migrations/`. The CLI generates ordered filenames
-so referenced tables can be created before their dependents. Each file has an
-up and a down section:
-
-```sql
--- migrate:up
-CREATE TABLE "reading_tags" (
-    "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    "name" TEXT NOT NULL
-);
-
--- migrate:down
-DROP TABLE "reading_tags";
-```
-
-Create an empty migration with:
-
-```sh
-roost gen migration create_reading_tags
-```
-
-Fill in both sections of the generated file. Spectro applies each migration
-transactionally and tracks its version in `schema_migrations`.
-
-### Write migrations in Swift
-
-An app can declare its history as a `MigrationRegistry` from Spectro's
-`SpectroMigrations` module, which `import Roost` includes. List the SQL
-history and the Swift migrations in ``RoostApp/migrations``:
+A new app lists its migrations in ``RoostApp/migrations``, a
+`MigrationRegistry` from Spectro's `SpectroMigrations` module, which
+`import Roost` includes. Each migration is a Swift type in
+`Sources/<App>/Migrations/`, and `roost new` leaves a marker in the registry
+where the generators add theirs:
 
 ```swift
 var migrations: MigrationRegistry? {
     MigrationRegistry {
-        SQLMigrations(bundle: .module, directory: "SQL")
+        CreateBookmarks()
         AddReadAtToBookmarks()
+        // roost:migrations
     }
 }
 ```
 
 Keep the `?`: a property of type `MigrationRegistry` doesn't implement the
-requirement, and `App migrate` would keep running `Sources/Migrations/`.
+requirement, and `App migrate` would run `Sources/Migrations/` instead.
 
-Move the SQL files into the app target, unchanged, and bundle them with
-`resources: [.copy("Migrations/SQL")]` in `Package.swift`. Their IDs stay the
-same, so a database that already applied them doesn't run them again. Then
-declare new changes in Swift:
+`roost gen migration add_read_at_to_bookmarks` writes
+`struct AddReadAtToBookmarks: Migration` with its ID and an empty `change`,
+and adds it to the registry. Spectro refuses to plan an empty migration, so
+`roost migrate` fails until you fill it in:
 
 ```swift
 struct AddReadAtToBookmarks: Migration {
@@ -192,9 +169,11 @@ struct AddReadAtToBookmarks: Migration {
 }
 ```
 
-Spectro derives the rollback: this one drops the index, then the column.
-Use `Reversible` for a change it can't invert, `SQL(up:down:)` for anything
-outside the typed operations, and `Irreversible` for a change that loses data.
+The generators that create a table, such as `gen resource`, write its
+migration the same way, with `CreateTable` and `CreateIndex`. Spectro derives
+the rollback: this one drops the index, then the column. Use `Reversible` for
+a change it can't invert, `SQL(up:down:)` for anything outside the typed
+operations, and `Irreversible` for a change that loses data.
 [Spectro's migration guide](https://github.com/roost-framework/Spectro/blob/4.1.0/docs/MIGRATIONS.md)
 covers every operation.
 
@@ -203,9 +182,43 @@ With a registry, `App migrate` runs Spectro's migration command, and
 prints the SQL of every migration without connecting to a database;
 `plan --direction down` prints the rollbacks. `down` rolls back only the
 newest migration unless you pass `--step`, or `--all` to roll back every one.
-`roost gen migration` still writes
-SQL to `Sources/Migrations/`, which a registry doesn't read: write Swift
-migrations by hand for now.
+Spectro applies each migration transactionally and tracks its version in
+`schema_migrations`.
+
+### Keep SQL migrations
+
+An app without a registry, such as one created by roost-cli 3.4 or earlier,
+keeps SQL files in `Sources/Migrations/`, and `roost gen migration` writes SQL
+there. The CLI generates ordered filenames so referenced tables are created
+before their dependents. Each file has an up and a down section:
+
+```sql
+-- migrate:up
+CREATE TABLE "reading_tags" (
+    "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "name" TEXT NOT NULL
+);
+
+-- migrate:down
+DROP TABLE "reading_tags";
+```
+
+To move such an app to a registry, move the SQL files into the app target,
+unchanged, bundle them with `resources: [.copy("Migrations/SQL")]` in
+`Package.swift`, and list them first:
+
+```swift
+var migrations: MigrationRegistry? {
+    MigrationRegistry {
+        SQLMigrations(bundle: .module, directory: "SQL")
+        // roost:migrations
+    }
+}
+```
+
+Their IDs stay the same, so a database that already applied them doesn't run
+them again, and the generators then write Swift migrations after them. The
+reading-list example keeps its SQL history this way.
 
 ### Run against the app's configuration
 

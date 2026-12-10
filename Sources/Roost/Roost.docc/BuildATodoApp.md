@@ -211,7 +211,8 @@ roost gen dockerfile
 ```
 
 The Dockerfile uses matching Swift 6.3.3 build and runtime images, includes public
-assets and migrations, and sets the runtime working directory. See the official
+assets and the executable's resource bundles, where the migration registry
+finds any SQL it bundles, and sets the runtime working directory. See the official
 [Swift container images](https://hub.docker.com/_/swift/) for the image variants.
 <doc:ConfigurationAndDeployment#Deploy-with-Docker> takes the image to production.
 

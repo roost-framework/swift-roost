@@ -38,7 +38,7 @@ Each table gives a status:
 | Ecto schemas | Spectro's `@Schema` models, PostgreSQL only. | Works |
 | Changesets | ``Changes`` named by key path with ``Permitted`` and ``ValidatorRule``, or ``Changeset`` for input that isn't a model. There's no `unique_constraint`: `isUniqueConstraintViolation(_:)` recognizes the error, and you add the field error. | Works |
 | `Repo.transaction` | Spectro's `transaction { repo in … }`. Transactions don't nest, so code that opens one can't run inside `withTestRollback`. There's no `Ecto.Multi`. | Partial |
-| Ecto migrations | SQL files in `Sources/Migrations/` with `-- migrate:up` and `-- migrate:down`, or Swift migrations in a ``RoostApp/migrations`` registry. | Works |
+| Ecto migrations | Swift migrations in a ``RoostApp/migrations`` registry, which `roost new` declares and the generators add to, like Ecto's. An app without a registry keeps SQL files in `Sources/Migrations/` with `-- migrate:up` and `-- migrate:down`. | Works |
 
 ### Real time
 
