@@ -36,7 +36,8 @@ import SpectroCommon
 /// owner column.
 ///
 /// A missing record and another owner's record both throw
-/// `NexusHTTPError(.notFound)`, which Roost renders as a 404.
+/// `SpectroError.notFound`, as `repo.getOrFail` does, which Roost renders as
+/// a 404 when a request doesn't catch it.
 public struct ScopedRepo<Model: Schema, Owner: PrimaryKeyType>: Sendable {
     /// The repository the scoped queries and writes run on.
     public let repo: any Repo
@@ -62,11 +63,11 @@ public struct ScopedRepo<Model: Schema, Owner: PrimaryKeyType>: Sendable {
 
     /// The owner's record with primary key `id`.
     ///
-    /// - Throws: `NexusHTTPError(.notFound)` when the record doesn't exist or
+    /// - Throws: `SpectroError.notFound` when the record doesn't exist or
     ///   another owner holds it.
     public func get(_ id: some PrimaryKeyType) async throws -> Model {
         guard let record = try await repo.get(Model.self, id: id), record[keyPath: ownerField] == owner else {
-            throw notFound()
+            throw notFound(id)
         }
         return record
     }
@@ -90,7 +91,7 @@ public struct ScopedRepo<Model: Schema, Owner: PrimaryKeyType>: Sendable {
     /// ignored.
     ///
     /// - Returns: The updated record.
-    /// - Throws: `NexusHTTPError(.notFound)` when the record doesn't exist or
+    /// - Throws: `SpectroError.notFound` when the record doesn't exist or
     ///   another owner holds it, and `SpectroError.invalidSchema` when a
     ///   changed property isn't a column.
     public func update(_ id: some PrimaryKeyType, _ changes: Changes<Model>) async throws -> Model {
@@ -101,7 +102,7 @@ public struct ScopedRepo<Model: Schema, Owner: PrimaryKeyType>: Sendable {
         let statement = try Self.updateStatement(
             metadata, id: id.toPostgresData(), ownerField: ownerName, owner: owner.toPostgresData(), values: values)
         guard let row = try await repo.executeRawQuery(sql: statement.sql, parameters: statement.parameters).first else {
-            throw notFound()
+            throw notFound(id)
         }
         return try await Model.from(row: row)
     }
@@ -109,7 +110,7 @@ public struct ScopedRepo<Model: Schema, Owner: PrimaryKeyType>: Sendable {
     /// Deletes the owner's record with primary key `id`. A schema with a
     /// `@SoftDelete` field marks the record deleted instead.
     ///
-    /// - Throws: `NexusHTTPError(.notFound)` when the record doesn't exist or
+    /// - Throws: `SpectroError.notFound` when the record doesn't exist or
     ///   another owner holds it.
     public func delete(_ id: some PrimaryKeyType) async throws {
         let metadata = await SchemaRegistry.shared.register(Model.self)
@@ -117,12 +118,12 @@ public struct ScopedRepo<Model: Schema, Owner: PrimaryKeyType>: Sendable {
             metadata, id: id.toPostgresData(), ownerField: Changes<Model>.name(of: ownerField),
             owner: owner.toPostgresData())
         guard try await !repo.executeRawQuery(sql: statement.sql, parameters: statement.parameters).isEmpty else {
-            throw notFound()
+            throw notFound(id)
         }
     }
 
-    private func notFound() -> NexusHTTPError {
-        NexusHTTPError(.notFound, message: "\(Model.self) not found")
+    private func notFound(_ id: some PrimaryKeyType) -> SpectroError {
+        .notFound(schema: Model.tableName, id: String(describing: id))
     }
 }
 

@@ -114,6 +114,17 @@ struct ErrorRescueTests {
         }
     }
 
+    @Test("Spectro's notFound is a 404, and its other errors stay a 500")
+    func spectroNotFoundIsA404() async throws {
+        let missing = roost_rescueErrors { _ in throw SpectroError.notFound(schema: "donuts", id: "7") }
+        let result = try await missing(makeConn(accept: "application/json"))
+        #expect(result.response.status == .notFound)
+        #expect(result.isHalted)
+
+        let broken = roost_rescueErrors { _ in throw SpectroError.connectionPoolExhausted }
+        #expect(try await broken(makeConn(accept: "application/json")).response.status == .internalServerError)
+    }
+
     @Test func convertibleErrorRendersItsHTTPError() async throws {
         let plug = roost_rescueErrors { _ in
             throw OrderError.soldOut

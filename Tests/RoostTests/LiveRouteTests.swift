@@ -23,6 +23,7 @@ struct LiveRouteTests {
             await calls.record(probe)
             if event.name == "hold" { await pause?.wait() }
             if event.name == "fail" { throw NexusHTTPError(.unprocessableContent, message: "secret diagnostic") }
+            if event.name == "missing" { throw SpectroError.notFound(schema: "notes", id: "7") }
             // Suspension exercises inheritance across ESW's queued task.
             await Task.yield()
             var next = state
@@ -334,6 +335,20 @@ struct LiveRouteTests {
         #expect(failure.response.status == .unprocessableContent)
         #expect(!text(failure).contains("secret diagnostic"))
         #expect(text(failure).contains("eventFailed"))
+        await live.shutdown()
+    }
+
+    @Test("an event that doesn't find its record answers 404, as a request does")
+    func eventWithoutItsRecordIsNotFound() async throws {
+        let live = LiveRoute(Page(calls: Calls()))
+        let router = Router { live.routes }
+        let page = try await live.render(request())
+        let id = try instance(page)
+        _ = try await router(request("/_live/\(id)/stream", session: page.session))
+        let missing = try await router(request("/_live/\(id)/event", method: .post, session: page.session,
+            headers: ["Content-Type": "application/json", "X-CSRF-Token": page.csrfToken],
+            body: try JSONEncoder().encode(LiveEvent(name: "missing", baseRevision: 1))))
+        #expect(missing.response.status == .notFound, "\(missing.response.status) \(text(missing))")
         await live.shutdown()
     }
 

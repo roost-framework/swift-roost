@@ -112,8 +112,9 @@ public macro Resource() = #externalMacro(module: "RoostMacros", type: "ResourceM
 /// }
 /// ```
 ///
-/// `get`, `update`, and `delete` throw `NexusHTTPError(.notFound)` for a
-/// record the request can't reach, which Roost renders as a 404. `create` and
+/// `get`, `update`, and `delete` throw an error that Roost renders as a 404
+/// for a record the request can't reach: `SpectroError.notFound`, which a
+/// ``ScopedRepo`` and `repo.getOrFail` throw, or `NexusHTTPError(.notFound)`. `create` and
 /// `update` throw ``ValidationErrors`` for invalid changes.
 ///
 /// Records are named by `UUID` primary keys unless the context declares

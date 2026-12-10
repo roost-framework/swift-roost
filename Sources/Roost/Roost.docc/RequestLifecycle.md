@@ -55,6 +55,9 @@ The rescue turns the error into a response:
   gets its own status;
 - an uncaught ``ValidationErrors`` gets a 422, with the field errors as JSON
   for a JSON request;
+- Spectro's `SpectroError.notFound`, which `repo.getOrFail`, a query's
+  `firstOrFail`, and a ``ScopedRepo`` throw for a record that isn't there,
+  gets a 404;
 - any other error is a 500, logged in full, with its detail in the response
   only in `dev`.
 

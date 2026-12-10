@@ -39,6 +39,19 @@ public protocol HTTPErrorConvertible: Error {
     var httpError: NexusHTTPError { get }
 }
 
+/// The HTTP error `error` stands for, or `nil` for an error that is a 500:
+/// a `NexusHTTPError` itself, an ``HTTPErrorConvertible``'s, and a 404 for
+/// Spectro's `notFound`, which `getOrFail`, `firstOrFail`, and a
+/// ``ScopedRepo`` throw for a record that isn't there.
+func roost_httpError(for error: any Error) -> NexusHTTPError? {
+    if let error = error as? NexusHTTPError { return error }
+    if let error = error as? any HTTPErrorConvertible { return error.httpError }
+    if let error = error as? SpectroError, case .notFound = error {
+        return NexusHTTPError(.notFound, message: error.errorDescription ?? "")
+    }
+    return nil
+}
+
 /// Wraps a plug pipeline with environment-aware error handling.
 ///
 /// Compared to Nexus's basic `rescueErrors`:
@@ -48,6 +61,7 @@ public protocol HTTPErrorConvertible: Error {
 /// - Custom error page support via optional renderer
 /// - Invalid input: an uncaught ``ValidationErrors`` responds 422, with the
 ///   field errors as JSON for JSON requests, and the error page for others
+/// - A missing record: Spectro's `SpectroError.notFound` responds 404
 ///
 /// - Parameters:
 ///   - plug: The plug pipeline to wrap.
@@ -75,8 +89,7 @@ func roost_errorResponse(
     if let errors = error as? ValidationErrors {
         return validationErrorResponse(errors, conn: conn, customErrorPage: customErrorPage)
     }
-    let error = (error as? any HTTPErrorConvertible)?.httpError ?? error
-    if let error = error as? NexusHTTPError {
+    if let error = roost_httpError(for: error) {
         let statusCode = Int(error.status.code)
         let message = error.message.isEmpty
             ? reasonPhrase(for: statusCode)

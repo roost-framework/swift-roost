@@ -45,7 +45,8 @@ struct ArchivedNote {
 }
 
 private func isNotFound(_ error: any Error) -> Bool {
-    (error as? NexusHTTPError)?.status == .notFound
+    if case SpectroError.notFound(schema: _, id: _) = error { return true }
+    return false
 }
 
 // MARK: - Changes

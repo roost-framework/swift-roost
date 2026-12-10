@@ -172,7 +172,7 @@ public struct LiveRoute<View: Interactive>: Sendable, Service {
         case .stale, .reusedEventID, .notConnected: status = .conflict
         case .busy, .capacity: status = .serviceUnavailable
         case .invalidEvent: status = .unprocessableContent
-        default: status = (error as? NexusHTTPError)?.status ?? .internalServerError
+        default: status = roost_httpError(for: error)?.status ?? .internalServerError
         }
         return conn.respond(status: status, body: .string("{\"error\":\"\(code)\"}"))
             .putRespHeader(.contentType, "application/json")

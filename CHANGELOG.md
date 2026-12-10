@@ -17,6 +17,12 @@ this release.
   `requireAuth()` kept them from, or to the new `RoostApp.signedInPath`, `/`
   by default. `requireAuth()` saves that page for a GET request only: it saved
   the path of any request, and nothing read it.
+- `ScopedRepo`'s `get`, `update`, and `delete` throw `SpectroError.notFound`
+  for a missing record or another owner's, where they threw
+  `NexusHTTPError(.notFound)`: a context no longer throws an HTTP error.
+  Roost answers 404 for `SpectroError.notFound` in a request and in a live
+  page's event, so `repo.getOrFail` and a query's `firstOrFail` on a record
+  that isn't there are a 404 too, where they were a 500.
 - Roost requires Spectro 4.1, from 2.3.1. The upgrade notes below list what
   apps that use Spectro directly must check.
 - Roost requires ESW 1.9.0, from 1.7.0. Its live client reloads a page whose
@@ -74,6 +80,11 @@ until changed:
   `PostgresJobQueue` that stores and runs jobs.
 - `ServerConfig(host:port:http2:)`: pass `tls:` to serve HTTPS with HTTP/2, or
   drop `http2:` behind a proxy that terminates TLS.
+
+A test or a `catch` that expects `NexusHTTPError` from a `ScopedRepo`, or from
+a context built on one, still compiles but no longer matches. Expect
+`SpectroError`, as in `#expect(throws: SpectroError.self)`. The response stays
+a 404.
 
 Spectro 4.1 crosses two major versions. Code that uses Spectro directly
 follows its [3.0](https://github.com/roost-framework/Spectro/blob/4.1.0/docs/UPGRADING-3.0.md)

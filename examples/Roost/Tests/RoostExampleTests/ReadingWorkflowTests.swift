@@ -158,8 +158,8 @@ func contextRollback() async throws {
 
             // Scoped writes are single statements, so they check the owner inside the transaction too.
             let stranger = BookmarksContext(repo: transaction, reader: ReaderScope(userID: UUID()), pubSub: PubSub.inMemory())
-            await #expect(throws: NexusHTTPError.self) { try await stranger.setRead(id: bookmark.id, read: false) }
-            await #expect(throws: NexusHTTPError.self) { try await stranger.delete(bookmark.id) }
+            await #expect(throws: SpectroError.self) { try await stranger.setRead(id: bookmark.id, read: false) }
+            await #expect(throws: SpectroError.self) { try await stranger.delete(bookmark.id) }
             #expect(try await context.get(bookmark.id).read)
         }
         #expect(try await repo.query(User.self).where { $0.email == email }.first() == nil)
