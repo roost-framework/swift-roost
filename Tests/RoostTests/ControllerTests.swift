@@ -468,6 +468,19 @@ struct ActionTracingTests {
         #expect(server.parentSpanID == "caller-span")
     }
 
+    @Test("query parameters the request log hides are hidden in the span's URL")
+    func filtersQuery() async throws {
+        tracer.clearAll()
+        let app = try await TestApp(TracedApp.self)
+        _ = try await app.get("/recipes?page=2&reset_token=abc123")
+        let server = try #require(tracer.popFinishedSpans().first { $0.kind == .server })
+        #expect(server.attributes.get("http.target") == SpanAttribute.string("/recipes?page=2&reset_token=[FILTERED]"))
+        #expect(
+            roost_filteringQuery("https://example.com/reset?Api%5FKey=k1&next=%2F&flag")
+                == "https://example.com/reset?Api%5FKey=[FILTERED]&next=%2F&flag")
+        #expect(roost_filteringQuery("/recipes") == "/recipes")
+    }
+
     @Test("an action that throws marks its span and the server span as errors")
     func errors() async throws {
         tracer.clearAll()

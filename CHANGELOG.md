@@ -12,6 +12,10 @@
 - Fixed: a job run through `TestApp` gets the app's database client in
   `context.spectro`, as it does in the running app. With
   `TestApp(_:repository:)`, as under `withTestRollback`, it stays `nil`.
+- Fixed: `tracing()` no longer records the value of a query parameter that the
+  request log hides, such as `token` or `api_key`: the span's `http.url` and
+  `http.target` show it as `[FILTERED]`. A password reset link's token stayed
+  out of the logs but went to the tracing backend.
 - `@Controller` makes a struct's methods its actions: each instance method that
   takes nothing and returns a `Connection` is an action, and reads the request
   from `conn`. The macro writes the `Action` enum and the dispatch `switch`

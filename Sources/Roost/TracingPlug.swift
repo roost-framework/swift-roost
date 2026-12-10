@@ -16,6 +16,9 @@ import Tracing
 /// - Records attributes: http.method, http.url, http.target, http.route,
 ///   http.status_code, roost.request_id, roost.controller, roost.action
 /// - Reuses the ID from `requestId()` when it ran first
+/// - Writes `[FILTERED]` in `http.url` and `http.target` for the value of each
+///   query parameter that `roost_requestLogger` hides by default, such as
+///   `token` or `api_key`
 ///
 /// ```swift
 /// var plugs: [Plug] {
@@ -42,10 +45,10 @@ public func tracing(tracer: (any Tracer)? = nil) -> Plug {
 
         span.attributes["http.method"] = method
         if let url = conn.request.url {
-            span.attributes["http.url"] = url.absoluteString
+            span.attributes["http.url"] = roost_filteringQuery(url.absoluteString)
         }
         if let path = conn.request.path {
-            span.attributes["http.target"] = path
+            span.attributes["http.target"] = roost_filteringQuery(path)
         }
         span.attributes["roost.request_id"] = requestId
         initial = initial.assign(RequestTraceKey.self, value: RequestTrace(span: span, tracer: tracer))
@@ -76,6 +79,19 @@ public func tracing(tracer: (any Tracer)? = nil) -> Plug {
             return result
         }
     }
+}
+
+/// Replaces the value of each query parameter that request logs hide with
+/// `[FILTERED]`, so a reset token or an API key in a URL stays out of traces.
+func roost_filteringQuery(_ url: String) -> String {
+    guard let mark = url.firstIndex(of: "?") else { return url }
+    let pairs = url[url.index(after: mark)...].split(separator: "&", omittingEmptySubsequences: false).map { pair in
+        guard let equals = pair.firstIndex(of: "=") else { return String(pair) }
+        let name = pair[..<equals]
+        let key = (name.removingPercentEncoding ?? String(name)).lowercased()
+        return roost_filteredParameters.contains { key.contains($0) } ? "\(name)=[FILTERED]" : String(pair)
+    }
+    return String(url[...mark]) + pairs.joined(separator: "&")
 }
 
 /// The request's server span and the tracer that started it, so controller
