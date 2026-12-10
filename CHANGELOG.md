@@ -4,6 +4,13 @@
 
 - Roost requires Spectro 4.1, from 2.3.1. The upgrade notes below list what
   apps that use Spectro directly must check.
+- Roost requires ESW 1.9.0, from 1.7.0. Its live client reloads a page whose
+  live instance expired, after a deploy, a restart, or a logout in another tab,
+  instead of leaving it `expired`: a page behind `requireAuth()` then lands on
+  the login page. The client still leaves the page `expired` over an edit the
+  server hasn't acknowledged, in a hidden tab, and within 10 seconds of the
+  last such reload. A listener that calls `preventDefault()` on `esw:reload`
+  keeps expired pages open.
 - `App migrate up` and `down` without a migration registry print each SQL
   migration as it commits, with its duration, then a total, or say that there
   was nothing to do, and `status` prints an aligned `ID  STATUS` table, as with

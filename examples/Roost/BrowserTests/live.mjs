@@ -147,7 +147,8 @@ try {
     await connected(tab);
     await page.getByRole('button', { name: 'Log out' }).click();
     await page.waitForURL(url + '/auth/login');
-    await tab.locator('[data-esw-state="expired"]').waitFor({ timeout: 12000 });
+    // Logging out expires the session's other pages. ESW reloads an expired page, so the tab lands on the login page.
+    await tab.waitForURL(url + '/auth/login', { timeout: 12000 });
     assert.deepEqual(errors, [], 'Browser exceptions');
 
     // Leave Bob's SSE response open while stopping the process.

@@ -410,7 +410,7 @@ closes its streams during shutdown. A context updates open pages with
 The reading-list example updates rows and counts without navigation, retains
 native form submissions without JavaScript, and exercises offline recovery,
 lost replies, ownership, and logout in its browser suite. The integration uses
-ESW 1.7.0; live state remains process-local.
+ESW 1.9.0 or later; live state remains process-local.
 See [Live pages](Sources/Roost/Roost.docc/LivePages.md) and the
 [example's instructions](examples/Roost/README.md#live-page-and-browser-regression-tests).
 
@@ -545,7 +545,7 @@ in the container build context.
 - **The compiler cannot find `Roost`.** Require `swift-roost` 2.0.0 or later
   and use the `Roost` product. The 1.x tags contain the earlier Peregrine names.
   Unset stale dependency overrides and run `swift package resolve`.
-- **Templates collide or typed views are missing.** Require ESW 1.7.0 or later
+- **Templates collide or typed views are missing.** Require ESW 1.9.0 or later
   in the app's direct dependency, and run `swift package resolve`. Remove an
   outdated `ROOST_ESW_PATH` or `ROOST_ECOSYSTEM_PATH` override. File templates
   also need `ESWBuildPlugin` on the application target.

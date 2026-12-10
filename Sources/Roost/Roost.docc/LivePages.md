@@ -205,7 +205,8 @@ protection lasts only within that live instance; it is not durable idempotency
 for external effects. Use domain transactions and idempotency where necessary.
 Application errors are returned as a generic `eventFailed` code, never exception
 text. Invalid events do not run handlers. Expired or removed streams return 204,
-which stops EventSource; the UI should offer a reload.
+which stops EventSource; the ESW client then reloads the page, with the
+exceptions listed under "Run several servers" below.
 
 ### Plugs in a live page's scope
 
@@ -215,7 +216,9 @@ and the ESW client ends in the `expired` state: its EventSource follows the
 redirect to a page that isn't an event stream and closes, and its event
 request follows it to an answer that isn't a live update, so the client
 doesn't apply it, resynchronizes, and expires when the stream fails. A 401,
-403 or 404 expires the page at once. So a plug in that scope may halt with a
+403 or 404 expires the page at once. The client reloads an expired page, and
+the reload follows the plug's redirect: after a logout in another tab, a page
+behind `requireAuth()` ends on the login page. So a plug in that scope may halt with a
 redirect or an error status. It must not halt with a successful JSON body or
 an event stream, which the client could take for the page's own answer.
 
@@ -243,8 +246,12 @@ same server. Key that affinity on a cookie the load balancer sets itself:
 - Don't hash the client's address. Visitors behind one NAT share it, and a
   mobile network can change it between two requests.
 
-A deploy or a restart still expires every open page. Offer a reload when that
-happens. `esw:status` doesn't bubble, so listen on each live root:
+A deploy or a restart still expires every open page. The ESW client reloads an
+expired page, which renders a new one. It leaves the page `expired` when a
+field on it holds an edit the server hasn't acknowledged, while the tab is
+hidden, and when it reloaded the page for this reason less than 10 seconds
+ago. Offer a reload for those cases. `esw:status` doesn't bubble, so listen on
+each live root:
 
 ```js
 for (const root of document.querySelectorAll("[data-esw-live]")) {
@@ -255,3 +262,6 @@ for (const root of document.querySelectorAll("[data-esw-live]")) {
   });
 }
 ```
+
+To keep expired pages open instead, call `preventDefault()` on the `esw:reload`
+event that the client dispatches on each expired root before it reloads.
