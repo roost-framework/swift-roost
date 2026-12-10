@@ -1,4 +1,7 @@
+import Nexus
+import NexusRouter
 import NIOSSL
+@testable import RoostTest
 import Testing
 @testable import Roost
 
@@ -114,4 +117,46 @@ struct DatabaseTests {
         let db: any Sendable = Database.postgres(database: "test")
         #expect(db is Database)
     }
+}
+
+private struct NoDatabaseApp: RoostApp {
+    var routes: [Route] { [] }
+}
+
+/// Names its database by a base, which each environment suffixes.
+private struct NamedDatabaseApp: RoostApp {
+    var database: Database? { Database.postgres(hostname: "127.0.0.1", port: 1, database: "named") }
+    var routes: [Route] { [] }
+}
+
+@Suite("Test database")
+struct TestDatabaseTests {
+    @Test func appWithoutADatabaseIsRefused() async {
+        await #expect(throws: MissingTestDatabase.self) {
+            try await withTestDatabase(NoDatabaseApp.self) { _ in }
+        }
+    }
+
+    @Test func configurationIsReadAsInTheTestEnvironment() {
+        #expect(Database.postgres(database: "named").database == "named_dev")
+        #expect(testDatabase(of: NamedDatabaseApp.self)?.database == "named_test")
+    }
+
+    @Test(.enabled(if: PostgresTestDatabase.database != nil))
+    func bodyRunsInATransactionThatRollsBack() async throws {
+        try await withTestDatabase(PostgresApp.self) { repo in
+            try await repo.executeRawSQL("create table test_database_helper (id int)")
+            try await repo.executeRawSQL("insert into test_database_helper values (1)")
+        }
+        // The table was rolled back with the rest, so the same test can run again.
+        try await withTestDatabase(PostgresApp.self) { repo in
+            try await repo.executeRawSQL("create table test_database_helper (id int)")
+        }
+    }
+}
+
+/// Connects to the server the PostgreSQL tests use.
+private struct PostgresApp: RoostApp {
+    var database: Database? { PostgresTestDatabase.database }
+    var routes: [Route] { [] }
 }

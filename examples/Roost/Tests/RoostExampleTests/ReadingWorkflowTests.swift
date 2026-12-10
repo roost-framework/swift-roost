@@ -172,59 +172,40 @@ func contextRollback() async throws {
 
 @Test("The database refuses a link that isn't a web link, even without validation")
 func databaseRequiresWebLinks() async throws {
-    let config = Database.postgres(database: "roost")
-    let client = try SpectroClient(hostname: config.hostname, port: config.port,
-        username: config.username, password: config.password, database: config.database)
-    do {
-        try await withTestRollback(repository: client.repository()) { transaction in
-            var reader = User()
-            reader.email = "constraint-\(UUID())@example.test"
-            reader.hashedPassword = "unused by this test"
-            let user = try await transaction.insert(reader)
-            var bookmark = Bookmark()
-            bookmark.userId = user.id
-            bookmark.title = "Unchecked"
-            bookmark.url = "javascript:alert(1)"
-            bookmark.note = ""
-            // The failed statement ends the transaction, so it comes last.
-            await #expect(throws: (any Error).self) { try await transaction.insert(bookmark) }
-        }
-    } catch {
-        await client.shutdown()
-        throw error
+    try await withTestDatabase(RoostExample.self) { transaction in
+        var reader = User()
+        reader.email = "constraint-\(UUID())@example.test"
+        reader.hashedPassword = "unused by this test"
+        let user = try await transaction.insert(reader)
+        var bookmark = Bookmark()
+        bookmark.userId = user.id
+        bookmark.title = "Unchecked"
+        bookmark.url = "javascript:alert(1)"
+        bookmark.note = ""
+        // The failed statement ends the transaction, so it comes last.
+        await #expect(throws: (any Error).self) { try await transaction.insert(bookmark) }
     }
-    await client.shutdown()
 }
 
 @Test("An OR condition on a scoped query stays inside the owner's records")
 func scopedQueryWithOr() async throws {
-    let config = Database.postgres(database: "roost")
-    let client = try SpectroClient(hostname: config.hostname, port: config.port,
-        username: config.username, password: config.password, database: config.database)
-    let repo = client.repository()
-    do {
-        try await withTestRollback(repository: repo) { transaction in
-            var readers: [User] = []
-            for name in ["alice", "bob"] {
-                var fixture = User()
-                fixture.email = "\(name)-\(UUID())@example.test"
-                fixture.hashedPassword = "unused by this test"
-                readers.append(try await transaction.insert(fixture))
-            }
-            for reader in readers {
-                _ = try await transaction.scoped(\Bookmark.userId, to: reader.id)
-                    .insert(link("Read by \(reader.email)").setting(\.read, to: true))
-            }
-            // Spectro before 2.3.1 joined clauses without parentheses: owner AND title OR read.
-            let found = try await transaction.scoped(\Bookmark.userId, to: readers[0].id).query()
-                .where { $0.title == "nothing" || $0.read == true }
-                .all()
-            #expect(found.count == 1)
-            #expect(found.allSatisfy { $0.userId == readers[0].id })
+    try await withTestDatabase(RoostExample.self) { transaction in
+        var readers: [User] = []
+        for name in ["alice", "bob"] {
+            var fixture = User()
+            fixture.email = "\(name)-\(UUID())@example.test"
+            fixture.hashedPassword = "unused by this test"
+            readers.append(try await transaction.insert(fixture))
         }
-    } catch {
-        await client.shutdown()
-        throw error
+        for reader in readers {
+            _ = try await transaction.scoped(\Bookmark.userId, to: reader.id)
+                .insert(link("Read by \(reader.email)").setting(\.read, to: true))
+        }
+        // Spectro before 2.3.1 joined clauses without parentheses: owner AND title OR read.
+        let found = try await transaction.scoped(\Bookmark.userId, to: readers[0].id).query()
+            .where { $0.title == "nothing" || $0.read == true }
+            .all()
+        #expect(found.count == 1)
+        #expect(found.allSatisfy { $0.userId == readers[0].id })
     }
-    await client.shutdown()
 }

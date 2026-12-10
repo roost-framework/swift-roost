@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- RoostTest has `withTestDatabase(App.self) { repo in ... }`: it opens a
+  client from the app's database configuration, runs the test in a transaction
+  it rolls back, and closes the client, which took about fifteen lines in each
+  test. It reads the configuration as in the test environment, like `TestApp`,
+  so `swift test` without `ROOST_ENV=test` opens the `_test` database, not the
+  development one.
 - `JobContext` carries the app's `pubSub` and `mailer`, the ones requests get
   as `conn.pubSub` and `conn.mailer`. A job can broadcast to live pages and
   channels, which it couldn't reach when the app left `RoostApp.pubSub` unset,

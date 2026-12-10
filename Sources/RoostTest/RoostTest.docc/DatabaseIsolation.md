@@ -10,11 +10,32 @@ Generated apps select the test environment inside ``TestApp``. With no explicit
 
 Create the test database and run its migrations before exercising persistence.
 
+### Run a test in the app's test database
+
+``withTestDatabase(_:_:)`` reads the app's database configuration as in the
+test environment, opens a client, runs the body in a transaction, rolls it
+back, and closes the client:
+
+```swift
+try await withTestDatabase(ReadingRoom.self) { repo in
+    let app = try await TestApp(ReadingRoom.self, repository: repo)
+    let context = BookmarksContext(repo: repo)
+    // Call context operations and request handlers, and assert their results.
+    _ = context
+    await app.shutdown()
+}
+```
+
+Because it selects the test environment itself, a `swift test` run without
+`ROOST_ENV=test` still opens the `_test` database, not the development one.
+
 ### Inject one transaction repository
 
-``withTestRollback(repository:_:)`` opens a transaction, runs the body, and
-rolls back its writes even when the body succeeds. It propagates a real test or
-database error after rollback.
+``withTestRollback(repository:_:)`` is the part of that helper that opens a
+transaction, runs the body, and rolls back its writes even when the body
+succeeds. It propagates a real test or database error after rollback. Use it
+with a client the test owns, when the test also reads the database after the
+rollback.
 
 For an existing `repository` and generated `ReadingRoom` application:
 
