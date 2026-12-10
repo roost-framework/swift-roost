@@ -182,8 +182,34 @@ func databaseRequiresWebLinks() async throws {
         bookmark.title = "Unchecked"
         bookmark.url = "javascript:alert(1)"
         bookmark.note = ""
-        // The failed statement ends the transaction, so it comes last.
         await #expect(throws: (any Error).self) { try await transaction.insert(bookmark) }
+        // The refused statement was a savepoint of its own, so the test goes on.
+        bookmark.url = "https://swift.org"
+        #expect(try await transaction.insert(bookmark).title == "Unchecked")
+    }
+}
+
+@Test("A request reads the rows the test wrote in the test database's transaction")
+func requestSharesTheTestTransaction() async throws {
+    try await withTestDatabase(RoostExample.self) { repo in
+        var fixture = User()
+        fixture.email = "shared-\(UUID())@example.test"
+        fixture.hashedPassword = "unused by this test"
+        let user = try await repo.insert(fixture)
+        let token = Auth.generateToken()
+        var session = UserToken()
+        session.userId = user.id
+        session.token = Auth.sha256Hex(token)
+        session.context = "session"
+        _ = try await repo.insert(session)
+        let context = BookmarksContext(repo: repo, reader: ReaderScope(userID: user.id), pubSub: PubSub.inMemory())
+        let bookmark = try await context.create(link("Written by the test"))
+
+        let app = try await TestApp(RoostExample.self, repository: repo)
+        let page = try await app.get("/bookmarks/\(bookmark.id)", session: ["_roost_auth_token": token])
+        #expect(page.status == .ok)
+        #expect(page.text.contains("Written by the test"))
+        await app.shutdown()
     }
 }
 

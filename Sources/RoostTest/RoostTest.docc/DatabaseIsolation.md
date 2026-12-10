@@ -29,13 +29,17 @@ try await withTestDatabase(ReadingRoom.self) { repo in
 Because it selects the test environment itself, a `swift test` run without
 `ROOST_ENV=test` still opens the `_test` database, not the development one.
 
+The transaction is Spectro's sandbox. Each statement runs in a savepoint of
+its own, so a statement the database refuses, such as an insert that breaks a
+constraint, doesn't end the test's transaction: assert the error and carry on.
+
 ### Inject one transaction repository
 
-``withTestRollback(repository:_:)`` is the part of that helper that opens a
-transaction, runs the body, and rolls back its writes even when the body
+``withTestRollback(repository:_:)`` opens a transaction on a repository the
+test owns, runs the body, and rolls back its writes even when the body
 succeeds. It propagates a real test or database error after rollback. Use it
-with a client the test owns, when the test also reads the database after the
-rollback.
+when the test also reads the database after the rollback. Inside it, a
+statement the database refuses ends the transaction, so assert that one last.
 
 For an existing `repository` and generated `ReadingRoom` application:
 

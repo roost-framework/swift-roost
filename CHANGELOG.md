@@ -12,7 +12,8 @@
   it rolls back, and closes the client, which took about fifteen lines in each
   test. It reads the configuration as in the test environment, like `TestApp`,
   so `swift test` without `ROOST_ENV=test` opens the `_test` database, not the
-  development one.
+  development one. The transaction is Spectro's sandbox: a statement the
+  database refuses doesn't end it.
 - `JobContext.repo()` returns the repository a job reads and writes through,
   as `conn.repo()` does in a request. In a `TestApp` created with a
   repository, it is that repository: a job run by the test sees the rows of

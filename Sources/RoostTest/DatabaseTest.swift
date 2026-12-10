@@ -30,8 +30,13 @@ public struct MissingTestDatabase: Error, CustomStringConvertible {
 }
 
 /// Run a test against the app's test database: open a client from the app's
-/// `database`, run `body` with a transaction-owned repository, roll it back, and
+/// `database`, run `body` in a transaction that is always rolled back, and
 /// close the client.
+///
+/// The transaction is Spectro's sandbox, like Ecto's: each statement runs in a
+/// savepoint of its own, so one that fails, such as an insert a constraint
+/// refuses, leaves the rest of the test usable. A transaction the code under
+/// test starts is a savepoint too.
 ///
 /// The app's configuration is read as in the test environment, whatever
 /// `ROOST_ENV` says, as ``TestApp`` reads it. An app that names its database
@@ -54,7 +59,7 @@ public func withTestDatabase<App: RoostApp>(
     guard let database = testDatabase(of: type) else { throw MissingTestDatabase(app: String(describing: App.self)) }
     let client = try SpectroClient(configuration: database.spectroConfiguration())
     do {
-        try await withTestRollback(repository: client.repository(), body)
+        try await client.sandbox { repo in try await body(repo) }
     } catch {
         await client.shutdown()
         throw error

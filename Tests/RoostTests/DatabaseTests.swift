@@ -145,8 +145,19 @@ struct TestDatabaseTests {
     @Test(.enabled(if: PostgresTestDatabase.database != nil))
     func bodyRunsInATransactionThatRollsBack() async throws {
         try await withTestDatabase(PostgresApp.self) { repo in
-            try await repo.executeRawSQL("create table test_database_helper (id int)")
+            try await repo.executeRawSQL("create table test_database_helper (id int primary key)")
             try await repo.executeRawSQL("insert into test_database_helper values (1)")
+            // A statement that fails leaves the test's transaction usable.
+            await #expect(throws: (any Error).self) {
+                try await repo.executeRawSQL("insert into test_database_helper values (1)")
+            }
+            try await repo.executeRawSQL("insert into test_database_helper values (2)")
+            // A transaction the code under test starts is a savepoint of the test's.
+            try await repo.transaction { transaction in
+                try await transaction.executeRawSQL("insert into test_database_helper values (3)")
+            }
+            let rows = try await repo.executeRawQuery(sql: "select id from test_database_helper order by id")
+            #expect(try rows.map { try $0.decode(Int.self) } == [1, 2, 3])
         }
         // The table was rolled back with the rest, so the same test can run again.
         try await withTestDatabase(PostgresApp.self) { repo in
