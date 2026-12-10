@@ -11,6 +11,23 @@ public struct ChannelReply: Sendable {
     public let payload: ChannelPayload
 }
 
+// MARK: - ChannelReceiveTimeout
+
+/// Thrown by ``TestChannelSocket/receive(event:timeout:)`` when the event
+/// doesn't arrive in time.
+public struct ChannelReceiveTimeout: Error, CustomStringConvertible {
+    /// The event the test waited for.
+    public let event: String
+    public let timeout: Duration
+    /// The names of the events that arrived and that no `receive` consumed.
+    public let buffered: [String]
+
+    public var description: String {
+        let others = buffered.isEmpty ? "no other event arrived" : "these arrived: \(buffered.joined(separator: ", "))"
+        return "No \"\(event)\" event arrived within \(timeout); \(others)."
+    }
+}
+
 // MARK: - TestChannelSocket
 
 /// An in-process channel client for use in tests.
@@ -34,7 +51,7 @@ public final class TestChannelSocket: @unchecked Sendable {
 
     private let lock = NSLock()
     private var buffer: [(event: String, payload: ChannelPayload)] = []
-    private var waiters: [(event: String, continuation: CheckedContinuation<ChannelPayload, Error>)] = []
+    private var waiters: [(id: UUID, event: String, continuation: CheckedContinuation<ChannelPayload, Error>)] = []
     private var joinedTopics: [String] = []
 
     // MARK: - Init
@@ -105,17 +122,39 @@ public final class TestChannelSocket: @unchecked Sendable {
     // MARK: - Receiving events
 
     /// Suspends until the named event arrives in this socket's buffer.
-    public func receive(event: String) async throws -> ChannelPayload {
-        try await withCheckedThrowingContinuation { continuation in
-            lock.withLock {
+    ///
+    /// - Parameters:
+    ///   - event: The name of the event to wait for.
+    ///   - timeout: How long to wait. When it passes first, the call throws
+    ///     ``ChannelReceiveTimeout``, which names the events that did arrive.
+    public func receive(event: String, timeout: Duration = .seconds(5)) async throws -> ChannelPayload {
+        let id = UUID()
+        var expiry: Task<Void, Never>?
+        defer { expiry?.cancel() }
+        return try await withCheckedThrowingContinuation { continuation in
+            let waiting = lock.withLock {
                 if let idx = buffer.firstIndex(where: { $0.event == event }) {
-                    let item = buffer.remove(at: idx)
-                    continuation.resume(returning: item.payload)
-                } else {
-                    waiters.append((event: event, continuation: continuation))
+                    continuation.resume(returning: buffer.remove(at: idx).payload)
+                    return false
                 }
+                waiters.append((id: id, event: event, continuation: continuation))
+                return true
+            }
+            guard waiting else { return }
+            // Started once the waiter is registered, so a timeout can't run before there is one to remove.
+            expiry = Task { [weak self] in
+                guard (try? await Task.sleep(for: timeout)) != nil else { return }
+                self?.expire(id, event: event, timeout: timeout)
             }
         }
+    }
+
+    private func expire(_ id: UUID, event: String, timeout: Duration) {
+        let expired = lock.withLock {
+            waiters.firstIndex { $0.id == id }.map { (waiters.remove(at: $0), buffer.map(\.event)) }
+        }
+        guard let (waiter, buffered) = expired else { return }
+        waiter.continuation.resume(throwing: ChannelReceiveTimeout(event: event, timeout: timeout, buffered: buffered))
     }
 
     /// Returns a synchronous snapshot of all buffered events with the given name.

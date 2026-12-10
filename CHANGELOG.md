@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- `TestChannelSocket.receive(event:timeout:)` throws `ChannelReceiveTimeout`
+  when the event doesn't arrive within `timeout`, five seconds by default,
+  instead of suspending the test for good. The error names the events that did
+  arrive. A test that waits longer than five seconds for an event passes a
+  longer `timeout:`.
+- Documentation: `TestApp.connectSocket(_:)` says that it doesn't check its
+  path, because an app has one socket.
+
 ## 2.6.0 — 2026-12-10
 
 Controllers whose REST actions follow conventions with `@Resource`, email sent

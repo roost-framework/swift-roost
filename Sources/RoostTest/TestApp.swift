@@ -190,8 +190,9 @@ public struct TestApp<App: RoostApp>: Sendable {
 
     // MARK: - Channel Methods
 
-    /// Creates an in-process channel socket connected to the given path.
+    /// Creates an in-process channel socket for the app's channels.
     ///
+    /// An app has one socket, so `path` isn't checked: any value connects to it.
     /// The socket is pre-loaded with the `assigns` provided at `TestApp` init time.
     /// Use the returned `TestChannelSocket` to join topics, push events, and receive broadcasts.
     public func connectSocket(_ path: String) async throws -> TestChannelSocket {

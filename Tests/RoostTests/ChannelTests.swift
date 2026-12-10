@@ -166,6 +166,21 @@ struct ChannelTests {
             #expect(msg["server_time"] != nil)
         }
 
+        @Test("receive throws when the event doesn't arrive before the timeout")
+        func receiveTimesOut() async throws {
+            let app    = try await TestApp(ChatApp.self, assigns: ["userID": UUID(), "userName": "Alice"])
+            let socket = try await app.connectSocket("/socket")
+            _ = try await socket.join("room:lobby", payload: [:])
+            try await socket.push(event: "new_msg", payload: ["body": "Test"])
+
+            let error = await #expect(throws: ChannelReceiveTimeout.self) {
+                try await socket.receive(event: "never_sent", timeout: .milliseconds(20))
+            }
+            #expect(error?.buffered == ["presence_state", "new_message"])
+            // The event that did arrive is still there for the next receive.
+            #expect(try await socket.receive(event: "new_message")["body"] as? String == "Test")
+        }
+
         @Test("broadcastFrom does not send to original sender")
         func broadcastFromExcludesSender() async throws {
             let app    = try await TestApp(ChatApp.self, assigns: ["userID": UUID(), "userName": "Alice"])

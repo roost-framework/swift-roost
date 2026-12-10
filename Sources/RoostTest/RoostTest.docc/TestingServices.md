@@ -112,9 +112,11 @@ let online = await app.presence.list("room:lobby")
 - `join(_:payload:)` throws when the channel's `join` rejects the socket, or
   when no channel serves the topic.
 - `push(event:payload:)` sends to the topic the socket joined last.
-- `receive(event:)` waits until the event arrives, with no timeout of its own.
-  Give the suite a `.timeLimit` so a missing event fails the test.
-  `receivedEvents(named:)` returns what arrived so far without waiting.
+- `receive(event:timeout:)` waits until the event arrives. After five seconds,
+  or the `timeout:` you pass, it throws ``ChannelReceiveTimeout``, which names
+  the events that did arrive. `receivedEvents(named:)` returns what arrived so
+  far without waiting.
+- `connectSocket(_:)` doesn't check its path: an app has one socket.
 - `app.channels.broadcast(topic:event:payload:)` pushes a server event to the
   topic's sockets, and `app.presence.list(_:)` returns who's present.
 - Every `TestApp` of one app type shares a single channel registry, so sockets
