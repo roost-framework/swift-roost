@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 3.2.0 — 2026-12-10
+
+A local mail relay without TLS through `ROOST_SMTP_URL`, and an error that
+says how to turn TLS on when PostgreSQL refuses a plain connection. roost-cli
+3.4.0 generates apps for this release. Apps on 3.1.0 need no change.
 
 - `ROOST_SMTP_URL` accepts `smtp://localhost:1025?tls=none`, for a local relay
   without TLS such as Mailpit. An app had to override `RoostApp.mailer` for
