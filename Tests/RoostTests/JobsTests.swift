@@ -95,6 +95,20 @@ private struct DatabaseJob: RoostJob {
     }
 }
 
+/// Records whether the job's repository is the one the test gave `TestApp`.
+private struct RepositoryJob: RoostJob {
+    struct Parameters: Codable, Sendable {}
+
+    init() {}
+
+    func execute(parameters: Parameters, context: JobContext) async throws {
+        let recorder = context.userInfo["recorder"] as! JobRecorder
+        let injected = context.userInfo["repository"] as! RecordingRepo
+        recorder.record(context.repo() as? RecordingRepo === injected ? "the test's repository" : "another repository")
+        recorder.record(context.spectro == nil ? "no client" : "client")
+    }
+}
+
 /// An app with a database. `TestApp` creates its client without connecting.
 private struct DatabaseApp: RoostApp {
     var database: Database? {
@@ -221,6 +235,20 @@ struct JobsTests {
             await app.shutdown()
 
             #expect(recorder.executed == ["database"])
+        }
+
+        @Test("A job run through TestApp reads through the repository the test injected")
+        func jobReceivesInjectedRepository() async throws {
+            let recorder = JobRecorder()
+            let repository = RecordingRepo()
+            let app = try await TestApp(DatabaseApp.self, repository: repository)
+            app.jobs.userInfo["recorder"] = recorder
+            app.jobs.userInfo["repository"] = repository
+
+            try await app.jobs.push(RepositoryJob.self, parameters: .init())
+            await app.shutdown()
+
+            #expect(recorder.executed == ["the test's repository", "no client"])
         }
     }
 

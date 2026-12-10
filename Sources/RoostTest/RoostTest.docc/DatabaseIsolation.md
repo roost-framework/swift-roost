@@ -54,8 +54,9 @@ The important property is shared ownership: contexts and the HTTP pipeline use
 the same repository. `TestApp` skips creating its own database client when a
 repository is injected. Route handlers using `conn.repo()` honor that injection;
 handlers reaching directly for `conn.spectro` require an app-owned client.
-Jobs have no client either: their `context.spectro` is `nil`, so a job can't
-write rows that outlive the test.
+Jobs have no client either: their `context.spectro` is `nil`. A job that reads
+through `context.repo()` gets the injected repository, so it sees the test's
+rows and its writes roll back with them.
 
 The caller still owns the injected repository and its underlying client.
 The harness does not shut them down.

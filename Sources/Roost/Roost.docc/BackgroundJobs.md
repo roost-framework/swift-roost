@@ -22,9 +22,10 @@ struct WelcomeEmailJob: RoostJob {
 }
 ```
 
-``JobContext`` carries the app's database client, the queue for follow-up
-jobs, and the PubSub and mailer that requests get as `conn.pubSub` and
-`conn.mailer`. A job that finishes a report broadcasts on
+``JobContext`` carries the app's database, read through
+``JobContext/repo()`` as a request reads it through `conn.repo()`, the queue
+for follow-up jobs, and the PubSub and mailer that requests get as
+`conn.pubSub` and `conn.mailer`. A job that finishes a report broadcasts on
 ``JobContext/pubSub``, and the live pages subscribed to that topic update:
 
 ```swift
@@ -95,8 +96,9 @@ decodable by both versions, such as with new optional properties.
 `TestApp` always uses an in-memory queue, so app tests don't need the job tables.
 Jobs run inside `push` by default; pass `runJobsInline: false` to inspect
 `app.jobs.pending(_:)` instead, and call `app.jobs.triggerScheduled(_:)` to run a
-scheduled job. A job's ``JobContext/spectro`` is the test app's database client,
-or `nil` when the test passes its own repository to `TestApp`. Its
+scheduled job. A job's ``JobContext/repo()`` is the repository the test gave
+`TestApp`, so the job sees the rows of the test's transaction; otherwise it
+comes from the test app's database client, ``JobContext/spectro``. Its
 ``JobContext/pubSub`` is `app.pubSub`, and mail it sends through
 ``JobContext/mailer`` arrives in `app.mailbox`.
 

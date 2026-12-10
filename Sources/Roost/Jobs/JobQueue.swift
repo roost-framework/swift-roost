@@ -77,6 +77,9 @@ public final class InMemoryJobQueue: RoostJobQueue, @unchecked Sendable {
 
     public var runInline: Bool
     public var spectro: SpectroClient?
+    /// A repository for ``JobContext/repo()`` to return in place of the client's.
+    /// `TestApp` sets it to the repository a test gave it.
+    public var repository: (any Repo)?
     /// The app's PubSub, for ``JobContext/pubSub``. `main()` and `TestApp` set it.
     public var pubSub: (any RoostPubSub)?
     /// The app's mailer, for ``JobContext/mailer``. `main()` and `TestApp` set it.
@@ -189,7 +192,8 @@ public final class InMemoryJobQueue: RoostJobQueue, @unchecked Sendable {
     }
 
     private func makeContext() -> JobContext {
-        JobContext(spectro: spectro, queue: self, pubSub: pubSub, mailer: mailer, userInfo: userInfo)
+        JobContext(
+            spectro: spectro, repository: repository, queue: self, pubSub: pubSub, mailer: mailer, userInfo: userInfo)
     }
 }
 

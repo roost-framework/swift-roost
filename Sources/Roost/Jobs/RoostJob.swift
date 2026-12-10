@@ -24,6 +24,9 @@ public enum RetryStrategy: Sendable {
 public struct JobContext: Sendable {
     /// Database client, or `nil` when running without a database.
     public let spectro: SpectroClient?
+    /// A repository to use in place of the client's, which ``repo()`` returns: the
+    /// transaction a test gave `TestApp`.
+    public let repository: (any Repo)?
     /// The job queue — use this to enqueue follow-up jobs from within a job.
     public let queue: any RoostJobQueue
     /// The app's PubSub, the one requests get as `conn.pubSub`: a job broadcasts on it to
@@ -40,16 +43,33 @@ public struct JobContext: Sendable {
     /// uses ``Mailer/delivery``.
     public init(
         spectro: SpectroClient? = nil,
+        repository: (any Repo)? = nil,
         queue: any RoostJobQueue,
         pubSub: (any RoostPubSub)? = nil,
         mailer: (any MailDelivery)? = nil,
         userInfo: [String: any Sendable] = [:]
     ) {
         self.spectro = spectro
+        self.repository = repository
         self.queue = queue
         self.pubSub = pubSub ?? InMemoryPubSub()
         self.mailer = mailer ?? Mailer.delivery
         self.userInfo = userInfo
+    }
+}
+
+extension JobContext {
+    /// The repository the job reads and writes through, as `conn.repo()` in a request:
+    /// the injected ``repository``, or one from ``spectro``.
+    ///
+    /// In a `TestApp` created with a repository, it is that repository, so the job sees
+    /// the rows of the test's transaction and its writes roll back with it.
+    public func repo() -> any Repo {
+        if let repository { return repository }
+        guard let spectro else {
+            fatalError("No database configured. Set `database` in your RoostApp.")
+        }
+        return spectro.repository()
     }
 }
 

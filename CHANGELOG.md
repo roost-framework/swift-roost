@@ -13,6 +13,10 @@
   test. It reads the configuration as in the test environment, like `TestApp`,
   so `swift test` without `ROOST_ENV=test` opens the `_test` database, not the
   development one.
+- `JobContext.repo()` returns the repository a job reads and writes through,
+  as `conn.repo()` does in a request. In a `TestApp` created with a
+  repository, it is that repository: a job run by the test sees the rows of
+  the test's transaction, where `context.spectro` was `nil`.
 - `JobContext` carries the app's `pubSub` and `mailer`, the ones requests get
   as `conn.pubSub` and `conn.mailer`. A job can broadcast to live pages and
   channels, which it couldn't reach when the app left `RoostApp.pubSub` unset,
