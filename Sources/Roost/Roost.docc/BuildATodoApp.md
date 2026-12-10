@@ -11,7 +11,7 @@ over HTTP.
 
 Use Swift 6.3 or later, the `roost` CLI, and Apple's container tool or Docker
 for the development database (or a PostgreSQL server of your own). The app
-resolves Nexus 2.x (from 2.1.0), Spectro 2.x (from 2.3.1), and ESW 1.7.0 from
+resolves Nexus 2.x (from 2.1.0), Spectro 4.x (from 4.1.0), and ESW 1.x (from 1.9.0) from
 their releases; no companion source checkouts are needed. On Debian/Ubuntu,
 install `zlib1g-dev` before building. The generated Dockerfile installs the
 build headers and runtime zlib package.
@@ -23,7 +23,7 @@ Install the Roost CLI with [Mint](https://github.com/yonaskolb/Mint) and add
 
 ```sh
 brew install mint
-mint install roost-framework/roost-cli@3.1.0
+mint install roost-framework/roost-cli@3.2.0
 ```
 
 Without Mint, build from a checkout as described in <doc:GettingStarted>.

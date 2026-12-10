@@ -1,7 +1,16 @@
 # Changelog
 
-## Unreleased
+## 3.0.0 — 2026-12-10
 
+Spectro 4.1 and ESW 1.9, migration progress that `roost migrate` draws, and
+the removal of the APIs deprecated in 2.x. roost-cli 3.2.0 generates apps for
+this release.
+
+- Removed, as their deprecation warnings announced: `AuthAssign`, the stubs
+  `JobQueue.postgres(spectro:)`, `JobWorker`, and `PostgresJobStore` with its
+  `JobRecord`, `pipeline(_:_:)` and `scope(_:pipelines:)` with pipeline names,
+  `channel(_:)` routes, and `ServerConfig.init(host:port:http2:)`. The upgrade
+  notes below say what replaces each.
 - Roost requires Spectro 4.1, from 2.3.1. The upgrade notes below list what
   apps that use Spectro directly must check.
 - Roost requires ESW 1.9.0, from 1.7.0. Its live client reloads a page whose
@@ -35,9 +44,28 @@
 
 ### Upgrade
 
+Code that used an API removed in this release fails to compile until changed:
+
+- `AuthAssign`: read `conn.currentUser(User.self)`, `conn.authenticatedUserID`,
+  `conn.authContext`, and `conn.currentScope(_:)`. Roost reads these assigns
+  through typed keys only, so a value of another type stored under one of the
+  former string keys, such as a `UUID` under `"_roost_current_user_id"`, no
+  longer authenticates the request. `setCurrentUser`, `loginUser`, and
+  `setBearerUser` store them as before.
+- `pipeline("browser") { ... }` with `scope("/", pipelines: ["browser"])`:
+  declare `let browser = NamedPipeline { ... }` and pass
+  `scope("/", pipelines: [browser])`.
+- `channel("/socket")`: delete the route. The server upgrades channel sockets
+  at `ChannelRouter`'s path before routing.
+- `JobQueue.postgres(spectro:)`, `JobWorker`, `PostgresJobStore`, and
+  `JobRecord`: `JobQueue.postgres(MyJob.self, OtherJob.self)` returns the
+  `PostgresJobQueue` that stores and runs jobs.
+- `ServerConfig(host:port:http2:)`: pass `tls:` to serve HTTPS with HTTP/2, or
+  drop `http2:` behind a proxy that terminates TLS.
+
 Spectro 4.1 crosses two major versions. Code that uses Spectro directly
-follows its [3.0](https://github.com/roost-framework/Spectro/blob/main/docs/UPGRADING-3.0.md)
-and [4.0](https://github.com/roost-framework/Spectro/blob/main/docs/UPGRADING-4.0.md)
+follows its [3.0](https://github.com/roost-framework/Spectro/blob/4.1.0/docs/UPGRADING-3.0.md)
+and [4.0](https://github.com/roost-framework/Spectro/blob/4.1.0/docs/UPGRADING-4.0.md)
 upgrade guides. These fail to compile until changed:
 
 - A `@Column` property's type conforms to `DatabaseValue`. Add the conformance

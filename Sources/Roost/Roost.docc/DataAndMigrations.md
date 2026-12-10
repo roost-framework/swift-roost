@@ -195,7 +195,7 @@ struct AddReadAtToBookmarks: Migration {
 Spectro derives the rollback: this one drops the index, then the column.
 Use `Reversible` for a change it can't invert, `SQL(up:down:)` for anything
 outside the typed operations, and `Irreversible` for a change that loses data.
-[Spectro's migration guide](https://github.com/roost-framework/Spectro/blob/2.3.0/docs/MIGRATIONS.md)
+[Spectro's migration guide](https://github.com/roost-framework/Spectro/blob/4.1.0/docs/MIGRATIONS.md)
 covers every operation.
 
 With a registry, `App migrate` runs Spectro's migration command, and

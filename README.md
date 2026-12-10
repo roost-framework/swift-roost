@@ -57,8 +57,10 @@ struct PageController: Controller {
 }
 ```
 
-**Roost 2.6.0** adds `@Resource` controllers, whose REST actions follow
-conventions, email sent over SMTP, and live pages routed in one line, on top of
+**Roost 3.0.0** moves to Spectro 4.1 and ESW 1.9, reports migration progress
+that `roost migrate` draws, and removes the APIs deprecated in 2.x, on top of
+2.6's `@Resource` controllers, whose REST actions follow conventions, email
+sent over SMTP, and live pages routed in one line,
 2.5's channels that Phoenix's JavaScript client connects to, jobs kept in
 PostgreSQL, PubSub between servers through Valkey, and HTTPS, 2.4's `roost db`
 and `roost routes` commands, and 2.3's live pages, reusable form fields, typed
@@ -67,7 +69,7 @@ key-value stores. Routes name controller actions the compiler
 checks; `resources` builds REST routes and controller plugs run before chosen
 actions. `conn.permit` decodes only declared fields. Requests are logged and traced
 by action with secrets filtered. It uses
-published Nexus 2.x (from 2.1.0), Spectro 2.x (from 2.3.1), and ESW 1.7.0. Moving from
+published Nexus 2.x (from 2.1.0), Spectro 4.x (from 4.1.0), and ESW 1.x (from 1.9.0). Moving from
 Peregrine? Follow the [upgrade guide](guides/renaming-to-roost.md).
 [See what is implemented and what remains.](Sources/Roost/Roost.docc/ProjectStatus.md)
 
@@ -170,7 +172,7 @@ Install the CLI with [Mint](https://github.com/yonaskolb/Mint):
 
 ```sh
 brew install mint
-mint install roost-framework/roost-cli@3.1.0
+mint install roost-framework/roost-cli@3.2.0
 roost --version
 ```
 
@@ -182,15 +184,15 @@ not resolve the framework's dependencies.
 Without Mint, for example on Linux, build from a checkout:
 
 ```sh
-git clone --branch 3.1.0 --depth 1 https://github.com/roost-framework/roost-cli.git
+git clone --branch 3.2.0 --depth 1 https://github.com/roost-framework/roost-cli.git
 cd roost-cli
 swift build -c release --product roost
 ```
 
 Then copy `.build/release/roost` to a directory on your `PATH`.
 
-Generated apps download Roost 2.6.0, Spectro 2.x (from 2.3.1), Nexus 2.x (from 2.1.0),
-and ESW 1.7.0 through SwiftPM. No companion source checkouts or dependency overrides are needed.
+Generated apps download Roost 3.0.0, Spectro 4.x (from 4.1.0), Nexus 2.x (from 2.1.0),
+and ESW 1.x (from 1.9.0) through SwiftPM. No companion source checkouts or dependency overrides are needed.
 Roost turns off Nexus's default `Vapor` trait, so SwiftPM skips Vapor and its dependencies.
 Existing apps retain their resolved versions until you run `swift package update`.
 
@@ -537,7 +539,7 @@ runtime, installs zlib, and includes public assets and the SQL files in
 `Sources/Migrations/`, but not yet the resource bundle a migration registry
 needs. Supply the
 `DB_*` variables to the container. Generated Dockerfiles resolve published
-dependencies, including Roost 2.6.0; no framework source checkout is required
+dependencies, including Roost 3.0.0; no framework source checkout is required
 in the container build context.
 
 ## Troubleshooting

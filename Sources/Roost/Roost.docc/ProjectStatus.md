@@ -4,7 +4,7 @@ Distinguish the implemented application workflow from development integrations.
 
 ## Overview
 
-This catalog documents Roost 2.6.0, including `@Resource` controllers, email sent over SMTP, channels, jobs kept in PostgreSQL, live pages the server updates, PubSub between servers, and HTTPS. Releases before 2.0.0 use the earlier Peregrine module and executable names.
+This catalog documents Roost 3.0.0, including `@Resource` controllers, email sent over SMTP, channels, jobs kept in PostgreSQL, live pages the server updates, PubSub between servers, and HTTPS. Releases before 2.0.0 use the earlier Peregrine module and executable names.
 
 The core development path is a PostgreSQL-backed app with authentication,
 ownership-scoped resources, HTML and JSON responses, Spectro migrations,
@@ -13,7 +13,7 @@ and in-process tests.
 ### Dependency and release boundaries
 
 The framework and generated applications use published Nexus 2.x starting at 2.1.0,
-Spectro 2.x starting at 2.3.1, and ESW 1.7.0 for the live runtime. ESW includes
+Spectro 4.x starting at 4.1.0, and ESW 1.x starting at 1.9.0 for the live runtime. ESW includes
 typed views and namespaced generated output. Roost 2.0.0 is the first release with the renamed modules and CLI;
 follow <doc:GettingStarted> to create an app using released dependencies.
 
