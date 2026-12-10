@@ -170,6 +170,7 @@ Its `./dev` and `./check` helpers own local setup and disposable test databases.
 | `gen resource Post title:string --both` | Both transports sharing one context. |
 | `gen resource Post title:string --bare` | HTML CRUD resource whose controller leaves its actions to `@Resource`'s conventions. |
 | `gen resource Post title:string --model-only` | Model, context, migration, and input tests. |
+| `gen resource` or `gen schema`, without a model name | Asks in the terminal for the model, its fields, and the options above, then shows the one-line command that generates the same files. |
 | `gen live Post title:string` | HTML resource whose index is a `LivePage`: list, validated create form, and delete without reloads. |
 | `gen migration add_post_index` | Empty SQL migration to fill in. |
 | `migrate up / down / status` | App-configured migration operations. |
