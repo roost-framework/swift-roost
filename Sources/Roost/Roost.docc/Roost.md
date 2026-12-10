@@ -54,6 +54,8 @@ for the current implementation boundaries.
 
 - ``Controller()``
 - ``Resource()``
+- ``Resource(except:)``
+- ``RESTAction``
 - ``ResourceController``
 - ``ResourceContext``
 - ``ResourceID``

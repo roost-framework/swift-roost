@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `@Resource(except: [.index])` writes no convention for the actions it names.
+  A resource whose list is a live page has no index view, and needed a
+  placeholder view or an `index()` of its own to compile. The controller's
+  `Action` has no case for an action left out, so `resources` routes the
+  others without `except:`.
 - RoostTest has `withTestDatabase(App.self) { repo in ... }`: it opens a
   client from the app's database configuration, runs the test in a transaction
   it rolls back, and closes the client, which took about fifteen lines in each

@@ -257,6 +257,30 @@ private struct MemoEditView: ESWView {
 @Resource
 private struct MemoController {}
 
+// A resource over the same memos whose list is served elsewhere, as by a live page: it has no index view.
+private struct NoteShowView: ESWView {
+    let note: Memo
+    func render() -> String { "note \(note.id) \(note.text)" }
+}
+
+private struct NoteNewView: ESWView {
+    var values: [String: String] = [:]
+    var errors = ValidationErrors()
+    func render() -> String { "new note" }
+}
+
+private struct NoteEditView: ESWView {
+    let note: Memo
+    var values: [String: String]?
+    var errors: ValidationErrors
+    func render() -> String { "edit note \(note.id)" }
+}
+
+@Resource(except: [.index])
+private struct NoteController {
+    typealias Context = MemosContext
+}
+
 // A resource whose records have String keys, chosen by whoever creates them.
 @Schema("labels")
 private struct Label {
@@ -338,6 +362,7 @@ private struct ResourceApp: RoostApp {
         POST("/widgets/:id/remove", WidgetController.self, .delete)
         GET("/ping", PublicController.self, .ping)
         resources("/memos", MemoController.self)
+        resources("/notes", NoteController.self)
         POST("/memos/:id/2", MemoController.self, .update)
         DELETE("/memos/:id/2", MemoController.self, .delete)
         resources("/labels", LabelController.self)
@@ -436,6 +461,21 @@ struct ResourceControllerTests {
         let removed = try await browser.post("\(location)/remove", form: [:])
         #expect(removed.header("Location") == "/widgets")
         #expect(try await app.get("/ping").text == "pong")
+    }
+
+    @Test("@Resource(except:) leaves an action out of the controller and of its routes")
+    func exceptIndex() async throws {
+        let app = try await TestApp(ResourceApp.self)
+        let browser = app.browser()
+        #expect(NoteController.Action(rawValue: "index") == nil)
+        // POST /notes is routed, so the path exists and GET isn't allowed on it.
+        #expect(try await browser.get("/notes").status == .methodNotAllowed)
+        let created = try await browser.post("/notes", form: ["text": "Call back"])
+        #expect(created.header("Location") == "/notes/1")
+        #expect(try await browser.get("/notes/1").text == "[Note] [Note created] note 1 Call back")
+        #expect(try await browser.get("/notes/new").text.contains("new note"))
+        // delete still redirects to the list's path, which another route serves.
+        #expect(try await browser.post("/notes/1", form: ["_method": "DELETE"]).header("Location") == "/notes")
     }
 
     @Test("A context names records by its own type of key")

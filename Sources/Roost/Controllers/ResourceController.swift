@@ -81,7 +81,8 @@ public macro Controller() = #externalMacro(module: "RoostMacros", type: "Control
 /// ```
 ///
 /// A convention compiles only when its view exists, so a controller without
-/// some of these views declares those actions itself, or uses ``Controller()``.
+/// some of these views leaves those actions out with ``Resource(except:)``,
+/// declares them itself, or uses ``Controller()``.
 /// Each convention is a method of the controller, so a method of the same name
 /// that can't replace it, such as a private `show()` in the struct or a
 /// `show()` in an extension, fails to compile instead of being skipped.
@@ -89,6 +90,33 @@ public macro Controller() = #externalMacro(module: "RoostMacros", type: "Control
                   named(index), named(new), named(create), named(show), named(edit), named(update), named(delete))
 @attached(extension, conformances: ResourceController)
 public macro Resource() = #externalMacro(module: "RoostMacros", type: "ResourceMacro")
+
+/// ``Resource()`` without the conventions for some actions.
+///
+/// A convention compiles only when its view exists. A resource whose list is a
+/// live page has no index view, so it leaves that action out:
+///
+/// ```swift
+/// @Resource(except: [.index])
+/// struct BookmarkController {}
+///
+/// live("/bookmarks", BookmarksLive())
+/// resources("/bookmarks", BookmarkController.self)   // six routes, without the list
+/// ```
+///
+/// The controller's `Action` has no case for an action it leaves out, so
+/// ``resources(_:_:only:except:)`` doesn't route it. An action the struct
+/// declares itself is kept, as with ``Resource()``. Write the actions as an
+/// array literal: the macro reads them from the source.
+@attached(member, names: named(Action), named(action), named(_perform), named(conn), named(init), named(Context), named(flash),
+                  named(index), named(new), named(create), named(show), named(edit), named(update), named(delete))
+@attached(extension, conformances: ResourceController)
+public macro Resource(except: [RESTAction]) = #externalMacro(module: "RoostMacros", type: "ResourceMacro")
+
+/// A REST action, for ``Resource(except:)``.
+public enum RESTAction: String, Sendable, CaseIterable {
+    case index, new, create, show, edit, update, delete
+}
 
 // MARK: - Resources
 

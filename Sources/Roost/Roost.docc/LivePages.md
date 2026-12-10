@@ -50,6 +50,11 @@ scope("/", through: [requireAuth()]) {
 resources("/bookmarks", BookmarkController.self, except: [.index])
 ```
 
+A ``Resource()`` controller would need an index view for its convention.
+Declare it `@Resource(except: [.index])` instead: the controller then has no
+`index` action, and `resources("/bookmarks", BookmarkController.self)` routes
+the six others.
+
 The page's `LiveContext` holds the request's query parameters and its path
 parameters, which win over a query parameter of the same name. A path can't
 hold a wildcard. `App routes` lists the four routes.

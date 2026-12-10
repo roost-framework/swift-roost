@@ -4,9 +4,9 @@ import Roost
 ///
 /// `@Resource` gives the REST actions their conventional behavior, through
 /// `BookmarksContext` and the bookmark views. The reading queue is the live
-/// page `BookmarksLive`, and the "mark as read" button is the only action
-/// written here.
-@Resource
+/// page `BookmarksLive`, so the controller has no `index`, and the "mark as
+/// read" button is the only action written here.
+@Resource(except: [.index])
 struct BookmarkController {
     static let plugs: [ActionPlug<Action>] = [.plug(requireAuth())]
     static let flash = ResourceFlash(created: "Link saved", updated: "Changes saved", deleted: "Link removed")

@@ -69,8 +69,8 @@ func bookmarkTemplateViews() async throws {
     #expect(editHTML.contains("A &lt;good&gt; read"))
     #expect(try rendered(BookmarkNewView()).contains(conn.csrfToken))
     #expect(try rendered(BookmarkShowView(bookmark: bookmark)).contains("name=\"_method\" value=\"DELETE\""))
-    #expect(try rendered(BookmarksIndexView(bookmarks: [bookmark])).contains(conn.csrfToken))
-    #expect(BookmarksIndexView(bookmarks: [bookmark], filter: .finished).visible.isEmpty)
+    #expect(try rendered(RenderedReadingQueue(bookmarks: [bookmark])).contains(conn.csrfToken))
+    #expect(BookmarksLiveView(bookmarks: [bookmark], filter: .finished).visible.isEmpty)
     #expect(BookmarkShowView(bookmark: bookmark).status == "Saved for later")
     var finished = bookmark
     finished.read = true
@@ -80,4 +80,10 @@ func bookmarkTemplateViews() async throws {
     #expect(BookmarkShowView(bookmark: finished).status != "Finished reading")
     let retry = BookmarkEditView(bookmark: bookmark, values: ["title": "Unsubmitted value"])
     #expect(retry.values["title"] == "Unsubmitted value")
+}
+
+/// The live reading queue as a String view, so `conn.render` gives its forms the request's CSRF token.
+private struct RenderedReadingQueue: ESWView {
+    let bookmarks: [Bookmark]
+    func render() -> String { BookmarksLiveView(bookmarks: bookmarks).render().html }
 }

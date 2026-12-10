@@ -37,6 +37,31 @@ struct ControllerMacroTests {
         ])
     }
 
+    @Test("@Resource(except:) writes no convention and no case for the actions it names")
+    func exceptActions() {
+        let (source, diagnostics) = expand("@Resource(except: [.index, .new]) struct NoteController {}")
+        #expect(diagnostics.isEmpty)
+        for action in ["index", "new"] {
+            #expect(!source.contains("case `\(action)`"))
+            #expect(!source.contains("func `\(action)`"))
+        }
+        for action in ["create", "show", "edit", "update", "delete"] {
+            #expect(source.contains("case `\(action)`\n"))
+            #expect(source.contains("func `\(action)`"))
+        }
+
+        // An action the struct declares is kept.
+        let declared = expand("@Resource(except: [.index]) struct NoteController { func index() -> Connection { conn } }")
+        #expect(declared.diagnostics.isEmpty)
+        #expect(declared.source.contains("case `index`"))
+
+        let variable = expand("@Resource(except: hidden) struct NoteController {}")
+        #expect(variable.diagnostics == [
+            "error: @Resource reads the actions of except: from the source; write them as an array literal, such as [.index]."
+        ])
+        #expect(!variable.source.contains("enum Action"))
+    }
+
     @Test("A controller is a struct")
     func notStruct() {
         expect("@Controller final class PageController {}", expands: "final class PageController {}", diagnostics: [

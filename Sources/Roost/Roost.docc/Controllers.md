@@ -144,7 +144,9 @@ writes no action and leaves all seven to the conventions.
 A view that conforms to ``TitledView`` names its page, such as a recipe's
 title; otherwise the page is titled after the resource, such as "Edit Recipe".
 A convention compiles only when its view exists, so a resource without some of
-the views declares those actions itself.
+the views leaves those actions out, as in `@Resource(except: [.index])` for a
+resource whose list is a live page, or declares them itself. An action left
+out has no case in `Action`, so `resources` doesn't route it.
 
 Each convention is a method of the controller, so a method of the same name
 that can't replace it, such as a private `show()` in the struct or a `show()`

@@ -52,6 +52,10 @@ public struct ResourceMacro: MemberMacro, ExtensionMacro {
     ) throws -> [DeclSyntax] {
         guard let controller = ControllerDecl(declaration, node, resource: true, context),
               let name = controller.resourceName else { return [] }
+        guard let excluded = excluded(node) else {
+            context.diagnose(Diagnostic(node: node, message: ControllerDiagnostic.exceptLiteral))
+            return []
+        }
         let plural = pluralize(name)
         let one = lowerFirst(name)
         let many = lowerFirst(plural)
@@ -69,10 +73,14 @@ public struct ResourceMacro: MemberMacro, ExtensionMacro {
             "update": "try await Self._update(conn, title: \(literal("Edit \(human)")), view: \(name)EditView.init(\(one):values:errors:))",
             "delete": "try await Self._delete(conn)",
         ]
-        let missing = restActions.filter { action in !controller.actions.contains { $0.name == action } }
-        let rest = restActions.map { action in
+        // An excluded action gets no convention and no case, unless the struct declares it.
+        let missing = restActions.filter { action in
+            !excluded.contains(action) && !controller.actions.contains { $0.name == action }
+        }
+        let rest = restActions.compactMap { action in
             controller.actions.first { $0.name == action }
-                ?? ActionMethod(name: action, call: action == "new" ? "try Self(conn).`new`()" : "try await Self(conn).`\(action)`()")
+                ?? (excluded.contains(action) ? nil : ActionMethod(
+                    name: action, call: action == "new" ? "try Self(conn).`new`()" : "try await Self(conn).`\(action)`()"))
         }
         let custom = controller.actions.filter { !restActions.contains($0.name) }
 
@@ -98,8 +106,23 @@ public struct ResourceMacro: MemberMacro, ExtensionMacro {
         conformingTo protocols: [TypeSyntax],
         in context: some MacroExpansionContext
     ) throws -> [ExtensionDeclSyntax] {
-        guard ControllerDecl(declaration, node, resource: true, context, report: false) != nil else { return [] }
+        guard ControllerDecl(declaration, node, resource: true, context, report: false) != nil,
+              excluded(node) != nil else { return [] }
         return try conformance(of: type, to: "ResourceController", protocols)
+    }
+
+    /// The actions `@Resource(except: [.index])` names. `nil` when the argument isn't an
+    /// array literal of action names: the macro reads source, not values.
+    static func excluded(_ node: AttributeSyntax) -> Set<String>? {
+        guard let argument = node.arguments?.as(LabeledExprListSyntax.self)?.first(where: { $0.label?.text == "except" })
+        else { return [] }
+        guard let array = argument.expression.as(ArrayExprSyntax.self) else { return nil }
+        var names: Set<String> = []
+        for element in array.elements {
+            guard let member = element.expression.as(MemberAccessExprSyntax.self) else { return nil }
+            names.insert(member.declName.baseName.text.filter { $0 != "`" })
+        }
+        return names
     }
 }
 
@@ -277,6 +300,7 @@ func literal(_ text: String) -> String {
 enum ControllerDiagnostic: DiagnosticMessage {
     case notStruct, noActions, resourceName(String), storedProperty(String), initializer, mutatingAction
     case duplicateAction(String), conditionalAction(String), clashingConvention(String), ignoredReplacement(String)
+    case exceptLiteral
 
     var message: String {
         switch self {
@@ -300,6 +324,8 @@ enum ControllerDiagnostic: DiagnosticMessage {
             "\(action) clashes with the \(action) action @Resource writes; to replace it, make it an instance method that isn't private and returns Connection."
         case .ignoredReplacement(let action):
             "\(action) doesn't replace @Resource's \(action): a replacement is an instance method that isn't private, takes no parameters, and returns Connection."
+        case .exceptLiteral:
+            "@Resource reads the actions of except: from the source; write them as an array literal, such as [.index]."
         }
     }
 
@@ -315,6 +341,7 @@ enum ControllerDiagnostic: DiagnosticMessage {
         case .conditionalAction: "conditionalAction"
         case .clashingConvention: "clashingConvention"
         case .ignoredReplacement: "ignoredReplacement"
+        case .exceptLiteral: "exceptLiteral"
         }
         return MessageID(domain: "RoostMacros", id: id)
     }

@@ -34,7 +34,7 @@ struct RoostExample: RoostApp {
             live("/bookmarks", BookmarksLive(), title: "Your reading queue")
         }
         // The reading queue is the live page; `delete` still redirects to it.
-        resources("/bookmarks", BookmarkController.self, except: [.index])
+        resources("/bookmarks", BookmarkController.self)
         POST("/bookmarks/:id/read", BookmarkController.self, .read)
         scope("/api") { resources("/bookmarks", BookmarkAPIController.self) }
         // roost:routes
