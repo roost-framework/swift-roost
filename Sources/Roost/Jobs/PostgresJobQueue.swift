@@ -82,7 +82,8 @@ public final class PostgresJobQueue: RoostJobQueue, Service, @unchecked Sendable
         })
         let client = PostgresClient(
             configuration: .init(host: database.hostname, port: database.port, username: database.username,
-                                 password: database.password, database: database.database, tls: .disable),
+                                 password: database.password, database: database.database,
+                                 tls: database.tlsConfiguration.map { .require($0) } ?? .disable),
             backgroundLogger: logger
         )
         let migrations = DatabaseMigrations()

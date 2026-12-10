@@ -42,8 +42,7 @@ extension RoostApp {
             }
             return await MigrationCommand.run(arguments: spectroArguments, migrations: migrations) {
                 guard let config = database else { throw MigrationCommandError("No database configured in \(app).") }
-                return DatabaseConfiguration(hostname: config.hostname, port: config.port,
-                    username: config.username, password: config.password, database: config.database)
+                return config.spectroConfiguration()
             }
         }
         let usage = "Usage: \(Self.self) migrate up|status|down [--step N|--all]"
@@ -66,8 +65,7 @@ extension RoostApp {
         let json = environment[MigrationStreamLine.formatVariable] == "json"
         if json { output(MigrationStreamLine.begin(protocol: MigrationStreamLine.protocolVersion, command: command).jsonLine()) }
         guard let config = database else { throw MigrationCommandError("No database configured in \(Self.self).") }
-        let connection = try DatabaseConnection(configuration: DatabaseConfiguration(hostname: config.hostname,
-            port: config.port, username: config.username, password: config.password, database: config.database))
+        let connection = try DatabaseConnection(configuration: config.spectroConfiguration())
         do {
             if command == "status" {
                 try await reportSQLMigrationStatus(connection: connection, migrationsPath: migrationsPath,

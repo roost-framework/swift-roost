@@ -1,3 +1,4 @@
+import NIOSSL
 import Testing
 @testable import Roost
 
@@ -31,6 +32,82 @@ struct DatabaseTests {
         #expect(db.port == 5432)
         #expect(db.username == "postgres")
         #expect(db.password == "postgres")
+    }
+
+    @Test func databaseURLSuppliesEveryPart() {
+        let db = Database.postgres(
+            database: "app",
+            environment: [
+                "DATABASE_URL":
+                    "postgres://app_user:p%40ss@db.example.com:6543/app_prod?sslmode=require&channel_binding=require",
+                "DB_HOST": "ignored.example.com",
+                "DB_NAME": "ignored",
+            ])
+        #expect(db.hostname == "db.example.com")
+        #expect(db.port == 6543)
+        #expect(db.username == "app_user")
+        #expect(db.password == "p@ss")
+        #expect(db.database == "app_prod")
+        #expect(db.tls == .require)
+    }
+
+    @Test func otherVariablesSupplyWhatTheURLLeavesOut() {
+        let db = Database.postgres(
+            database: "app",
+            environment: ["DATABASE_URL": "postgresql://db.example.com", "DB_USER": "someone", "DB_NAME": "named"])
+        #expect(db.hostname == "db.example.com")
+        #expect(db.port == 5432)
+        #expect(db.username == "someone")
+        #expect(db.password == "postgres")
+        #expect(db.database == "named")
+        #expect(db.tls == .disable)
+    }
+
+    @Test func argumentsTakePrecedenceOverTheURL() {
+        let db = Database.postgres(
+            hostname: "h", port: 1, username: "u", password: "p", database: "app", tls: .verifyFull,
+            environment: ["DATABASE_URL": "postgres://a:b@c:2/d?sslmode=disable"])
+        #expect(db.hostname == "h")
+        #expect(db.port == 1)
+        #expect(db.username == "u")
+        #expect(db.password == "p")
+        #expect(db.tls == .verifyFull)
+        // `database` is a base name, which a name in the URL replaces.
+        #expect(db.database == "d")
+    }
+
+    @Test func withoutAURLTheOtherVariablesApply() {
+        let db = Database.postgres(database: "app", environment: ["DB_HOST": "db.internal", "DB_PORT": "5433"])
+        #expect(db.hostname == "db.internal")
+        #expect(db.port == 5433)
+        #expect(db.database == "app_dev")
+        #expect(db.tls == .disable)
+    }
+
+    @Test(arguments: [
+        "mysql://db.example.com/app",
+        "postgres:///app",
+        "not a url",
+        "postgres://db.example.com/app?sslmode=prefer",
+        "postgres://db.example.com/app?sslmode=allow",
+    ])
+    func rejectsAURLItCannotUse(url: String) {
+        #expect(DatabaseURL(url) == nil)
+    }
+
+    @Test func tlsModesChooseTheCertificateChecks() {
+        func checks(_ tls: Database.TLS) -> CertificateVerification? {
+            Database(hostname: "h", port: 5432, username: "u", password: "p", database: "d", tls: tls)
+                .tlsConfiguration?.certificateVerification
+        }
+        #expect(checks(.disable) == nil)
+        #expect(checks(.require) == CertificateVerification.none)
+        #expect(checks(.verifyCA) == .noHostnameVerification)
+        #expect(checks(.verifyFull) == .fullVerification)
+        let plain = Database(hostname: "h", port: 5432, username: "u", password: "p", database: "d")
+        #expect(plain.tls == .disable)
+        #expect(plain.spectroConfiguration().tlsConfiguration == nil)
+        #expect(plain.spectroConfiguration(database: "other").database == "other")
     }
 
     @Test func isSendable() {

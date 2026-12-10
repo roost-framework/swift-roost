@@ -149,13 +149,7 @@ public struct TestApp<App: RoostApp>: Sendable {
         var spectro: SpectroClient?
         let dbConfig = Roost.$environmentOverride.withValue(.test) { database ?? app.database }
         if let dbConfig, repository == nil {
-            let client = try SpectroClient(
-                hostname: dbConfig.hostname,
-                port: dbConfig.port,
-                username: dbConfig.username,
-                password: dbConfig.password,
-                database: dbConfig.database
-            )
+            let client = try SpectroClient(configuration: dbConfig.spectroConfiguration())
             spectro = client
             // As in `main()`: jobs see the app's database.
             jobQueue.spectro = client

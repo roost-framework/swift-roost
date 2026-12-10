@@ -94,8 +94,7 @@ extension RoostApp {
     private static func withClient(
         _ config: Database, database: String, _ body: (SpectroClient) async throws -> Void
     ) async throws {
-        let client = try SpectroClient(hostname: config.hostname, port: config.port,
-            username: config.username, password: config.password, database: database)
+        let client = try SpectroClient(configuration: config.spectroConfiguration(database: database))
         do {
             try await body(client)
         } catch {

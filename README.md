@@ -427,6 +427,7 @@ your process/container environment. `.env` files are not loaded automatically.
 | `ROOST_ENV`            | `dev`; accepts `dev`, `test`, or `prod`.                                                                                                          |
 | `ROOST_HOST`           | `127.0.0.1`; generated containers use `0.0.0.0`.                                                                                                  |
 | `ROOST_PORT`           | `8080`.                                                                                                                                           |
+| `DATABASE_URL`         | The whole connection: `postgres://user:password@host:port/database?sslmode=require`. Each part it contains takes precedence over the `DB_*` variable. |
 | `DB_HOST`              | `localhost`. `roost db`, `migrate`, and `server` point it at their container; setting it yourself turns the container off.                        |
 | `DB_PORT`              | `5432`.                                                                                                                                           |
 | `DB_USER`              | `postgres`; set it to your PostgreSQL role.                                                                                                       |

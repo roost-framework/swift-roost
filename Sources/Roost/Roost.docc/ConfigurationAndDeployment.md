@@ -18,6 +18,7 @@ without mutating global process variables.
 | `ROOST_HOST` | Default `127.0.0.1`. Use `0.0.0.0` when a container must accept connections from outside itself. |
 | `ROOST_PORT` | Default `8080`. |
 | `ROOST_URL` | The app's public address, such as `https://example.com`, for ``Roost/Roost/url(_:)``. Unset, it's `http://ROOST_HOST:ROOST_PORT`, except in production, where building a link throws. |
+| `DATABASE_URL` | The whole connection, in the form hosting platforms hand out: `postgres://user:password@host:port/database?sslmode=require`. Each part it contains takes precedence over the `DB_*` variable below. |
 | `DB_HOST` | Default `localhost`. |
 | `DB_PORT` | Default `5432`. |
 | `DB_USER` | Default `postgres`. Set your actual database role. |
@@ -26,12 +27,22 @@ without mutating global process variables.
 | `ROOST_STORE_URL` | The key-value store, such as `valkey://cache.internal:6379`. Unset, the store is in memory. Needs the `Valkey` trait; see <doc:KeyValueStores>. |
 | `ROOST_SMTP_URL` | The SMTP relay for the default ``RoostApp/mailer``: `smtps://user:password@host:465` or `smtp://user:password@host:587` (STARTTLS). Unset, emails are logged, with a warning in production. See <doc:SendingEmail>. |
 
-Explicit host, port, username, and password arguments to
-`Database.postgres(...)` take precedence over the corresponding variables.
-`DB_NAME` takes precedence over the supplied base database name. Without it,
-a supplied base receives `_dev` or `_test` in those environments and remains
-unchanged in production. With neither a base nor `DB_NAME`, development and
-tests use `roost_dev` and `roost_test`; production fails.
+Explicit host, port, username, password, and `tls` arguments to
+`Database.postgres(...)` take precedence over `DATABASE_URL` and the
+corresponding variables. A database name in `DATABASE_URL`, or else `DB_NAME`,
+takes precedence over the supplied base database name. Without either, a
+supplied base receives `_dev` or `_test` in those environments and remains
+unchanged in production. With no name at all, development and tests use
+`roost_dev` and `roost_test`; production fails.
+
+The connection is unencrypted unless `DATABASE_URL` carries an `sslmode`, or
+the app passes `tls:` to `Database.postgres(...)`. The modes are libpq's:
+`require` encrypts without checking the server's certificate, `verify-ca` also
+requires a certificate signed by a trusted authority, and `verify-full` also
+requires it to name the host. `disable` is the default. The app's connections,
+its `migrate` and `db` commands, and ``PostgresJobQueue`` all use the same
+setting. Roost doesn't fall back to an unencrypted connection, so `prefer` and
+`allow` stop the app at launch, as does a URL it can't read.
 
 ### Keep build overrides separate
 
@@ -99,8 +110,9 @@ roost-cli keeps the Tailwind binary: run `roost build` first so that
 git; commit it if every image should build the same dependency versions.
 
 **Configure it.** Pass the configuration as environment variables at run time,
-not in the image: `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, and `DB_NAME`,
-which production requires unless the app names its database; `ROOST_URL` for
+not in the image: `DATABASE_URL`, or `DB_HOST`, `DB_PORT`, `DB_USER`,
+`DB_PASSWORD`, and `DB_NAME`; production requires a database name unless the
+app names its database; `ROOST_URL` for
 links in emails; `ROOST_SMTP_URL` for mail; `ROOST_STORE_URL` for a Valkey
 store. The table above lists each one. Roost doesn't read `.env` files.
 

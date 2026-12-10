@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+- `Database.postgres()` reads `DATABASE_URL`, the form hosting platforms hand
+  out: `postgres://user:password@host:port/database?sslmode=require`. Each
+  part the URL contains takes precedence over the `DB_*` variable, and its
+  database name is used unchanged in every environment. An argument to
+  `Database.postgres(...)` other than `database` still takes precedence over
+  both. A URL Roost can't read stops the app at launch.
+- `Database` has a `tls` setting, which the URL's `sslmode` or
+  `Database.postgres(tls:)` sets. Until now a Roost app couldn't connect to a
+  database that requires TLS. The modes are libpq's: `.require` encrypts
+  without checking the server's certificate, `.verifyCA` and `.verifyFull`
+  check it, and `.disable` is the default. The app's connections, its
+  `migrate` and `db` commands, `PostgresJobQueue`, and `TestApp` all use the
+  setting. Roost doesn't fall back to an unencrypted connection, so an
+  `sslmode` of `prefer` or `allow` stops the app at launch.
+
 ## 3.0.0 — 2026-12-10
 
 Spectro 4.1 and ESW 1.9, migration progress that `roost migrate` draws, and

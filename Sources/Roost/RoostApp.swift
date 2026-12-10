@@ -228,13 +228,7 @@ extension RoostApp {
         // Database setup
         var spectro: SpectroClient?
         if let dbConfig = app.database {
-            let client = try SpectroClient(
-                hostname: dbConfig.hostname,
-                port: dbConfig.port,
-                username: dbConfig.username,
-                password: dbConfig.password,
-                database: dbConfig.database
-            )
+            let client = try SpectroClient(configuration: dbConfig.spectroConfiguration())
             spectro = client
             postgresJobs?.spectro = client
             inMemoryJobs?.spectro = client

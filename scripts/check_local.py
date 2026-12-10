@@ -66,8 +66,8 @@ def database(env, log):
 
 
 def without_database(env):
-    """CI's framework jobs set no DB_* variables, which some tests read."""
-    return {key: value for key, value in env.items() if not key.startswith(("DB_", "PG"))}
+    """CI's framework jobs set no DB_* variables or DATABASE_URL, which some tests read."""
+    return {key: value for key, value in env.items() if not key.startswith(("DB_", "PG")) and key != "DATABASE_URL"}
 
 
 def framework(env, log):
