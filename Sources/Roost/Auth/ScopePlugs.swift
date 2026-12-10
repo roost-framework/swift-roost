@@ -14,7 +14,7 @@ import Nexus
 ///
 /// ```swift
 /// // In a pipeline:
-/// pipeline("admin") {
+/// let admin = NamedPipeline {
 ///     requireAuth()
 ///     requireRole("admin")
 /// }
@@ -31,7 +31,7 @@ public func requireRole(
     return { conn in
         // Must be authenticated
         guard conn.isAuthenticated,
-              let user = conn.roost_untypedAssign(CurrentUserKey.self)
+              let user = conn[CurrentUserKey.self]
         else {
             return haltForbiddenOrRedirect(conn, redirectTo: redirectTo)
         }
@@ -60,7 +60,7 @@ public func requireRole(
 /// the request is halted with a 403 or redirected.
 ///
 /// ```swift
-/// pipeline("posts_write") {
+/// let postsWrite = NamedPipeline {
 ///     requireAuth()
 ///     requirePermission("posts.create")
 /// }
@@ -76,7 +76,7 @@ public func requirePermission(
 ) -> Plug {
     return { conn in
         guard conn.isAuthenticated,
-              let user = conn.roost_untypedAssign(CurrentUserKey.self)
+              let user = conn[CurrentUserKey.self]
         else {
             return haltForbiddenOrRedirect(conn, redirectTo: redirectTo)
         }

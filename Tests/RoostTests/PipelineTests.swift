@@ -67,16 +67,6 @@ private struct PipelineApp: RoostApp {
     }
 }
 
-/// The deprecated string pipelines keep working when declared first.
-private struct StringPipelineApp: RoostApp {
-    @RouteBuilder var routes: [Route] {
-        pipeline("browser") { stamp("B") }
-        scope("/", pipelines: ["browser"]) {
-            GET("/trail") { conn in trail(conn) }
-        }
-    }
-}
-
 // MARK: - Tests
 
 @Suite("Pipeline Integration", .serialized)
@@ -158,21 +148,6 @@ struct PipelineTests {
         func order() async throws {
             let app = try await TestApp(PipelineApp.self)
             #expect(try await app.get("/ordered/trail").text == "BA123")
-        }
-
-        @Test("Deprecated string pipelines still apply their plugs")
-        func stringPipelines() async throws {
-            let app = try await TestApp(StringPipelineApp.self)
-            #expect(try await app.get("/trail").text == "B")
-        }
-
-        @Test("An undeclared string pipeline stops the app instead of dropping its plugs")
-        func unknownStringPipeline() async {
-            await #expect(processExitsWith: .failure) {
-                _ = scope("/", pipelines: ["missing"]) {
-                    GET("/") { conn in conn }
-                }
-            }
         }
     }
 

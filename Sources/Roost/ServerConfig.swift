@@ -67,14 +67,6 @@ public struct ServerConfig: Sendable {
         self.http2 = tls != nil ? true : http2
     }
 
-    @available(*, deprecated, message: """
-        HTTP/2 needs TLS, so an app with this configuration stops at startup. \
-        Pass tls: to serve HTTPS with HTTP/2, or terminate TLS in a reverse proxy.
-        """)
-    public init(host: String = "127.0.0.1", port: Int = 8080, http2: Bool) {
-        self.init(host: host, port: port, tls: nil, http2: http2)
-    }
-
     /// Reads `ROOST_HOST` and `ROOST_PORT` from the environment,
     /// falling back to the provided defaults.
     public static func fromEnvironment(

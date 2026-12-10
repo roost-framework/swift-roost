@@ -108,10 +108,6 @@ func privateRoutes() -> [Route] {
 plug that applies to some of one controller's actions, use the controller's
 ``Controller/plugs`` instead.
 
-The string-named `pipeline("browser") { ... }` and `scope(_:pipelines:)` with
-names are deprecated. An undeclared name now stops the app at startup instead
-of serving routes without the pipeline's plugs.
-
 ### Follow the request lifecycle
 
 Roost injects application services, installs the configured session store,

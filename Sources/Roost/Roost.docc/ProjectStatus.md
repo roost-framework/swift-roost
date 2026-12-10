@@ -40,11 +40,10 @@ Reference pages include these public declarations so you can inspect their
 contracts. Their presence in the navigator does not mean their external
 transport or storage adapter is complete.
 
-Roost 2.3 deprecates the stubs: `JobQueue.postgres(spectro:)`, `PostgresJobStore`, `JobWorker`,
-and `channel(_:)`. Their deprecation warnings say what to use instead:
-``PostgresJobQueue`` runs jobs, and the server upgrades channel sockets without
-a route. They remain through 2.x, and Roost 3.0 removes them. `SMTPDelivery`, a stub
-in 2.3, now sends mail and is no longer deprecated.
+Roost 3.0 removed the stubs that 2.3 deprecated: `JobQueue.postgres(spectro:)`,
+`PostgresJobStore`, `JobWorker`, and `channel(_:)`. ``PostgresJobQueue`` runs
+jobs, and the server upgrades channel sockets without a route. `SMTPDelivery`, a
+stub in 2.3, now sends mail.
 
 ``DriftDetector`` compares schema snapshots, but the `roost` CLI has no command
 that runs it; call it from a test or a CI script.

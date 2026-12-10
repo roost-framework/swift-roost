@@ -43,7 +43,7 @@ python3 scripts/check_local.py               # every ci.yml job on this machine,
 
 **Controllers** (`Controllers/`): a route names a `ControllerAction` enum case, and `action(_:)` is an exhaustive `switch`, so the compiler rejects an unknown action. `roost_handler(for:)` filters the controller's `ActionPlug`s with `only:`/`except:` and writes the controller and action into a `MatchedRouteRecorder` before running them. The recorder is a locked reference type, not a value, so plugs that ran *before* the router (the request logger, tracing, metrics) can still read the matched route afterwards, even when an error replaced the connection. `conn.permit(T.self)` (`Params.swift`) decodes only the fields `T` declares and turns invalid input into a 422. The `@Controller` and `@Resource` macros (`Sources/RoostMacros`) write that enum and `switch` from a struct's instance methods; `@Resource` fills in the REST actions with the `_index`…`_delete` helpers in `ResourceController.swift`, naming the context and views as roost-cli generates them (its `pluralize` is a copy of roost-cli's, so change both together).
 
-**Pipelines and scopes** (`Pipelines/`): use `NamedPipeline` values with `scope(_:pipelines:)`. String-named pipelines are deprecated. They use global state and stop the app at startup if a name is undeclared. `browserPlugs()` provides body parsing, method override, flash, and CSRF.
+**Pipelines and scopes** (`Pipelines/`): use `NamedPipeline` values with `scope(_:pipelines:)`. `browserPlugs()` provides body parsing, method override, flash, and CSRF.
 
 **Views** (`ViewRendering.swift`, `Form.swift`): ESW templates sit beside `@ESWTemplate` view structs. `conn.render(view)` sets a task-local `FormRenderContext`, which `<.form>` reads to inject the session CSRF token and the `_method` override. A misconfigured form makes `render` throw instead of emitting an unprotected form.
 
@@ -53,12 +53,12 @@ python3 scripts/check_local.py               # every ci.yml job on this machine,
 
 **Jobs, PubSub, and channels** are implemented; the DocC article `ProjectStatus.md` is the user-facing status page. `PostgresJobQueue` runs jobs through swift-jobs-postgres. `InMemoryJobQueue` runs each job inside `push`, and `TestApp` always uses it. PubSub has in-memory and Valkey (`ValkeyPubSub`, `Valkey` trait) adapters. Channels speak Phoenix's V2 protocol over WebSocket (`ChannelSocketServer`); the server upgrades their socket before routing.
 
-**Stubs and deprecations.** Three public APIs are stubs, `@available(*, deprecated)` since 2.3 with messages naming what to use instead: `JobQueue.postgres(spectro:)` stops the process, `JobWorker` never runs a job, and `PostgresJobStore` stores nothing. Roost's own code must not reference them, so the framework builds without warnings. Other deprecated APIs remain until 3.0: string-named pipelines, `channel(_:)` routes, `AuthAssign`, and `ServerConfig.init(host:port:http2:)`.
+**Deprecations.** Roost 3.0 removed the APIs deprecated in 2.x: the stubs `JobQueue.postgres(spectro:)`, `JobWorker`, and `PostgresJobStore`, string-named pipelines, `channel(_:)` routes, `AuthAssign`, and `ServerConfig.init(host:port:http2:)`. Roost's own code must not reference a deprecated API, so the framework builds without warnings.
 
 ## Conventions
 
 - Tests use Swift Testing (`@Suite`, `@Test`, `#expect`), not XCTest.
-- Auth state lives under typed `AssignKey`s named after the 2.1 `AuthAssign` strings (`_roost_current_user`, …), because Nexus stores a typed assign under `String(describing:)` of its key type. Typed and string access share one slot until 3.0 removes `AuthAssign`.
+- Auth state lives under typed `AssignKey`s (`_roost_current_user`, …). Nexus stores a typed assign under `String(describing:)` of its key type, so their names are the string keys of the `AuthAssign` enum that 3.0 removed.
 - A `roost_` prefix marks Roost's versions of things Nexus also provides, such as `roost_requestLogger` and `roost_csrfProtection`. It also marks internal helpers on Nexus types (`roost_recordingMatchedRoute`). Cross-module internals shared with `RoostTest` use `package` access.
 - Commits follow Conventional Commits (`feat:`, `fix:`, `docs:`, `ci:`, `refactor:`).
 - Work directly on `main`, without feature branches or pull requests, and commit each finished step locally. Before committing, fetch `origin/main` and rebase local commits onto it, because another session may have moved it. Ask before pushing, once `scripts/check_local.py` passes. Leave other git worktrees and their branches alone.

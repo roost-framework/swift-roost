@@ -8,31 +8,10 @@ public enum AuthContext: String, Sendable {
     case api
 }
 
-/// String-based assign keys for authentication state.
-@available(*, deprecated, message: """
-    Read authentication state with currentUser(_:), authenticatedUserID, authContext, \
-    and currentScope(_:). Roost 3.0 removes these string keys.
-    """)
-public enum AuthAssign {
-    /// The currently authenticated user (type-erased).
-    public static let currentUser = "_roost_current_user"
-
-    /// The authenticated user's ID string.
-    public static let currentUserID = "_roost_current_user_id"
-
-    /// Auth context: `"session"` or `"api"`.
-    public static let authContext = "_roost_auth_context"
-
-    /// The currently active scope (type-erased).
-    public static let currentScope = "_roost_current_scope"
-}
-
 // MARK: - Typed keys
 
 // Nexus stores a typed assign under `String(describing:)` of its key type, so
-// these types are named after the strings `AuthAssign` exposes. Typed and
-// string access share one slot, and apps that still use `AuthAssign` keep
-// working. Roost 3.0 renames them when it removes `AuthAssign`.
+// these names are the assign keys apps saw before Roost 3.0.
 
 // swiftlint:disable type_name
 enum _roost_current_user: AssignKey { typealias Value = any Authenticatable }
@@ -47,13 +26,6 @@ typealias AuthContextKey = _roost_auth_context
 typealias CurrentScopeKey = _roost_current_scope
 
 extension Connection {
-    /// The value in `key`'s slot, whatever its type. 2.1 checked these slots
-    /// for any value, so an app that stores a `UUID` under
-    /// `AuthAssign.currentUserID` is still authenticated.
-    func roost_untypedAssign(_ key: any AssignKey.Type) -> (any Sendable)? {
-        assigns[String(describing: key)]
-    }
-
     /// Stores `user` as the authenticated user.
     func roost_authenticate(_ user: some Authenticatable, context: AuthContext?) -> Connection {
         let conn = assign(CurrentUserKey.self, value: user)

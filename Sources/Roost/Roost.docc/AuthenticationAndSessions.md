@@ -127,8 +127,6 @@ updates, and deletes. A submitted `user_id` cannot choose someone else's scope.
 Read the authentication state with ``Nexus/Connection/currentUser(_:)``,
 ``Nexus/Connection/authenticatedUserID``, ``Nexus/Connection/authContext``, and
 ``Nexus/Connection/currentScope(_:)``. Roost stores it under typed assign keys.
-The string keys of `AuthAssign` still reach the same values, but they are
-deprecated and Roost 3.0 removes them.
 
 Browser cookies also authenticate JSON requests in this workflow. Mutating
 requests must supply the current CSRF token, including an `X-CSRF-Token` header

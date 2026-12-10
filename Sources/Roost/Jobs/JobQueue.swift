@@ -203,12 +203,6 @@ public enum JobQueue {
     public static func postgres(_ jobs: any RoostJob.Type...) -> PostgresJobQueue {
         PostgresJobQueue(jobs: jobs)
     }
-
-    /// A stub that stops the process.
-    @available(*, deprecated, message: "This stub stops the process. Use JobQueue.postgres(_:) with the app's job types. Roost 3.0 removes it.")
-    public static func postgres(spectro: SpectroClient) -> any RoostJobQueue {
-        fatalError("Postgres job queue not yet implemented — use JobQueue.inMemory() for tests")
-    }
 }
 
 // MARK: - Scheduled Job DSL

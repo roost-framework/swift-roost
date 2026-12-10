@@ -20,9 +20,7 @@ its function together.
 
 If the app stops at startup with `resources(...) can't route`, its `only:` list
 names an action that isn't one of the seven REST actions. Route that action with
-`GET`, `POST`, `PUT`, `PATCH`, or `DELETE` instead. `uses pipeline "…", which
-was not declared` means a deprecated string pipeline was used before its
-`pipeline(_:)` declaration; declare it as a `NamedPipeline` value instead.
+`GET`, `POST`, `PUT`, `PATCH`, or `DELETE` instead.
 
 ### Templates collide or typed views are missing
 

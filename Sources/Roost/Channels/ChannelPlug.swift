@@ -19,18 +19,3 @@ extension Connection {
         return registry
     }
 }
-
-// MARK: - channel(_:) route function
-
-/// A route that answers requests to a channel socket's path that aren't
-/// WebSocket upgrades.
-///
-/// The server upgrades requests to ``ChannelRouter/path`` before routing, so
-/// channels don't need this route.
-@available(*, deprecated, message: "The server upgrades channel sockets at ChannelRouter's path before routing: remove channel(_:) from the app's routes. Roost 3.0 removes it.")
-public func channel(_ path: String) -> Route {
-    let wsPath = path.hasSuffix("/websocket") ? path : "\(path)/websocket"
-    return GET(wsPath) { conn in
-        conn.text("WebSocket upgrade required")
-    }
-}
