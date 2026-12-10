@@ -154,16 +154,17 @@ struct SHA256HexTests {
 @Suite("Auth — Session Auth")
 struct SessionAuthTests {
 
-    @Test("loginUser stores user in assigns and returns token")
+    @Test("loginUser stores the user in assigns and a token in the session")
     func loginStoresUser() async throws {
         let store = MemorySessionStore()
         let conn = try await withSession(store: store)
         let user = TestUser()
 
-        let (loggedIn, token) = conn.loginUser(user)
+        let loggedIn = conn.loginUser(user)
 
-        // Token is non-empty
-        #expect(!token.isEmpty)
+        // A token was generated, and a given one is kept
+        #expect(loggedIn.authSessionToken?.isEmpty == false)
+        #expect(conn.loginUser(user, token: "given").authSessionToken == "given")
 
         // User is in assigns
         let current = loggedIn.currentUser(TestUser.self)
@@ -179,8 +180,7 @@ struct SessionAuthTests {
         let conn = try await withSession(store: store)
         let user = TestUser()
 
-        let (loggedIn, _) = conn.loginUser(user)
-        let loggedOut = loggedIn.logoutUser()
+        let loggedOut = conn.loginUser(user).logoutUser()
 
         #expect(loggedOut.authSessionToken == nil)
         #expect(loggedOut.authUserID == nil)
@@ -282,6 +282,41 @@ struct AuthPlugTests {
 
         #expect(result.isHalted)
         #expect(result.response.status == .seeOther)
+    }
+
+    @Test("requireAuth saves the path of a GET request, and of no other method")
+    func requireAuthSavesGetPath() async throws {
+        let plug = requireAuth()
+
+        let get = try await plug(TestConnection.build(path: "/dashboard?tab=2"))
+        #expect(get.sessionValue("auth_return_to") as? String == "/dashboard?tab=2")
+
+        let post = try await plug(TestConnection.build(method: .post, path: "/dashboard"))
+        #expect(post.isHalted)
+        #expect(post.sessionValue("auth_return_to") == nil)
+    }
+
+    @Test("redirectAfterLogin goes to the saved page once, and ignores another site")
+    func redirectAfterLoginTargets() {
+        let location = HTTPField.Name("Location")!
+        let saved = TestConnection.build().putSessionValue("auth_return_to", "/dashboard?tab=2").redirectAfterLogin()
+        #expect(saved.response.headerFields[location] == "/dashboard?tab=2")
+        #expect(saved.response.status == .seeOther)
+        #expect(saved.sessionValue("auth_return_to") == nil)
+
+        // Without the app's `signedInPath` on the connection, the home page.
+        #expect(TestConnection.build().redirectAfterLogin().response.headerFields[location] == "/")
+        let app = TestConnection.build().assign(SignedInPathKey.self, value: "/home")
+        #expect(app.redirectAfterLogin().response.headerFields[location] == "/home")
+
+        for elsewhere in ["//example.com", "/\\example.com", "https://example.com/", "dashboard"] {
+            let conn = app.putSessionValue("auth_return_to", elsewhere).redirectAfterLogin()
+            #expect(conn.response.headerFields[location] == "/home", "\(elsewhere)")
+            #expect(conn.sessionValue("auth_return_to") == nil)
+        }
+
+        let custom = app.putSessionValue("back", "/reports").redirectAfterLogin(returnToKey: "back")
+        #expect(custom.response.headerFields[location] == "/reports")
     }
 
     @Test("requireAuth passes authenticated users through")

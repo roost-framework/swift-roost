@@ -78,6 +78,19 @@ A fetch-user plug validates a token and sets the current user before a protected
 route runs. `requireAuth()` then redirects a missing identity to the login page.
 It does not load a user or validate a password by itself.
 
+`requireAuth()` saves the path of a GET request it refuses, and
+`conn.redirectAfterLogin()` goes back to it once the reader has signed in.
+Someone who opened the login page by themselves goes to
+``RoostApp/signedInPath``, `/` by default:
+
+```swift
+// In the app:
+var signedInPath: String { "/bookmarks" }
+
+// In the login and registration actions:
+return conn.loginUser(user, token: token).redirectAfterLogin()
+```
+
 `optionalAuth()` is a pass-through marker; it also does not perform token lookup.
 For bearer authentication, use a preceding bearer-token loader before
 `requireApiAuth()`. That requirement plug checks the resulting identity and

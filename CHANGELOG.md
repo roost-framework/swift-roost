@@ -11,6 +11,12 @@ this release.
   `JobRecord`, `pipeline(_:_:)` and `scope(_:pipelines:)` with pipeline names,
   `channel(_:)` routes, and `ServerConfig.init(host:port:http2:)`. The upgrade
   notes below say what replaces each.
+- `conn.loginUser(_:remember:token:)` returns the signed-in connection, where
+  it returned a tuple of the connection and the token.
+  `conn.redirectAfterLogin()` then sends the reader to the page
+  `requireAuth()` kept them from, or to the new `RoostApp.signedInPath`, `/`
+  by default. `requireAuth()` saves that page for a GET request only: it saved
+  the path of any request, and nothing read it.
 - Roost requires Spectro 4.1, from 2.3.1. The upgrade notes below list what
   apps that use Spectro directly must check.
 - Roost requires ESW 1.9.0, from 1.7.0. Its live client reloads a page whose
@@ -44,7 +50,8 @@ this release.
 
 ### Upgrade
 
-Code that used an API removed in this release fails to compile until changed:
+Code that used an API removed or changed in this release fails to compile
+until changed:
 
 - `AuthAssign`: read `conn.currentUser(User.self)`, `conn.authenticatedUserID`,
   `conn.authContext`, and `conn.currentScope(_:)`. Roost reads these assigns
@@ -52,6 +59,11 @@ Code that used an API removed in this release fails to compile until changed:
   former string keys, such as a `UUID` under `"_roost_current_user_id"`, no
   longer authenticates the request. `setCurrentUser`, `loginUser`, and
   `setBearerUser` store them as before.
+- `conn.loginUser(user, token: token).0`: drop the `.0`. Where the token came
+  from the tuple, as in `let (conn, token) = conn.loginUser(user)`, read
+  `conn.authSessionToken` on the returned connection. To send readers back to
+  the page they asked for, end the login and registration actions with
+  `.redirectAfterLogin()` in place of `.redirect(to: "/")`.
 - `pipeline("browser") { ... }` with `scope("/", pipelines: ["browser"])`:
   declare `let browser = NamedPipeline { ... }` and pass
   `scope("/", pipelines: [browser])`.

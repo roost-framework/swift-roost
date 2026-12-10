@@ -25,7 +25,7 @@ struct SessionController: Controller {
             return try conn.render(LoginView(email: email, error: "Invalid email or password"), title: "Log in", status: .unprocessableContent)
         }
         await conn.invalidateLivePages()
-        return conn.loginUser(user, token: token).0.putFlash(.info, "Logged in").redirect(to: "/")
+        return conn.loginUser(user, token: token).putFlash(.info, "Logged in").redirectAfterLogin()
     }
 
     static func delete(_ conn: Connection) async throws -> Connection {

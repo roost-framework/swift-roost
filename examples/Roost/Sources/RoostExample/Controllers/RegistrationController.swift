@@ -23,7 +23,7 @@ struct RegistrationController: Controller {
             let (user, token) = try await AccountsContext(repo: conn.repo()).register(
                 email: form.email, password: form.password)
             await conn.invalidateLivePages()
-            return conn.loginUser(user, token: token).0.putFlash(.info, "Account created").redirect(to: "/")
+            return conn.loginUser(user, token: token).putFlash(.info, "Account created").redirectAfterLogin()
         } catch let errors as ValidationErrors {
             let message = errors.fieldErrors.sorted { $0.key < $1.key }.flatMap { $0.value }.joined(separator: ". ")
             return try conn.render(RegisterView(email: email, error: message), title: "Register", status: .unprocessableContent)

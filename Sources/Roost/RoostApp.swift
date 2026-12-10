@@ -52,6 +52,11 @@ public protocol RoostApp {
     /// Shared layout applied by `conn.render`. Default: render the view alone.
     var layout: HTMLLayout? { get }
 
+    /// Where ``Nexus/Connection/redirectAfterLogin(returnToKey:)`` sends
+    /// someone who signed in without `requireAuth()` having sent them to the
+    /// login page. Default: `/`.
+    var signedInPath: String { get }
+
     /// PubSub adapter. Return `nil` for apps that don't need pub/sub.
     /// Default: `nil`. Override to use `PubSub.inMemory()`, which delivers within
     /// one process, or ``ValkeyPubSub``, which delivers between servers. An
@@ -139,6 +144,8 @@ extension RoostApp {
     public var services: [any Service] { [] }
 
     public var layout: HTMLLayout? { nil }
+
+    public var signedInPath: String { "/" }
 
     public var pubSub: (any RoostPubSub)? { nil }
 

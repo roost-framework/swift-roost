@@ -28,8 +28,8 @@ private struct SessionLifecycleApp: RoostApp {
 
     @RouteBuilder var routes: [Route] {
         POST("/login") { conn in
-            let (loggedIn, token) = conn.loginUser(SessionUser())
-            return loggedIn.text(token)
+            let loggedIn = conn.loginUser(SessionUser())
+            return loggedIn.text(loggedIn.authSessionToken ?? "")
         }
 
         DELETE("/logout") { conn in
@@ -55,6 +55,22 @@ private struct ConfiguredSessionApp: RoostApp {
     var sessionStore: SessionStore? { Self.store }
     var plugs: [Plug] { [] }
     var routes: [Route] { SessionLifecycleApp().routes }
+}
+
+/// An app whose `/private` pages need a signed-in reader, to follow someone through the login page.
+private struct ReturnApp: RoostApp {
+    static let store = MemorySessionStore()
+    var sessionStore: SessionStore? { Self.store }
+    var signedInPath: String { "/home" }
+    var plugs: [Plug] { [fetchSessionUser { _, _ in SessionUser() }] }
+    @RouteBuilder var routes: [Route] {
+        POST("/login") { conn in conn.loginUser(SessionUser()).redirectAfterLogin() }
+        DELETE("/logout") { conn in conn.logoutUser().text("logged out") }
+        scope("/private", plugs: [requireAuth(redirectTo: "/login")]) {
+            GET("/page") { conn in conn.text("private") }
+            POST("/page") { conn in conn.text("posted") }
+        }
+    }
 }
 
 /// An app that serves HTTPS itself. `TestApp` never opens the certificate files.
@@ -97,6 +113,27 @@ struct SessionLifecycleTests {
         let next = try await app.get("/session", headers: ["Cookie": "\(defaultSessionCookie)=\(sessionID)"])
         #expect(next.json["user_id"] as? String == "user-42")
         #expect(next.json["token"] as? String == login.text)
+    }
+
+    @Test("a login returns to the page requireAuth kept the reader from, once, then to signedInPath")
+    func loginReturnsToSavedPage() async throws {
+        let browser = try await TestApp(ReturnApp.self).browser()
+        let refused = try await browser.get("/private/page?tab=2")
+        #expect(refused.header("Location") == "/login")
+
+        let login = try await browser.post("/login", form: [:])
+        #expect(login.header("Location") == "/private/page?tab=2")
+        #expect(try await browser.get("/private/page?tab=2").text == "private")
+
+        _ = try await browser.request(method: .delete, path: "/logout")
+        #expect(try await browser.post("/login", form: [:]).header("Location") == "/home")
+    }
+
+    @Test("a login after a refused form submission goes to signedInPath")
+    func loginAfterRefusedPost() async throws {
+        let browser = try await TestApp(ReturnApp.self).browser()
+        #expect(try await browser.post("/private/page", form: [:]).header("Location") == "/login")
+        #expect(try await browser.post("/login", form: [:]).header("Location") == "/home")
     }
 
     @Test("the session cookie is Secure when the app serves TLS itself")
@@ -176,7 +213,7 @@ struct SessionLifecycleTests {
             session(store: FailingSessionStore(operation: operation)),
             { conn in
                 if operation == .delete { return conn.clearSessionID().text("cleared") }
-                return conn.loginUser(SessionUser()).0.text("logged in")
+                return conn.loginUser(SessionUser()).text("logged in")
             },
         ])
         let conn = TestConnection.build(headers: [.cookie: "\(defaultSessionCookie)=existing"])

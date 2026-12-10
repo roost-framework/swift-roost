@@ -6,9 +6,11 @@ import Nexus
 /// Require session authentication — redirects unauthenticated users to a login page.
 ///
 /// Place this plug on routes (or scopes) that should only be accessible
-/// to logged-in users. When no user is found in assigns, the original
-/// request path is saved in the session under `returnToKey` so the login
-/// handler can redirect back after a successful sign-in.
+/// to logged-in users. When no user is found in assigns, the path of a GET
+/// request is saved in the session under `returnToKey`, and
+/// ``Nexus/Connection/redirectAfterLogin(returnToKey:)`` goes back to it
+/// after a successful sign-in. Another method's path isn't saved, because
+/// a redirect can't repeat a form submission.
 ///
 /// The plug checks ``Nexus/Connection/isAuthenticated`` which is set to `true`
 /// when ``Nexus/Connection/setCurrentUser(_:)`` or ``Nexus/Connection/loginUser(_:remember:token:)``
@@ -30,7 +32,7 @@ import Nexus
 ///
 /// - Parameters:
 ///   - redirectTo: Path to redirect unauthenticated users to (default: `/auth/login`).
-///   - returnToKey: Session key for storing the original URL (default: `auth_return_to`).
+///   - returnToKey: Session key for storing the path of a GET request (default: `auth_return_to`).
 /// - Returns: A plug that enforces authentication.
 public func requireAuth(
     redirectTo: String = "/auth/login",
@@ -38,8 +40,9 @@ public func requireAuth(
 ) -> Plug {
     { conn in
         guard conn.isAuthenticated else {
-            // Save original path so we can redirect back after login
-            let path = conn.request.path ?? "/"
+            guard conn.request.method == .get, let path = conn.request.path else {
+                return conn.redirect(to: redirectTo)
+            }
             return conn
                 .putSessionValue(returnToKey, path)
                 .redirect(to: redirectTo)
