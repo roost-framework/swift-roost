@@ -14,11 +14,17 @@ POST("/password/reset") { conn in
         to: form.email,
         from: "Reading Room <noreply@example.com>",
         subject: "Reset your password",
-        body: "Open this link to choose a new password: \(try Roost.url("/password/reset/\(token)"))"
+        body: "Open this link to choose a new password: \(try Roost.url("/password/reset?token=\(token)"))"
     ))
     return conn.redirect(to: "/login")
 }
 ```
+
+The token travels in the query string, under a name the request log hides:
+``roost_requestLogger(filterParameters:logger:)`` writes a request's path as it
+is, and shows a parameter whose name contains `token` as `[FILTERED]`.
+``tracing(tracer:)`` hides it in a span's URL the same way. `roost gen auth` writes a complete password reset this way, with its notifier
+in `Notifiers/UserNotifier.swift`; see <doc:AuthenticationAndSessions>.
 
 Code without a connection, such as a job, calls ``Mailer/deliver(_:)``.
 `main()` points ``Mailer/delivery`` at the same mailer.

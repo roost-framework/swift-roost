@@ -56,12 +56,17 @@ The generators register their routes and middleware in `App.swift`:
 ```
 
 Each route names a controller action in `Controllers/`. `authRoutes()` lives in
-`Routes/AuthRoutes.swift`, routing to `RegistrationController` and
-`SessionController`. The generators refuse to overwrite existing files.
+`Routes/AuthRoutes.swift`, routing to `RegistrationController`,
+`SessionController`, and `ResetPasswordController`. The generators refuse to
+overwrite existing files. `TodoController` is a `@Resource` controller with its
+seven actions written out, so you can read and change them; see
+<doc:Controllers>.
 `--scope user_id` takes ownership from the identity loaded by authentication
-middleware: `TodoController` runs `requireAuth()` before every action and passes
-the signed-in user's ID to the context. Actions decode input with
-`conn.permit(CreateTodoInput.self)`, so submitted `user_id` values are ignored.
+middleware: `TodoController` runs `requireAuth()` before every action, and
+`TodosContext` reads the signed-in user from the request, so its queries reach
+only that user's Todos. Actions decode input with
+`conn.permit(TodosContext.permitted)`, the fields a request may set, so
+submitted `user_id` values are ignored.
 For other scope types, generate `--model-only` and write the scope resolution for
 your domain explicitly.
 
@@ -85,9 +90,10 @@ derived from the app's name:
 port, which it prints.
 
 `swift test` doesn't go through the CLI, so it connects to `localhost:5432`
-unless your shell says otherwise. The generated tests open no database. Before
-writing tests that do, create the test database in the container and give the
-tests the printed port:
+unless your shell says otherwise. The password reset tests that `roost gen
+auth` writes use the test database, and fail with a message that names the
+command below until it exists. Create the test database in the container and
+give the tests the printed port:
 
 ```sh
 ROOST_ENV=test roost db setup
@@ -117,24 +123,27 @@ API can use a separate pipeline; JSON content type alone does not disable CSRF.
 
 ### Where to put application logic
 
-`TodosContext` accepts `any Repo`, so the same operations work from controller
-actions, a script, or a transaction-owned test repository:
+`TodosContext` accepts `any Repo` and the owner's ID, so the same operations
+work from controller actions, a script, or a transaction-owned test repository:
 
 ```swift
-let todos = TodosContext(repo: conn.repo())
-let records = try await todos.listTodos(scopeId: user.id)
-let updated = try await todos.updateTodo(
-    id: id,
-    with: CreateTodoInput(title: "Ship the app", done: true),
-    scopeId: user.id
+let todos = TodosContext(repo: conn.repo(), userID: user.id)
+let records = try await todos.list()
+let updated = try await todos.update(
+    id,
+    with: Changes<Todo>().setting(\.title, to: "Ship the app").setting(\.done, to: true)
 )
 ```
 
+A controller action writes `TodosContext(conn)` instead, which reads the
+signed-in user from the request and answers 401 without one.
+
 The generated ownership column cannot be changed through these operations.
 Every read, update and delete checks ownership; missing and foreign-owned IDs
-return 404. Input types are declared once in the context and permitted by both
-the HTML and JSON controllers. Changeset validation also runs when a caller uses
-the context directly.
+return 404. The fields a request may set are declared once, in the context's
+`permitted`, and decoded by both the HTML and JSON controllers. The context's
+`validate(_:)` runs inside `create` and `update`, so it also runs when a caller
+uses the context directly.
 
 The server logs one line per request with the action that handled it, such as
 `POST /todos → TodoController.create → 303 in 4.2ms`. Its parameters are
@@ -144,7 +153,10 @@ attached as metadata, with `password` and `_csrf_token` shown as `[FILTERED]`.
 both user and token in one transaction. Only a hash of the login token is kept
 in `user_tokens`; the browser session keeps the original token. Authentication
 uses a filtered lookup and enforces the token lifetime. Logout revokes the token
-and rotates the browser's session ID.
+and rotates the browser's session ID. `/auth/reset` emails a link that sets a
+new password once, within an hour, and ends the user's open sessions; in
+development the link is in the server's log. See
+<doc:AuthenticationAndSessions>.
 
 The generated `MemorySessionStore` is for a single running process. Configure a
 shared persistent `SessionStore` when deploying multiple instances or when login
@@ -161,11 +173,19 @@ For database tests, inject the transaction repository into both the context and
 `TestApp`:
 
 ```swift
+let config = Database.postgres()
+let client = try SpectroClient(hostname: config.hostname, port: config.port,
+    username: config.username, password: config.password, database: config.database)
 try await withTestRollback(repository: client.repository()) { transaction in
     let app = try await TestApp(TodoApp.self, repository: transaction)
-    let context = TodosContext(repo: transaction)
-    // Create fixtures, make requests, and assert persisted behavior here.
+    var fixture = User()
+    fixture.email = "ada@example.test"
+    fixture.hashedPassword = try Auth.hashPassword("a long password")
+    let user = try await transaction.insert(fixture)
+    let todos = TodosContext(repo: transaction, userID: user.id)
+    // Make requests, and assert persisted behavior here.
 }
+await client.shutdown()
 ```
 
 `withTestRollback` rolls the test's transaction back even on success and propagates

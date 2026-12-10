@@ -53,14 +53,24 @@ roost gen auth
 ```
 
 The generator adds user and token models, migrations, credential handling,
-`RegistrationController` and `SessionController` with their routes in
-`Routes/AuthRoutes.swift`, templates, and current-user loading. After migrations, registration and
-login are at `/auth/register` and `/auth/login`.
+`RegistrationController`, `SessionController`, and `ResetPasswordController`
+with their routes in `Routes/AuthRoutes.swift`, templates, and current-user
+loading. After migrations, registration and login are at `/auth/register` and
+`/auth/login`.
 
 Password hashing uses the framework's ``Auth`` helpers. Successful login stores
 a random session token, persists its digest for later lookup, and rotates the
 session ID. Logout removes authentication from the session and deletes the
 corresponding token record through the generated context.
+
+`/auth/reset` asks for an email address and sends a link through the app's
+mailer; see <doc:SendingEmail>. The request answers the same way whether or
+not the address has an account. The link holds a random token that works once
+and expires after an hour, and only its digest is stored. Choosing a new
+password deletes every token of the user, so their open sessions end, and
+leaves them to log in. Set the sender's address in
+`Notifiers/UserNotifier.swift`, and `ROOST_URL` in production so the link
+names the app's public address.
 
 ### Distinguish loading from requiring a user
 

@@ -20,20 +20,25 @@ roost gen resource Bookmark title:string url:string read:bool --both --scope use
 Use an app name distinct from `Roost`, `RoostTest`, and `RoostCLI`. Those names
 belong to framework modules.
 
-The resource command creates a Spectro model, repository-backed context, input
-type, SQL migration, ESW views, an HTML `BookmarkController` and a JSON
-`BookmarkAPIController`, and input tests. It also registers the routes in the
-generated application:
+The resource command creates a Spectro model, a context that conforms to
+``ResourceContext``, a SQL migration, ESW views, an HTML `BookmarkController`
+marked ``Resource()`` and a JSON `BookmarkAPIController`, and input tests. It
+also registers the routes in the generated application:
 
 ```swift
 resources("/bookmarks", BookmarkController.self)
 scope("/api") { resources("/bookmarks", BookmarkAPIController.self) }
 ```
 
+The HTML controller's seven actions are written out as `@Resource`'s
+conventions run them, so you can read and change them; `--bare` writes none
+and leaves them to the conventions. See <doc:Controllers>.
+
 With `--scope user_id`, the HTML controller runs `requireAuth()` before every
-action, and both controllers pass the signed-in user's ID to the context. The
-controllers decode input with `conn.permit`, so the input type is the list of
-fields a request can set. Authentication is generated
+action, and the context reads the signed-in user from the request, so both
+controllers reach only that user's records. The controllers decode input with
+`conn.permit(BookmarksContext.permitted)`, the list of fields a request can
+set. Authentication is generated
 first so the ownership foreign key can reference the users table.
 
 ### Run the development database
@@ -145,7 +150,7 @@ ReadingRoom/
 └── Tests/ReadingRoomTests/
 ```
 
-Add business rules to the context or shared input type. Add transport behavior
+Add business rules to the context, in its `validate(_:)` or its operations. Add transport behavior
 to controllers, and keep routes as the table of endpoints. Change the typed view and template together when their inputs change.
 Generators refuse file overwrites; after generation, the files are yours to edit.
 
@@ -163,6 +168,7 @@ Its `./dev` and `./check` helpers own local setup and disposable test databases.
 | `gen resource Post title:string` | HTML CRUD resource. |
 | `gen resource Post title:string --json` | JSON resource. |
 | `gen resource Post title:string --both` | Both transports sharing one context. |
+| `gen resource Post title:string --bare` | HTML CRUD resource whose controller leaves its actions to `@Resource`'s conventions. |
 | `gen resource Post title:string --model-only` | Model, context, migration, and input tests. |
 | `gen live Post title:string` | HTML resource whose index is a `LivePage`: list, validated create form, and delete without reloads. |
 | `gen migration add_post_index` | Empty SQL migration to fill in. |

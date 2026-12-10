@@ -332,7 +332,8 @@ TodoApp/
 
 Contexts accept `any Repo`. Controller actions use the application's repository;
 tests can inject a transaction repository. Generated HTML and JSON controllers
-permit the same input type, and validation runs in the context too.
+permit the same fields, which the context declares, and validation runs in the
+context too.
 
 ## Views and forms
 
@@ -443,7 +444,7 @@ Run `roost <command> --help` for options.
 | Command                                                       | Purpose                                                                         |
 | ------------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | `roost new MyApp`                                             | Create an app with PostgreSQL configuration, ESW, and Pico CSS.                 |
-| `roost gen auth`                                              | Add and register browser authentication.                                        |
+| `roost gen auth`                                              | Add and register browser authentication, with password reset by email.          |
 | `roost gen resource Post title:string body:text`              | Generate a complete HTML resource.                                              |
 | `roost gen resource Post title:string --json`                 | Generate a JSON resource.                                                       |
 | `roost gen resource Post title:string --both --scope user_id` | Generate authenticated HTML and JSON controllers with ownership checks.         |

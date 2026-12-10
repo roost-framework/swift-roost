@@ -68,6 +68,11 @@
   roost-cli; the getting-started guide adds a route without removing the
   generator markers; and the README's test matches the one roost-cli
   generates.
+- Documentation: the tutorial, the CLI guide, the authentication guide, and
+  the README describe what roost-cli 3.1 generates: `@Resource` controllers,
+  `ResourceContext` contexts, and password reset by email. The email guide's
+  example carries its reset token in the query string, which the request log
+  hides, instead of the path, which it writes as it is.
 - `@Resource` pluralizes a name that ends in `us` with `es`, so
   `BusController` reads `BusesContext` instead of `BiContext`, and leaves a
   plural it knows as it is, such as `People`.

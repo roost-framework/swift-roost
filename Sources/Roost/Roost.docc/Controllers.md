@@ -375,6 +375,9 @@ trace when the tracer understands the incoming headers, names the span after
 the matched route (`GET /recipes/:id`, so one endpoint has one name whatever the
 IDs), and wraps each action in a child span named `RecipeController.show`. Spans
 your action starts, such as database queries, nest under the action's span.
+The span records the request's URL with the value of each query parameter in
+the list above replaced by `[FILTERED]`; names you add to the logger with
+`filterParameters:` are not hidden in spans.
 
 ```swift
 var plugs: [Plug] {
