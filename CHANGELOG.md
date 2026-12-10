@@ -1,29 +1,11 @@
 # Changelog
 
-## Unreleased
+## 3.1.0 — 2026-12-10
 
-- `@Resource(except: [.index])` writes no convention for the actions it names.
-  A resource whose list is a live page has no index view, and needed a
-  placeholder view or an `index()` of its own to compile. The controller's
-  `Action` has no case for an action left out, so `resources` routes the
-  others without `except:`.
-- RoostTest has `withTestDatabase(App.self) { repo in ... }`: it opens a
-  client from the app's database configuration, runs the test in a transaction
-  it rolls back, and closes the client, which took about fifteen lines in each
-  test. It reads the configuration as in the test environment, like `TestApp`,
-  so `swift test` without `ROOST_ENV=test` opens the `_test` database, not the
-  development one. The transaction is Spectro's sandbox: a statement the
-  database refuses doesn't end it.
-- `JobContext.repo()` returns the repository a job reads and writes through,
-  as `conn.repo()` does in a request. In a `TestApp` created with a
-  repository, it is that repository: a job run by the test sees the rows of
-  the test's transaction, where `context.spectro` was `nil`.
-- `JobContext` carries the app's `pubSub` and `mailer`, the ones requests get
-  as `conn.pubSub` and `conn.mailer`. A job can broadcast to live pages and
-  channels, which it couldn't reach when the app left `RoostApp.pubSub` unset,
-  and in a `TestApp` the mail a job sends through `context.mailer` arrives in
-  `app.mailbox`. `InMemoryJobQueue` has `pubSub` and `mailer` properties,
-  which `main()` and `TestApp` set.
+`DATABASE_URL` and TLS for the database, jobs that reach the app's PubSub,
+mailer and repository, and database tests in one line. roost-cli 3.3.0
+generates apps for this release.
+
 - `Database.postgres()` reads `DATABASE_URL`, the form hosting platforms hand
   out: `postgres://user:password@host:port/database?sslmode=require`. Each
   part the URL contains takes precedence over the `DB_*` variable, and its
@@ -38,6 +20,34 @@
   `migrate` and `db` commands, `PostgresJobQueue`, and `TestApp` all use the
   setting. Roost doesn't fall back to an unencrypted connection, so an
   `sslmode` of `prefer` or `allow` stops the app at launch.
+- `JobContext` carries the app's `pubSub` and `mailer`, the ones requests get
+  as `conn.pubSub` and `conn.mailer`. A job can broadcast to live pages and
+  channels, which it couldn't reach when the app left `RoostApp.pubSub` unset,
+  and in a `TestApp` the mail a job sends through `context.mailer` arrives in
+  `app.mailbox`. `InMemoryJobQueue` has `pubSub` and `mailer` properties,
+  which `main()` and `TestApp` set.
+- `JobContext.repo()` returns the repository a job reads and writes through,
+  as `conn.repo()` does in a request. In a `TestApp` created with a
+  repository, it is that repository: a job run by the test sees the rows of
+  the test's transaction, where `context.spectro` was `nil`.
+- RoostTest has `withTestDatabase(App.self) { repo in ... }`: it opens a
+  client from the app's database configuration, runs the test in a transaction
+  it rolls back, and closes the client, which took about fifteen lines in each
+  test. It reads the configuration as in the test environment, like `TestApp`,
+  so `swift test` without `ROOST_ENV=test` opens the `_test` database, not the
+  development one. The transaction is Spectro's sandbox: a statement the
+  database refuses doesn't end it.
+- `@Resource(except: [.index])` writes no convention for the actions it names.
+  A resource whose list is a live page has no index view, and needed a
+  placeholder view or an `index()` of its own to compile. The controller's
+  `Action` has no case for an action left out, so `resources` routes the
+  others without `except:`.
+
+### Upgrade
+
+No code needs to change. An app deployed where `DATABASE_URL` is already set,
+as some hosting platforms do, now connects to that URL in place of its `DB_*`
+variables: check that it names the database the app used, or unset it.
 
 ## 3.0.0 — 2026-12-10
 
