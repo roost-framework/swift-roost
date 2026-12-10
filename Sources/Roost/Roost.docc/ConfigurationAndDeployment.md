@@ -109,6 +109,10 @@ roost-cli keeps the Tailwind binary: run `roost build` first so that
 `Public/css/app.css` is current. Generated apps ignore `Package.resolved` in
 git; commit it if every image should build the same dependency versions.
 
+The release build needs more than 2 GB of memory. A builder limited to that
+stops it with `signal 9` or "cannot allocate memory": give the builder more
+memory, or build the image where it has some.
+
 **Configure it.** Pass the configuration as environment variables at run time,
 not in the image: `DATABASE_URL`, or `DB_HOST`, `DB_PORT`, `DB_USER`,
 `DB_PASSWORD`, and `DB_NAME`; production requires a database name unless the
