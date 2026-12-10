@@ -83,7 +83,7 @@ Each table gives a status:
 
 | Phoenix | Roost | Status |
 | --- | --- | --- |
-| Code reloading | `roost server` rebuilds on save and restarts the app. Open HTML pages reload after the restart and stylesheets apply in place, but in-memory state, sessions in a memory store, and live page state are lost. A compiler error leaves the previous server running. | Partial |
+| Code reloading | `roost server` rebuilds on save and restarts the app. Open HTML pages reload after the restart and stylesheets apply in place, but in-memory state, sessions in a memory store, and live page state are lost. Sessions in ``CookieSessionStore``, like Phoenix's cookie sessions, survive. A compiler error leaves the previous server running. | Partial |
 | A fast first run | The first build compiles every dependency, including SwiftNIO and PostgreSQL's client, and takes minutes. Later builds compile only what changed. | None |
 | IEx, `iex -S mix` | No interactive shell runs inside the app. Write a test with `TestApp`, or a context call in a test, to try code against the app. | None |
 | Dev database | `roost db`, `roost migrate`, and `roost server` run PostgreSQL in a container; `DB_HOST` turns that off. | Works |

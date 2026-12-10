@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- `CookieSessionStore` keeps each session in its cookie, encrypted and
+  authenticated with AES-256-GCM, like Phoenix's cookie store, so sessions
+  survive restarts without a store on the server. `roost server` restarted the
+  app after each change and signed the developer out with `MemorySessionStore`.
+  The key derives from `ROOST_SECRET_KEY_BASE`, at least 32 bytes, which
+  production requires: an app without it stops at launch. In development a key
+  is generated once in `.build/roost-session-key`, and tests use one for the
+  process. A session that doesn't fit in a cookie, about 4 KB, fails its
+  request with an error that says so.
+
 ## 3.2.0 — 2026-12-10
 
 A local mail relay without TLS through `ROOST_SMTP_URL`, and an error that

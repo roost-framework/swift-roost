@@ -34,10 +34,11 @@ public protocol RoostApp {
     /// Default: `nil`.
     var migrations: MigrationRegistry? { get }
 
-    /// Session store for server-side sessions. Return `nil` for apps that
-    /// don't need sessions.
-    /// Default: `nil`. Override to use `KeyValueSessionStore()`, which keeps
+    /// Where sessions are kept. Return `nil` for apps that don't need sessions.
+    /// Default: `nil`. Override to use ``CookieSessionStore``, which keeps each
+    /// session encrypted in its cookie, ``KeyValueSessionStore``, which keeps
     /// sessions in ``store``, or another ``SessionStore``.
+    /// ``MemorySessionStore`` loses its sessions when the app restarts.
     var sessionStore: SessionStore? { get }
 
     /// Where ``Nexus/Connection/store`` keeps values.
@@ -205,8 +206,9 @@ extension RoostApp {
             break
         }
 
-        // A store, mailer, server, or job queue configuration error stops the app before it opens the database.
+        // A store, session, mailer, server, or job queue configuration error stops the app before it opens the database.
         let store = try app.store.resolve(app: String(describing: Self.self), environment: Roost.env)
+        if case .failure(let error) = (app.sessionStore as? CookieSessionStore)?.key { throw error }
         let mailer = app.mailer
         if let misconfigured = mailer as? MisconfiguredDelivery { throw misconfigured.error }
         Mailer.delivery = mailer

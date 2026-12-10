@@ -158,9 +158,11 @@ new password once, within an hour, and ends the user's open sessions; in
 development the link is in the server's log. See
 <doc:AuthenticationAndSessions>.
 
-The generated `MemorySessionStore` is for a single running process. Configure a
-shared persistent `SessionStore` when deploying multiple instances or when login
-sessions must survive restarts.
+The generated `MemorySessionStore` keeps sessions in one running process, which
+loses them when it restarts, as `roost server` does after each change.
+``CookieSessionStore`` keeps each session in its encrypted cookie instead, so
+sessions survive restarts and every instance reads them. It needs
+`ROOST_SECRET_KEY_BASE` in production.
 
 ### Test a request with rollback
 

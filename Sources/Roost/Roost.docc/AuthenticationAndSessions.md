@@ -11,7 +11,7 @@ session store; they do not replace credential validation in your application.
 ### Configure one session store
 
 ```swift
-let sessionStore: (any SessionStore)? = KeyValueSessionStore()
+let sessionStore: (any SessionStore)? = CookieSessionStore()
 
 var plugs: [Plug] {
     [requestId(), roost_requestLogger()] + browserPlugs()
@@ -24,8 +24,8 @@ middleware, and `RoostTest.TestApp` follows the same rule.
 
 To customize cookie name or TTL, install `session(store:cookieName:ttl:)`
 directly in `plugs` instead of configuring `sessionStore`. Choose one method;
-`KeyValueSessionStore()` uses the app's store either way. The defaults are
-`_roost_session` and 24 hours.
+each store works the same either way. The defaults are `_roost_session` and 24
+hours.
 
 The session cookie is `HttpOnly` and `SameSite=Lax`. Over HTTPS it is also
 `Secure`, so a browser never sends it over plain HTTP. A request is HTTPS when
@@ -33,6 +33,18 @@ the app serves TLS itself with `ServerConfig(tls:)`, or when the proxy that
 ended TLS sends `X-Forwarded-Proto: https`. Over plain HTTP the cookie isn't
 `Secure`, so an app on `http://localhost` keeps its session. See "End TLS" in
 <doc:ConfigurationAndDeployment>.
+
+``CookieSessionStore`` keeps each session in its cookie, encrypted and
+authenticated with AES-256-GCM, like Phoenix's cookie store. Sessions survive
+restarts, and every server reads them without a shared store. The key derives
+from `ROOST_SECRET_KEY_BASE`, at least 32 bytes, which production requires; in
+development Roost generates one in `.build/roost-session-key`, and tests use
+one for the process. A cookie holds about 4 KB and the value types listed
+below: a session that doesn't fit fails its request with an error that says
+so. Signing out can't reach a cookie the browser already has, so a copy keeps
+its values until the session's time to live passes. End sessions by revoking a
+token kept on the server, as the apps `roost gen auth` writes do, rather than
+by trusting the user ID in the session alone.
 
 ``KeyValueSessionStore`` keeps sessions in the app's key-value store. That
 store is in memory until you set `ROOST_STORE_URL`; with Valkey, sessions

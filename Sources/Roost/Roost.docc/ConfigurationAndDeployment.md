@@ -24,6 +24,7 @@ without mutating global process variables.
 | `DB_USER` | Default `postgres`. Set your actual database role. |
 | `DB_PASSWORD` | Default `postgres`. Set your actual database password. |
 | `DB_NAME` | Explicit database name; bypasses environment suffixes. |
+| `ROOST_SECRET_KEY_BASE` | At least 32 random bytes, such as the output of `openssl rand -base64 48`, from which ``CookieSessionStore`` derives its key. Production requires it when the app uses that store; give every server the same value. |
 | `ROOST_STORE_URL` | The key-value store, such as `valkey://cache.internal:6379`. Unset, the store is in memory. Needs the `Valkey` trait; see <doc:KeyValueStores>. |
 | `ROOST_SMTP_URL` | The SMTP relay for the default ``RoostApp/mailer``: `smtps://user:password@host:465` or `smtp://user:password@host:587` (STARTTLS), or `smtp://localhost:1025?tls=none` for a local relay without TLS. Unset, emails are logged, with a warning in production. See <doc:SendingEmail>. |
 
@@ -121,7 +122,7 @@ not in the image: `DATABASE_URL`, or `DB_HOST`, `DB_PORT`, `DB_USER`,
 `DB_PASSWORD`, and `DB_NAME`; production requires a database name unless the
 app names its database; `ROOST_URL` for
 links in emails; `ROOST_SMTP_URL` for mail; `ROOST_STORE_URL` for a Valkey
-store. The table above lists each one. Roost doesn't read `.env` files.
+store; `ROOST_SECRET_KEY_BASE` for ``CookieSessionStore``. The table above lists each one. Roost doesn't read `.env` files.
 
 ```sh
 docker run --env-file production.env -p 8080:8080 reading_room
@@ -237,8 +238,10 @@ Each server keeps its own memory, so a second server needs these to move out
 of it:
 
 - **Sessions.** A generated app uses ``MemorySessionStore``, which loses
-  sessions on restart and doesn't share them. Switch to
-  ``KeyValueSessionStore``, which keeps them in the app's store.
+  sessions on restart and doesn't share them. Switch to ``CookieSessionStore``,
+  which keeps each session in its encrypted cookie and needs the same
+  `ROOST_SECRET_KEY_BASE` on every server, or to ``KeyValueSessionStore``,
+  which keeps them in the app's store.
 - **The store.** Enable Roost's `Valkey` trait and set `ROOST_STORE_URL`, so
   the store, the sessions in it, and `rateLimit` counts are shared. In
   production, a store that fell back to memory logs a warning the first time

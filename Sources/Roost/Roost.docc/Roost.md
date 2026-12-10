@@ -104,6 +104,8 @@ for the current implementation boundaries.
 - ``AuthScope``
 - ``AuthContext``
 - ``SessionStore``
+- ``CookieSessionStore``
+- ``CookieSessionError``
 - ``MemorySessionStore``
 - ``RoostToken``
 

@@ -120,8 +120,8 @@ enum SessionValue: Codable, Equatable {
 
     private static func unsupported(_ value: Any, key: String) -> KeyValueStoreError {
         KeyValueStoreError(.unencodable, """
-            The session value under \(key) is a \(type(of: value)). Sessions in a key-value store \
-            hold strings, numbers, booleans, and arrays and dictionaries of those.
+            The session value under \(key) is a \(type(of: value)). Sessions kept in a key-value store \
+            or a cookie hold strings, numbers, booleans, and arrays and dictionaries of those.
             """)
     }
 

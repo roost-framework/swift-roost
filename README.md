@@ -430,6 +430,7 @@ your process/container environment. `.env` files are not loaded automatically.
 | `ROOST_ENV`            | `dev`; accepts `dev`, `test`, or `prod`.                                                                                                          |
 | `ROOST_HOST`           | `127.0.0.1`; generated containers use `0.0.0.0`.                                                                                                  |
 | `ROOST_PORT`           | `8080`.                                                                                                                                           |
+| `ROOST_SECRET_KEY_BASE` | At least 32 random bytes (`openssl rand -base64 48`) for `CookieSessionStore`'s key. Required in production by an app that uses it; development generates one in `.build/`. |
 | `DATABASE_URL`         | The whole connection: `postgres://user:password@host:port/database?sslmode=require`. Each part it contains takes precedence over the `DB_*` variable. Setting it turns roost's container off, as `DB_HOST` does. |
 | `DB_HOST`              | `localhost`. `roost db`, `migrate`, and `server` point it at their container; setting it yourself turns the container off.                        |
 | `DB_PORT`              | `5432`.                                                                                                                                           |

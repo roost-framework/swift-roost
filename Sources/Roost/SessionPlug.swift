@@ -69,7 +69,17 @@ public func session(
         let existingSessID = conn.reqCookies[cookieName]
         var sessionID: String
 
-        if existingSessID != nil && !existingSessID!.isEmpty {
+        if let cookies = store as? CookieSessionStore {
+            // The session and its ID travel sealed in the cookie. Without a cookie that opens,
+            // a new session starts, whose cookie is written once it holds something.
+            if let value = existingSessID, !value.isEmpty, let opened = try cookies.open(value) {
+                sessionID = opened.id
+                result = result.assign(SessionDataKey.self, value: opened.data)
+            } else {
+                sessionID = generateSessionID()
+            }
+            result = result.assign(SealedSessionKey.self, value: SealedSession())
+        } else if existingSessID != nil && !existingSessID!.isEmpty {
             sessionID = existingSessID!
 
             // Load session data from store
@@ -100,6 +110,10 @@ public func session(
             var cookie: String
             if ops.clearAll {
                 cookie = "\(cookieName)=deleted; Path=/; HttpOnly; Max-Age=0"
+            } else if let sealed = conn[SealedSessionKey.self] {
+                // A cookie session writes its cookie only when flushSession() sealed a change.
+                guard let value = sealed.cookie else { return conn }
+                cookie = "\(cookieName)=\(value); Path=/; HttpOnly; SameSite=Lax"
             } else if let newID = ops.renewToNewID ?? conn[NewSessionIDKey.self] {
                 cookie = "\(cookieName)=\(newID); Path=/; HttpOnly; SameSite=Lax"
             } else {
@@ -150,6 +164,10 @@ private enum SessionPendingOpsKey: AssignKey {
 
 private enum SessionCookieSuppressedKey: AssignKey {
     typealias Value = Bool
+}
+
+private enum SealedSessionKey: AssignKey {
+    typealias Value = SealedSession
 }
 
 // MARK: - Connection Extensions — session helpers
@@ -221,6 +239,17 @@ extension Connection {
         let strings = assigns[Connection.sessionKey] as? [String: String] ?? [:]
         var data = (self[SessionDataKey.self] ?? [:]).filter { !($0.value is String) }
         for (key, value) in strings { data[key] = value }
+        let changed = ops.isModified || strings != self[SessionInitialStringsKey.self] ?? [:]
+
+        if let cookies = store as? CookieSessionStore {
+            // Sealing here, where the pipeline awaits, makes a session the cookie can't
+            // hold fail the request. The response hook writes the sealed value.
+            guard !ops.clearAll, ops.renewToNewID != nil || changed,
+                  let sealed = self[SealedSessionKey.self] else { return }
+            sealed.set(try cookies.seal(
+                data, id: sessionID, ttl: ttl, cookieName: self[SessionCookieNameKey.self] ?? defaultSessionCookie))
+            return
+        }
 
         if ops.clearAll {
             try await store.delete(sessionID)
@@ -237,7 +266,7 @@ extension Connection {
             try await store.set(renewID, data: data, ttl: ttl)
             return
         }
-        if ops.isModified || strings != self[SessionInitialStringsKey.self] ?? [:] {
+        if changed {
             try await store.set(sessionID, data: data, ttl: ttl)
         }
     }
