@@ -4,6 +4,13 @@
 
 - Roost requires Spectro 4.1, from 2.3.1. The upgrade notes below list what
   apps that use Spectro directly must check.
+- `App migrate up` and `down` without a migration registry print each SQL
+  migration as it commits, with its duration, then a total, or say that there
+  was nothing to do, and `status` prints an aligned `ID  STATUS` table, as with
+  a registry. `up` no longer prints "Applying N migration(s) to <database>".
+  With `SPECTRO_MIGRATION_FORMAT=json`, `up`, `down`, and `status` write
+  Spectro's JSON Lines (protocol 1) instead, with or without a registry, so
+  `roost migrate` can draw their progress.
 - `withTestRollback` runs code that starts its own transaction, such as
   registration: that transaction is a savepoint of the test's and rolls back
   with it. It threw "Transaction already started", so such tests needed a
@@ -62,7 +69,12 @@ These change behaviour without a compiler error:
   after one second if the pool has no connection yet.
 - A `.sql` file in a migration directory not named
   `<unix_epoch_seconds>_<name>.sql` stops `migrate` with an error naming it
-  instead of being skipped.
+  instead of being skipped. Without a registry, `migrate up` reads every file,
+  not only pending ones, and `migrate down` stops with an error when an
+  applied migration's file is gone, where it rolled back an older migration
+  instead.
+- A script that reads `App migrate` output reads the new lines, or sets
+  `SPECTRO_MIGRATION_FORMAT=json` and reads the JSON Lines.
 
 ## 2.6.0 — 2026-12-10
 
