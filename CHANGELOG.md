@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 2.6.0 — 2026-12-10
+
+Controllers whose REST actions follow conventions with `@Resource`, email sent
+over SMTP, live pages routed in one line with `live(...)`, and PubSub
+broadcasts by topic. roost-cli 3.1.0 generates apps for this release.
 
 - Fixed: the session cookie, and the cookie that deletes a session, carry
   `Secure` over HTTPS: when the app serves TLS itself with
