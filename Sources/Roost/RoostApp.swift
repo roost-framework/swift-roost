@@ -225,6 +225,13 @@ extension RoostApp {
         let inMemoryJobs = jobQueueAdapter as? InMemoryJobQueue
         inMemoryJobs?.registerSchedule(app.scheduledJobs)
 
+        // Jobs get the PubSub and mailer of requests, so a job can tell live pages what it did.
+        let pubSub = pubSubAdapter ?? InMemoryPubSub()
+        postgresJobs?.pubSub = pubSub
+        postgresJobs?.mailer = mailer
+        inMemoryJobs?.pubSub = pubSub
+        inMemoryJobs?.mailer = mailer
+
         // Database setup
         var spectro: SpectroClient?
         if let dbConfig = app.database {
@@ -241,7 +248,7 @@ extension RoostApp {
 
         let pipeline = roost_applicationPipeline(
             app, spectro: spectro, store: store.store, mailer: mailer, channels: channelRegistry,
-            jobs: jobQueueAdapter, pubSub: pubSubAdapter
+            jobs: jobQueueAdapter, pubSub: pubSub
         )
 
         // Boot server

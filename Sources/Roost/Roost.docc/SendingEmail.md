@@ -26,8 +26,9 @@ is, and shows a parameter whose name contains `token` as `[FILTERED]`.
 ``tracing(tracer:)`` hides it in a span's URL the same way. `roost gen auth` writes a complete password reset this way, with its notifier
 in `Notifiers/UserNotifier.swift`; see <doc:AuthenticationAndSessions>.
 
-Code without a connection, such as a job, calls ``Mailer/deliver(_:)``.
-`main()` points ``Mailer/delivery`` at the same mailer.
+A job sends through ``JobContext/mailer``, which is the same mailer. Other
+code without a connection calls ``Mailer/deliver(_:)``: `main()` points
+``Mailer/delivery`` at the same mailer.
 
 ### Choose where mail goes
 
@@ -100,8 +101,9 @@ encoded for you, and so is a display name, as in `Équipe <team@example.com>`.
 }
 ```
 
-The mailbox collects what goes through `conn.mailer`. Mail sent with
-``Mailer/deliver(_:)`` from a test goes to ``Mailer/delivery`` instead.
+The mailbox collects what goes through `conn.mailer` and through a job's
+``JobContext/mailer``. Mail sent with ``Mailer/deliver(_:)`` from a test goes
+to ``Mailer/delivery`` instead.
 
 ## Topics
 

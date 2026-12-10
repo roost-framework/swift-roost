@@ -59,8 +59,9 @@ let pending = app.jobs.pending(WelcomeEmailJob.self)
 
 ### Read the mail
 
-`app.mailbox` collects what requests send through `conn.mailer`, whatever
-``/Roost/RoostApp/mailer`` says, so tests send no mail:
+`app.mailbox` collects what requests send through `conn.mailer`, and what
+jobs send through `context.mailer`, whatever ``/Roost/RoostApp/mailer`` says,
+so tests send no mail:
 
 ```swift
 let sent = await app.mailbox.sentEmails
@@ -68,8 +69,8 @@ let sent = await app.mailbox.sentEmails
 await app.mailbox.reset()
 ```
 
-Mail sent with `Mailer.deliver(_:)`, as a job without a connection does, goes
-to `Mailer.delivery` instead, not to the mailbox. See
+Mail sent with `Mailer.deliver(_:)` goes to `Mailer.delivery` instead, not to
+the mailbox. See
 <doc:/Roost/SendingEmail>.
 
 ### Read and seed the store

@@ -22,8 +22,16 @@ struct WelcomeEmailJob: RoostJob {
 }
 ```
 
-``JobContext`` carries the app's database client and the queue, for follow-up
-jobs. A job runs with a fresh value from `init()`, so it keeps no state between
+``JobContext`` carries the app's database client, the queue for follow-up
+jobs, and the PubSub and mailer that requests get as `conn.pubSub` and
+`conn.mailer`. A job that finishes a report broadcasts on
+``JobContext/pubSub``, and the live pages subscribed to that topic update:
+
+```swift
+try await context.pubSub.broadcast("reports", event: "ready", payload: ["id": id])
+```
+
+A job runs with a fresh value from `init()`, so it keeps no state between
 runs.
 
 ## Run jobs from PostgreSQL
@@ -88,7 +96,9 @@ decodable by both versions, such as with new optional properties.
 Jobs run inside `push` by default; pass `runJobsInline: false` to inspect
 `app.jobs.pending(_:)` instead, and call `app.jobs.triggerScheduled(_:)` to run a
 scheduled job. A job's ``JobContext/spectro`` is the test app's database client,
-or `nil` when the test passes its own repository to `TestApp`.
+or `nil` when the test passes its own repository to `TestApp`. Its
+``JobContext/pubSub`` is `app.pubSub`, and mail it sends through
+``JobContext/mailer`` arrives in `app.mailbox`.
 
 ## Topics
 

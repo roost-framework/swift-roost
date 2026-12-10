@@ -145,6 +145,13 @@ public struct TestApp<App: RoostApp>: Sendable {
         jobQueue.registerSchedule(app.scheduledJobs)
         self.jobs = jobQueue
 
+        // As in `main()`: jobs get the PubSub of requests, and their mail goes to the mailbox.
+        let pubSub = pubSubAdapter ?? InMemoryPubSub()
+        let mailbox = TestDelivery()
+        self.mailbox = mailbox
+        jobQueue.pubSub = pubSub
+        jobQueue.mailer = mailbox
+
         // Database setup
         var spectro: SpectroClient?
         let dbConfig = Roost.$environmentOverride.withValue(.test) { database ?? app.database }
@@ -162,12 +169,10 @@ public struct TestApp<App: RoostApp>: Sendable {
 
         let store = store ?? MemoryKeyValueStore()
         self.store = store
-        let mailbox = TestDelivery()
-        self.mailbox = mailbox
         self.ownedClient = spectro
         let pipeline = Roost.$environmentOverride.withValue(.test) {
             roost_applicationPipeline(app, spectro: spectro, repository: repository, store: store,
-                mailer: mailbox, channels: registry, jobs: jobQueue, pubSub: pubSubAdapter)
+                mailer: mailbox, channels: registry, jobs: jobQueue, pubSub: pubSub)
         }
         self.plug = pipeline.plug
         self.routes = pipeline.routes

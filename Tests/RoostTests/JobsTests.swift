@@ -103,6 +103,21 @@ private struct DatabaseApp: RoostApp {
     var routes: [Route] { [] }
 }
 
+/// Tells the app what it did, on its PubSub and by mail.
+private struct AnnouncingJob: RoostJob {
+    struct Parameters: Codable, Sendable {
+        let name: String
+    }
+
+    init() {}
+
+    func execute(parameters: Parameters, context: JobContext) async throws {
+        try await context.pubSub.broadcast("reports", event: "ready", payload: ["name": parameters.name])
+        try await context.mailer.deliver(
+            Email(to: "ada@example.com", from: "app@example.com", subject: parameters.name, body: "Ready"))
+    }
+}
+
 // MARK: - Fixture: SimpleApp
 
 private struct SimpleApp: RoostApp {
@@ -130,6 +145,22 @@ struct JobsTests {
 
     @Suite("Enqueue and Execute")
     struct EnqueueAndExecute {
+
+        @Test("A job broadcasts on the app's PubSub and its mail reaches the mailbox")
+        func jobUsesTheAppsPubSubAndMailer() async throws {
+            let recorder = JobRecorder()
+            let app = try await TestApp(SimpleApp.self)
+            let pubSub = try #require(app.pubSub)
+            pubSub.subscribe("reports") { message in
+                recorder.record("\(message.event) \(message.payload["name"] as? String ?? "")")
+            }
+
+            try await app.jobs.push(AnnouncingJob.self, parameters: .init(name: "weekly"))
+
+            #expect(recorder.executed == ["ready weekly"])
+            #expect(await app.mailbox.sentEmails.map(\.subject) == ["weekly"])
+        }
+
 
         @Test("Job executes inline when runJobsInline is true")
         func jobExecutesInline() async throws {

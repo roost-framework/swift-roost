@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `JobContext` carries the app's `pubSub` and `mailer`, the ones requests get
+  as `conn.pubSub` and `conn.mailer`. A job can broadcast to live pages and
+  channels, which it couldn't reach when the app left `RoostApp.pubSub` unset,
+  and in a `TestApp` the mail a job sends through `context.mailer` arrives in
+  `app.mailbox`. `InMemoryJobQueue` has `pubSub` and `mailer` properties,
+  which `main()` and `TestApp` set.
 - `Database.postgres()` reads `DATABASE_URL`, the form hosting platforms hand
   out: `postgres://user:password@host:port/database?sslmode=require`. Each
   part the URL contains takes precedence over the `DB_*` variable, and its

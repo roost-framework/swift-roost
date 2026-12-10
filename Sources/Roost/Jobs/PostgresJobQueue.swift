@@ -46,6 +46,8 @@ public final class PostgresJobQueue: RoostJobQueue, Service, @unchecked Sendable
     private let lock = NSLock()
     private var prepared: Prepared?
     private var _spectro: SpectroClient?
+    private var _pubSub: (any RoostPubSub)?
+    private var _mailer: (any MailDelivery)?
     /// Whether pushes can reach the queue's tables: `nil` until ``run()`` has
     /// created them, or has failed or stopped.
     private var readiness: Result<Void, any Error>?
@@ -59,6 +61,18 @@ public final class PostgresJobQueue: RoostJobQueue, Service, @unchecked Sendable
     var spectro: SpectroClient? {
         get { lock.withLock { _spectro } }
         set { lock.withLock { _spectro = newValue } }
+    }
+
+    /// The app's PubSub, for ``JobContext/pubSub``.
+    var pubSub: (any RoostPubSub)? {
+        get { lock.withLock { _pubSub } }
+        set { lock.withLock { _pubSub = newValue } }
+    }
+
+    /// The app's mailer, for ``JobContext/mailer``.
+    var mailer: (any MailDelivery)? {
+        get { lock.withLock { _mailer } }
+        set { lock.withLock { _mailer = newValue } }
     }
 
     /// Registers the jobs and schedule on a client for `database`, before the
@@ -108,7 +122,9 @@ public final class PostgresJobQueue: RoostJobQueue, Service, @unchecked Sendable
             timeout: J.timeout
         ) { parameters, context in
             do {
-                try await J().execute(parameters: parameters, context: JobContext(spectro: self.spectro, queue: self))
+                try await J().execute(
+                    parameters: parameters,
+                    context: JobContext(spectro: self.spectro, queue: self, pubSub: self.pubSub, mailer: self.mailer))
             } catch {
                 // swift-jobs logs failures at debug level only.
                 context.logger.error("Job failed", metadata: [

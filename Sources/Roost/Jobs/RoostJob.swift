@@ -26,16 +26,29 @@ public struct JobContext: Sendable {
     public let spectro: SpectroClient?
     /// The job queue — use this to enqueue follow-up jobs from within a job.
     public let queue: any RoostJobQueue
+    /// The app's PubSub, the one requests get as `conn.pubSub`: a job broadcasts on it to
+    /// tell live pages and channels what it did.
+    public let pubSub: any RoostPubSub
+    /// Where the app's emails go, as `conn.mailer` in a request. In a `TestApp` it's the
+    /// app's mailbox.
+    public let mailer: any MailDelivery
     /// App-specific services for test fixtures and middleware (e.g. mock mailer).
     public let userInfo: [String: any Sendable]
 
+    /// Creates a context by hand, as a test that runs a job itself does. Without `pubSub`,
+    /// the context gets one of its own, which nothing listens to. Without `mailer`, it
+    /// uses ``Mailer/delivery``.
     public init(
         spectro: SpectroClient? = nil,
         queue: any RoostJobQueue,
+        pubSub: (any RoostPubSub)? = nil,
+        mailer: (any MailDelivery)? = nil,
         userInfo: [String: any Sendable] = [:]
     ) {
         self.spectro = spectro
         self.queue = queue
+        self.pubSub = pubSub ?? InMemoryPubSub()
+        self.mailer = mailer ?? Mailer.delivery
         self.userInfo = userInfo
     }
 }

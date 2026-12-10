@@ -77,6 +77,10 @@ public final class InMemoryJobQueue: RoostJobQueue, @unchecked Sendable {
 
     public var runInline: Bool
     public var spectro: SpectroClient?
+    /// The app's PubSub, for ``JobContext/pubSub``. `main()` and `TestApp` set it.
+    public var pubSub: (any RoostPubSub)?
+    /// The app's mailer, for ``JobContext/mailer``. `main()` and `TestApp` set it.
+    public var mailer: (any MailDelivery)?
     /// Arbitrary test fixtures passed into `JobContext.userInfo` for every execution.
     public var userInfo: [String: any Sendable] = [:]
 
@@ -185,7 +189,7 @@ public final class InMemoryJobQueue: RoostJobQueue, @unchecked Sendable {
     }
 
     private func makeContext() -> JobContext {
-        JobContext(spectro: spectro, queue: self, userInfo: userInfo)
+        JobContext(spectro: spectro, queue: self, pubSub: pubSub, mailer: mailer, userInfo: userInfo)
     }
 }
 
