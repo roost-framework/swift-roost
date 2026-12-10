@@ -36,7 +36,10 @@ unchanged in production. With no name at all, development and tests use
 `roost_dev` and `roost_test`; production fails.
 
 The connection is unencrypted unless `DATABASE_URL` carries an `sslmode`, or
-the app passes `tls:` to `Database.postgres(...)`. The modes are libpq's:
+the app passes `tls:` to `Database.postgres(...)`. libpq, and so `psql`, tries
+TLS first when a URL has none; Roost doesn't. A URL that works in `psql` can
+therefore be refused by a server that requires TLS, with an error that ends in
+"no encryption": add `?sslmode=require` to it. The modes are libpq's:
 `require` encrypts without checking the server's certificate, `verify-ca` also
 requires a certificate signed by a trusted authority, and `verify-full` also
 requires it to name the host. `disable` is the default. The app's connections,

@@ -42,7 +42,12 @@ to try to bypass the browser pipeline.
 
 ### The app cannot connect to PostgreSQL
 
-Check the server, role, password, and selected database. An explicit `DB_NAME`
+An error that ends in "no encryption" comes from a server that requires TLS,
+which Roost uses only when asked: add `?sslmode=require` to `DATABASE_URL`, or
+pass `tls: .require` to `Database.postgres(...)`. See
+<doc:ConfigurationAndDeployment>.
+
+Otherwise, check the server, role, password, and selected database. An explicit `DB_NAME`
 overrides environment suffixes, including in tests. Create the database before
 running migrations, then inspect `roost migrate status`. Without a
 ``RoostApp/migrations`` registry, migration files are resolved from

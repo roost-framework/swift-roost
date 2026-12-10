@@ -104,19 +104,34 @@ extension RoostApp {
         await client.shutdown()
     }
 
-    /// PostgreSQL's own message, which `PSQLError`'s description withholds.
+    /// PostgreSQL's own message, which `PSQLError`'s description withholds, followed by
+    /// what to change when Roost knows it.
     static func postgresMessage(_ error: any Error) -> String {
-        if case SpectroError.queryExecutionFailed(_, let underlying) = error { return postgresMessage(underlying) }
-        if case SpectroError.connectionFailed(let underlying) = error { return postgresMessage(underlying) }
-        if let postgres = error as? PSQLError {
-            if let message = postgres.serverInfo?[.message] { return message }
-            if let underlying = postgres.underlying { return "\(underlying)" }
-        }
-        return "\(error)"
+        let message = roost_postgresMessage(error)
+        return roost_encryptionHint(for: error).map { "\(message). \($0)" } ?? message
     }
 
     private static func databaseCommandFailure(_ message: String, status: Int32 = 1) -> Int32 {
         FileHandle.standardError.write(Data("Error: \(message)\n".utf8))
         return status
     }
+}
+
+/// PostgreSQL's own message, which `PSQLError`'s description withholds.
+func roost_postgresMessage(_ error: any Error) -> String {
+    if case SpectroError.queryExecutionFailed(_, let underlying) = error { return roost_postgresMessage(underlying) }
+    if case SpectroError.connectionFailed(let underlying) = error { return roost_postgresMessage(underlying) }
+    if let postgres = error as? PSQLError {
+        if let message = postgres.serverInfo?[.message] { return message }
+        if let underlying = postgres.underlying { return "\(underlying)" }
+    }
+    return "\(error)"
+}
+
+/// What to change when `error` is PostgreSQL refusing a connection because it isn't
+/// encrypted: its message then ends with "no encryption". `nil` for any other error.
+func roost_encryptionHint(for error: any Error) -> String? {
+    guard roost_postgresMessage(error).hasSuffix("no encryption") else { return nil }
+    return "The server refuses unencrypted connections: add ?sslmode=require to DATABASE_URL, "
+        + "or pass tls: .require to Database.postgres()"
 }

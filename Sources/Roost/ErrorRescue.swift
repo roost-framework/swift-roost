@@ -106,7 +106,7 @@ func roost_errorResponse(
     }
 
     // Infrastructure error — always log full detail server-side.
-    logger.error("Internal error: \(error)")
+    logger.error("Internal error: \(error)\(roost_encryptionHint(for: error).map { ". \($0)" } ?? "")")
     let clientMessage: String
     let errorType: String
     switch Roost.env {

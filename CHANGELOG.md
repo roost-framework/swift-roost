@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- When PostgreSQL refuses a connection because it isn't encrypted, the error
+  the app logs, and the one `migrate` and `db` print, says what to change:
+  add `?sslmode=require` to `DATABASE_URL`, or pass `tls: .require`. The
+  server's own message, "pg_hba.conf rejects connection … no encryption",
+  came alone. The deployment article says that a `DATABASE_URL` without
+  `sslmode` is unencrypted, where libpq would try TLS first.
+
 ## 3.1.0 — 2026-12-10
 
 `DATABASE_URL` and TLS for the database, jobs that reach the app's PubSub,

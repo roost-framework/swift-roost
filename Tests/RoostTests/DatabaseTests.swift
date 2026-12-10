@@ -2,6 +2,7 @@ import Nexus
 import NexusRouter
 import NIOSSL
 @testable import RoostTest
+import Spectro
 import Testing
 @testable import Roost
 
@@ -111,6 +112,16 @@ struct DatabaseTests {
         #expect(plain.tls == .disable)
         #expect(plain.spectroConfiguration().tlsConfiguration == nil)
         #expect(plain.spectroConfiguration(database: "other").database == "other")
+    }
+
+    @Test func refusedUnencryptedConnectionSaysWhatToChange() {
+        struct ServerMessage: Error, CustomStringConvertible, Sendable { var description: String }
+        let refused = SpectroError.connectionFailed(underlying: ServerMessage(
+            description: #"pg_hba.conf rejects connection for host "10.0.0.5", user "app", database "app", no encryption"#))
+        #expect(roost_encryptionHint(for: refused)?.contains("sslmode=require") == true)
+        let password = SpectroError.connectionFailed(underlying: ServerMessage(
+            description: #"password authentication failed for user "app""#))
+        #expect(roost_encryptionHint(for: password) == nil)
     }
 
     @Test func isSendable() {
