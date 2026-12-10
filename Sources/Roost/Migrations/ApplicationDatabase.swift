@@ -108,6 +108,7 @@ extension RoostApp {
     /// PostgreSQL's own message, which `PSQLError`'s description withholds.
     static func postgresMessage(_ error: any Error) -> String {
         if case SpectroError.queryExecutionFailed(_, let underlying) = error { return postgresMessage(underlying) }
+        if case SpectroError.connectionFailed(let underlying) = error { return postgresMessage(underlying) }
         if let postgres = error as? PSQLError {
             if let message = postgres.serverInfo?[.message] { return message }
             if let underlying = postgres.underlying { return "\(underlying)" }

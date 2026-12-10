@@ -189,9 +189,9 @@ await client.shutdown()
 ```
 
 `withTestRollback` rolls the test's transaction back even on success and propagates
-unexpected failures. Spectro does not support nested transactions: test workflows
-that open their own transactions, such as registration, in a separately owned
-test database. `TestApp` uses a task-local `.test` environment. If it creates its
+unexpected failures. A workflow that opens its own transaction, such as
+registration, runs inside it as a savepoint of the test's transaction.
+`TestApp` uses a task-local `.test` environment. If it creates its
 own database client, close it with `await app.shutdown()`; injected repositories
 remain owned by their caller.
 

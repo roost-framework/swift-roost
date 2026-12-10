@@ -38,7 +38,7 @@ let package = Package(
     dependencies: [
         // `Migrations` gives `App migrate` Spectro's migration command. Without `CLI`,
         // apps don't build the spectro executable or fetch Noora.
-        ecosystem("Spectro", from: "2.3.1", traits: ["Migrations"]),
+        ecosystem("Spectro", from: "4.1.0", traits: ["Migrations"]),
         // Roost doesn't use Nexus's Vapor adapter.
         ecosystem("Nexus", from: "2.1.0", traits: []),
         ecosystem("ESW", from: "1.7.0"),

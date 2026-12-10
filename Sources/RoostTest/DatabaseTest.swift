@@ -5,8 +5,8 @@ private struct TestRollback: Error {}
 
 /// Run a test with a transaction-owned repository and always roll it back.
 /// Pass the repository to `TestApp(..., repository: repo)` and to contexts.
-/// Spectro currently rejects nested transactions; test operations that start
-/// their own transaction against a separately owned test database instead.
+/// A transaction that the code under test starts, such as registration's, is a
+/// savepoint of this one, so its writes roll back too.
 public func withTestRollback(
     repository: any Repo,
     _ body: @escaping @Sendable (any Repo) async throws -> Void

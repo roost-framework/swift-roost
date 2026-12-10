@@ -491,9 +491,8 @@ database awaits `app.shutdown()` when it finishes, as well as when it throws.
 
 `app.browser()` adds a cookie jar and form submission helpers. For database
 isolation, `withTestRollback` supplies a repository to inject into the app and
-its contexts. Workflows that start their own transactions, such as registration,
-need an independently owned test database because nested transactions are not
-supported.
+its contexts. A workflow that starts its own transaction, such as registration,
+runs inside it too: its transaction is a savepoint of the test's.
 
 The executable acceptance check in [roost-cli](https://github.com/roost-framework/roost-cli) generates an app, migrates an isolated database,
 runs its tests, and exercises authentication, HTML, JSON, and two-user ownership

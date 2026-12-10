@@ -23,7 +23,6 @@ open **RoostTest** for the detailed guides:
 
 Tests that initialize an app-owned database client must await `app.shutdown()`
 on success and failure. Injected repositories remain the caller's responsibility.
-Use a test database for operations that begin their own transactions.
 
 Each test app collects the mail its requests send through `conn.mailer` in
 its own `mailbox`, whatever the app's ``RoostApp/mailer`` says, so tests

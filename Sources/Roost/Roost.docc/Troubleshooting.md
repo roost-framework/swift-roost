@@ -58,8 +58,9 @@ Use `app.browser()` to carry cookies through a browser workflow. Create separate
 browsers to model different users. Follow redirects explicitly. Await app
 shutdown when it owns a client, and keep database-owning tests isolated.
 
-Do not wrap a workflow that starts its own transaction in `withTestRollback`;
-Spectro rejects nested transactions. Use a disposable test database instead.
+A workflow that starts its own transaction, such as registration, can run in
+`withTestRollback`: its transaction is a savepoint of the test's, and rolls
+back with it.
 
 ### The previous page remains after an edit
 

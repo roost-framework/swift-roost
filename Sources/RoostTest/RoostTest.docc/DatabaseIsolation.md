@@ -39,15 +39,18 @@ write rows that outlive the test.
 The caller still owns the injected repository and its underlying client.
 The harness does not shut them down.
 
-### Use a disposable database for transaction-owning flows
+### Flows that start their own transaction
 
-Spectro rejects nested transactions. Registration and other operations that
-start their own transaction cannot run inside `withTestRollback`.
+Registration and other operations that start their own transaction run inside
+`withTestRollback` too. Their transaction is a savepoint of the test's: it rolls
+back with the test, and one that fails rolls back alone, leaving the test's
+transaction usable. Statements through any other repository of the same client
+join the test's transaction as well.
 
-Use an independently owned test database for those flows. The local reading-list
-example's `./check` helper creates one, applies migrations, runs tests, and
-removes that owned database afterward. The generated-app acceptance script uses
-a similar ownership boundary.
+A test that needs committed data uses an independently owned test database. The
+local reading-list example's `./check` helper creates one, applies migrations,
+runs tests, and removes that owned database afterward. The generated-app
+acceptance script uses a similar ownership boundary.
 
 ### Close an app-owned client
 

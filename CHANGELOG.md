@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Roost requires Spectro 4.1, from 2.3.1. The upgrade notes below list what
+  apps that use Spectro directly must check.
+- `withTestRollback` runs code that starts its own transaction, such as
+  registration: that transaction is a savepoint of the test's and rolls back
+  with it. It threw "Transaction already started", so such tests needed a
+  database of their own.
+- `App db` and `App migrate` say why PostgreSQL can't be reached, such as
+  `database "app_dev" does not exist`, about a second after they start. They
+  failed at once on Spectro 2.
 - `TestChannelSocket.receive(event:timeout:)` throws `ChannelReceiveTimeout`
   when the event doesn't arrive within `timeout`, five seconds by default,
   instead of suspending the test for good. The error names the events that did
@@ -9,6 +18,51 @@
   longer `timeout:`.
 - Documentation: `TestApp.connectSocket(_:)` says that it doesn't check its
   path, because an app has one socket.
+
+### Upgrade
+
+Spectro 4.1 crosses two major versions. Code that uses Spectro directly
+follows its [3.0](https://github.com/roost-framework/Spectro/blob/main/docs/UPGRADING-3.0.md)
+and [4.0](https://github.com/roost-framework/Spectro/blob/main/docs/UPGRADING-4.0.md)
+upgrade guides. These fail to compile until changed:
+
+- A `@Column` property's type conforms to `DatabaseValue`. Add the conformance
+  to a raw-value enum (`enum Status: String, Codable, DatabaseValue`), or
+  `JSONBValue` to a `Codable` struct stored in a `jsonb` column. 2.x silently
+  neither wrote nor read such properties.
+- `sum`, `min`, and `max` return the column's type:
+  `let total: Double? = try await query.sum { $0.quantity }` on an `Int`
+  column becomes `let total: Int? = ...`.
+- `import PostgresKit` becomes `import PostgresNIO`; Spectro no longer brings
+  postgres-kit, sql-kit, or async-kit.
+- Exhaustive switches over `SpectroError`, `FieldType`, and
+  `MigrationColumnType` need the new cases, and `SchemaMapper.extractData`
+  needs `try`.
+
+These change behaviour without a compiler error:
+
+- Inside `repo.transaction { ... }`, statements through any repository of the
+  same client, including `conn.spectro.repository()`, join the transaction, and
+  a nested `transaction` is a savepoint. To write something that must survive
+  a rollback, such as an audit record, use `Task.detached`.
+- `@BelongsTo` without `foreignKey:` finds its key by the property's name plus
+  `Id`: next to `@ForeignKey var userId`, write
+  `@BelongsTo(foreignKey: "userId") var owner: User?`, or a preload throws.
+- `$0.deletedAt == nil` matches rows where the column is NULL; it matched none.
+- Inserting a Spectro `Changeset` writes the defaults written in Swift, such as
+  `= "draft"`, and sets `insertedAt`, `createdAt`, and `updatedAt`. `Data`,
+  `Decimal`, array, and dictionary columns are now written and read: on 2.x an
+  insert left them to the database default, or failed on a `NOT NULL` column.
+- A column value that a field can't decode throws
+  `SpectroError.resultDecodingFailed` instead of keeping the field's default.
+- Waiting for a pooled connection ends after 10 seconds with
+  `SpectroError.connectionPoolExhausted`; `DatabaseConfiguration`'s
+  `connectionAcquireTimeout` changes the limit. When PostgreSQL can't be
+  reached, the wait ends with `SpectroError.connectionFailed` and the reason,
+  after one second if the pool has no connection yet.
+- A `.sql` file in a migration directory not named
+  `<unix_epoch_seconds>_<name>.sql` stops `migrate` with an error naming it
+  instead of being skipped.
 
 ## 2.6.0 — 2026-12-10
 
