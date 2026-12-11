@@ -455,7 +455,7 @@ Run `roost <command> --help` for options.
 | Command                                                       | Purpose                                                                         |
 | ------------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | `roost new MyApp`                                             | Create an app with PostgreSQL configuration, ESW, and Pico CSS.                 |
-| `roost gen auth`                                              | Add and register browser authentication, with password reset by email.          |
+| `roost gen auth`                                              | Add and register browser authentication, with email confirmation, password reset and settings. |
 | `roost gen resource Post title:string body:text`              | Generate a complete HTML resource.                                              |
 | `roost gen resource Post title:string --json`                 | Generate a JSON resource.                                                       |
 | `roost gen resource Post title:string --both --scope user_id` | Generate authenticated HTML and JSON controllers with ownership checks.         |

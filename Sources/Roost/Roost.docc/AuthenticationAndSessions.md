@@ -65,10 +65,12 @@ roost gen auth
 ```
 
 The generator adds user and token models, migrations, credential handling,
-`RegistrationController`, `SessionController`, and `ResetPasswordController`
-with their routes in `Routes/AuthRoutes.swift`, templates, and current-user
-loading. After migrations, registration and login are at `/auth/register` and
-`/auth/login`.
+`RegistrationController`, `SessionController`, `ConfirmationController`,
+`ResetPasswordController`, and `SettingsController` with their routes in
+`Routes/AuthRoutes.swift`, templates, current-user loading, and tests of the
+emailed flows. After migrations, registration and login are at
+`/auth/register` and `/auth/login`, and the signed-in user's settings at
+`/auth/settings`.
 
 Password hashing uses the framework's ``Auth`` helpers. Successful login stores
 a random session token, persists its digest for later lookup, and rotates the
@@ -83,6 +85,19 @@ password deletes every token of the user, so their open sessions end, and
 leaves them to log in. Set the sender's address in
 `Notifiers/UserNotifier.swift`, and `ROOST_URL` in production so the link
 names the app's public address.
+
+Registration signs the new user in and emails a confirmation link, which works
+once for seven days. The link opens a page whose button confirms the account,
+so a mail scanner that follows links confirms nothing, and `/auth/confirm/new`
+sends another link to an account that still needs one. An unconfirmed account
+works: `user.confirmedAt` is `nil` until the user confirms, so a plug that
+requires it can redirect elsewhere.
+
+`/auth/settings` changes the email or the password, each after the current
+password. A new email takes effect when the user opens the link sent to it,
+which stops working if the email changes first. A new password deletes every
+token of the user, so every other session ends, and signs the request that
+changed it in again.
 
 ### Distinguish loading from requiring a user
 

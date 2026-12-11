@@ -68,7 +68,7 @@ Each table gives a status:
 | `mix phx.gen.live` | `roost gen live Post title:string` | Works |
 | `mix phx.gen.context` | `roost gen context` | Works |
 | `mix phx.gen.schema` | `roost gen schema` | Works |
-| `mix phx.gen.auth` | `roost gen auth`: registration, login, logout, and password reset by email. No email confirmation or settings pages. | Partial |
+| `mix phx.gen.auth` | `roost gen auth`: registration, login, logout, email confirmation, password reset by email, and a settings page that changes the email or the password, with tests of the emailed flows. No "remember me" cookie or magic links. | Works |
 | `mix phx.gen.release --docker` | `roost gen dockerfile`. See <doc:ConfigurationAndDeployment#Deploy-with-Docker> for what it lacks. | Partial |
 | `mix phx.gen.channel`, `phx.gen.socket`, `phx.gen.presence`, `phx.gen.notifier`, `phx.gen.secret`, `phx.gen.cert`, `phx.gen.embedded` | None | None |
 | `mix ecto.gen.migration` | `roost gen migration add_post_index` | Works |
