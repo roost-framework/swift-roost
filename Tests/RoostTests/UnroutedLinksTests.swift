@@ -4,16 +4,6 @@ import Roost
 import Testing
 
 private struct LinkedApp: RoostApp {
-    /// A directory `roost_staticFiles` serves, holding `robots.txt`.
-    static let publicDirectory: String = {
-        let directory = NSTemporaryDirectory() + "roost-unrouted-\(UUID().uuidString)"
-        try? FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
-        try? "User-agent: *".write(toFile: directory + "/robots.txt", atomically: true, encoding: .utf8)
-        return directory
-    }()
-
-    var plugs: [Plug] { [roost_staticFiles(from: Self.publicDirectory)] }
-
     @RouteBuilder var routes: [Route] {
         GET("/posts") { $0.text("posts") }
         GET("/posts/:id") { $0.text("post") }
@@ -23,6 +13,17 @@ private struct LinkedApp: RoostApp {
         scope("/admin") {
             GET("/stats") { $0.text("stats") }
         }
+    }
+}
+
+/// Serves the directory a test binds to `publicDirectory` with `roost_staticFiles`.
+private struct StaticApp: RoostApp {
+    @TaskLocal static var publicDirectory = ""
+
+    var plugs: [Plug] { [roost_staticFiles(from: Self.publicDirectory)] }
+
+    @RouteBuilder var routes: [Route] {
+        GET("/posts") { $0.text("posts") }
     }
 }
 
@@ -88,9 +89,15 @@ struct UnroutedLinksTests {
 
     @Test("A file roost_staticFiles serves counts as routed")
     func staticFile() async throws {
-        let app = try await TestApp(LinkedApp.self, database: .some(nil))
-        let response = page(#"<a href="/robots.txt">Robots</a> <a href="/missing.txt">Missing</a>"#)
-        #expect(try await app.unroutedLinks(in: response) == ["GET /missing.txt"])
+        let directory = NSTemporaryDirectory() + "roost-unrouted-\(UUID().uuidString)"
+        try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(atPath: directory) }
+        try "User-agent: *".write(toFile: directory + "/robots.txt", atomically: true, encoding: .utf8)
+        try await StaticApp.$publicDirectory.withValue(directory) {
+            let app = try await TestApp(StaticApp.self, database: .some(nil))
+            let response = page(#"<a href="/robots.txt">Robots</a> <a href="/missing.txt">Missing</a>"#)
+            #expect(try await app.unroutedLinks(in: response) == ["GET /missing.txt"])
+        }
     }
 
     @Test("Other sites, anchors, mailto and relative links are skipped")

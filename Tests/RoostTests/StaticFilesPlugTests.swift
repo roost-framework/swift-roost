@@ -7,10 +7,15 @@ import Testing
 @testable import Roost
 
 @Suite("Static File Serving")
-struct StaticFilesPlugTests {
+final class StaticFilesPlugTests: Sendable {
 
-    /// Temporary directory populated with test files for each test instance.
+    /// Temporary directory populated with test files for each test instance,
+    /// removed when the test ends.
     let tempDir: String
+
+    deinit {
+        try? FileManager.default.removeItem(atPath: tempDir)
+    }
 
     init() throws {
         let tmp =
