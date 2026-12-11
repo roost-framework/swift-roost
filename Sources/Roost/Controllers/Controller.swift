@@ -120,27 +120,33 @@ public struct ActionPlug<Action: ControllerAction>: Sendable {
 
 /// A GET route handled by a controller action.
 public func GET<C: Controller>(_ path: String, _ controller: C.Type, _ action: C.Action) -> Route {
-    Route(method: .get, path: path, handler: C.roost_handler(for: action))
+    roost_route(.get, path, C.self, action)
 }
 
 /// A POST route handled by a controller action.
 public func POST<C: Controller>(_ path: String, _ controller: C.Type, _ action: C.Action) -> Route {
-    Route(method: .post, path: path, handler: C.roost_handler(for: action))
+    roost_route(.post, path, C.self, action)
 }
 
 /// A PUT route handled by a controller action.
 public func PUT<C: Controller>(_ path: String, _ controller: C.Type, _ action: C.Action) -> Route {
-    Route(method: .put, path: path, handler: C.roost_handler(for: action))
+    roost_route(.put, path, C.self, action)
 }
 
 /// A PATCH route handled by a controller action.
 public func PATCH<C: Controller>(_ path: String, _ controller: C.Type, _ action: C.Action) -> Route {
-    Route(method: .patch, path: path, handler: C.roost_handler(for: action))
+    roost_route(.patch, path, C.self, action)
 }
 
 /// A DELETE route handled by a controller action.
 public func DELETE<C: Controller>(_ path: String, _ controller: C.Type, _ action: C.Action) -> Route {
-    Route(method: .delete, path: path, handler: C.roost_handler(for: action))
+    roost_route(.delete, path, C.self, action)
+}
+
+/// A route to a controller action, which `App routes --format json` names.
+func roost_route<C: Controller>(_ method: HTTPRequest.Method, _ path: String, _: C.Type, _ action: C.Action) -> Route {
+    roost_described(Route(method: method, path: path, handler: C.roost_handler(for: action)),
+                    .controller(String(describing: C.self), action: action.rawValue))
 }
 
 /// The REST actions ``resources(_:_:only:except:)`` routes, in matching order.
@@ -207,6 +213,6 @@ public func resources<C: Controller>(
               only?.contains(action) ?? true,
               !except.contains(action) else { return nil }
         let suffix = base.isEmpty && route.suffix.isEmpty ? "/" : route.suffix
-        return Route(method: route.method, path: base + suffix, handler: C.roost_handler(for: action))
+        return roost_route(route.method, base + suffix, C.self, action)
     }
 }

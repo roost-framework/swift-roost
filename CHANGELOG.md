@@ -51,6 +51,20 @@
   Its live client, since 1.13.0, also brings key, focus and window bindings,
   `esw-throttle`, loading classes, `esw-disable-with`, and JavaScript hooks
   (`registerHooks`, `esw-hook`).
+- `App routes --format json` lists the app's routes as JSON Lines, for
+  tools such as `roost routes`: a `begin` line with `"protocol":1`, one
+  `route` line per route in the order the app declares them, then a
+  `summary` line with their count. A route line holds the `method` and `path`, and its
+  `handler`: `controller`, with the `controller` type and its `action`,
+  for `GET("/", PageController.self, .home)` and `resources`; `live`, with
+  the `page` type, for `live(_:_:title:)`, whose `_live/` client, stream
+  and event endpoints are marked `"internal":true` with their `endpoint`;
+  or `closure` for a route built from a closure, such as `health()`.
+  `App routes` and `--format text` print the same table as before, byte
+  for byte. The helpers record a route's handler only while this command
+  builds the routes, so the server builds and matches routes as before.
+  Scope plugs are not listed: neither plugs nor `NamedPipeline` values
+  carry a name.
 
 ## 3.4.0 — 2026-12-11
 

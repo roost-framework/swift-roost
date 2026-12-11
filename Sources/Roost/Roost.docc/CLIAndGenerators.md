@@ -181,7 +181,7 @@ Its `./dev` and `./check` helpers own local setup and disposable test databases.
 | `migrate down --step 2` | Roll back the two newest migrations; `--all` rolls back every one. |
 | `db setup` | Start the development database, create the app's database, migrate it, and run `Seeds/<env>.sql` when it exists. |
 | `db create / drop / seed / reset` | Create, drop, or seed the database; `reset` drops it and runs `setup`. |
-| `routes` | Every route's method and path, in matching order. |
+| `routes` | Every route's method and path, in the order the app declares them, with the controller action or live page that handles it on a terminal. |
 | `server --port 8080` | Start the development database, then build, serve, and watch for edits. |
 | `build` | Build the app and its configured CSS assets. |
 | `gen dockerfile` | Generate the Linux container build and runtime recipe. |

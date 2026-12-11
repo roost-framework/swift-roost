@@ -85,8 +85,15 @@ public struct LiveRoute<View: Interactive>: Sendable, Service {
 
     /// The client, stream and event routes under `base`, whose instance and
     /// asset parameters are named `id` and `asset`.
-    @RouteBuilder func transportRoutes(at base: String, id idParameter: String, asset: String,
-                                       authorizingAssets: Bool) -> [Route] {
+    func transportRoutes(at base: String, id idParameter: String, asset: String, authorizingAssets: Bool) -> [Route] {
+        let page = String(describing: View.self)
+        let routes = transportEndpoints(at: base, id: idParameter, asset: asset, authorizingAssets: authorizingAssets)
+        return zip(routes, ["assets", "stream", "event"]).map { roost_described($0, .liveTransport(page: page, endpoint: $1)) }
+    }
+
+    /// The routes of `transportRoutes(at:id:asset:authorizingAssets:)`, in this order: assets, stream, event.
+    @RouteBuilder private func transportEndpoints(at base: String, id idParameter: String, asset: String,
+                                                  authorizingAssets: Bool) -> [Route] {
         GET("\(base)/assets/:\(asset)") { conn in
             if authorizingAssets {
                 do { try await authorize(conn) } catch { return failure(error, conn: conn) }

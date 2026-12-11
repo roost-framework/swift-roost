@@ -41,14 +41,15 @@ public func live<Page: LivePage>(
     let base = (path.hasSuffix("/") ? String(path.dropLast()) : path) + "/_live"
     let route = LiveRoute(page, path: base, capacity: capacity, lifetime: lifetime, relay: nil, authorize: authorize)
     LiveRegistry.current?.register(route)
-    return [GET(path) { conn in
+    let page = GET(path) { conn in
         // The request's path carries the scope's prefix and the page's parameters.
         let own = "/" + conn.pathInfo.joined(separator: "/")
         let context = LiveContext(parameters: conn.queryParams.merging(conn.params) { $1 },
                                   location: LiveLocation(url: conn.request.path ?? "/"))
         return try await route.render(conn, title: title, context: context,
                                       transport: (own == "/" ? "" : own) + "/_live")
-    }] + route.transportRoutes(at: base, id: "live_id", asset: "live_asset", authorizingAssets: true)
+    }
+    return [roost_described(page, .live(page: String(describing: Page.self)))] + route.transportRoutes(at: base, id: "live_id", asset: "live_asset", authorizingAssets: true)
 }
 
 extension Connection {

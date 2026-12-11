@@ -209,7 +209,8 @@ extension RoostApp {
             if status != 0 { exit(status) }
             return
         case "routes":
-            print(app.roost_routeTable)
+            let status = app.runRoutesCommand(arguments)
+            if status != 0 { exit(status) }
             return
         default:
             break
@@ -303,7 +304,9 @@ extension RoostApp {
 
 extension RoostApp {
     /// What `App routes` prints, like `mix phx.routes`: each route's method and
-    /// path, one per line, in matching order.
+    /// path, one per line, in the order the app declares them. Tools read it: keep
+    /// its format.
+    /// `App routes --format json` prints `roost_routeListing` instead.
     package var roost_routeTable: String {
         let routes = self.routes
         let width = routes.map(\.method.rawValue.count).max() ?? 0
