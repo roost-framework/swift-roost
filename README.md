@@ -57,9 +57,11 @@ struct PageController: Controller {
 }
 ```
 
-**Roost 3.4.0** accepts file uploads, builds a resource's paths with `path(_:)`, sends email
-attachments, pushes jobs with a priority and a delay, and answers health checks at `/health`,
-on top of 3.3's sessions in an encrypted cookie that survives restarts and an app that keeps running when its database goes away,
+**Roost 3.5.0** keeps a live page's state in its URL and sets its title from its state,
+routes a request to the most specific route, fills an edit form from its record with `FormValues`,
+applies pending migrations before the first database test, and lists each route's handler for `roost routes`,
+on top of 3.4's file uploads, resource paths with `path(_:)`, email attachments, jobs with a priority
+and a delay, and health checks at `/health`, 3.3's sessions in an encrypted cookie that survives restarts and an app that keeps running when its database goes away,
 3.2's local mail relay without TLS and its advice when PostgreSQL
 refuses a plain connection, 3.1's `DATABASE_URL`, TLS for PostgreSQL, jobs with the app's PubSub, mailer
 and repository, and `withTestDatabase` for database tests, 3.0's move to Spectro 4.1 and ESW 1.9 and its
@@ -74,7 +76,7 @@ key-value stores. Routes name controller actions the compiler
 checks; `resources` builds REST routes and controller plugs run before chosen
 actions. `conn.permit` decodes only declared fields. Requests are logged and traced
 by action with secrets filtered. It uses
-published Nexus 2.x (from 2.1.0), Spectro 4.x (from 4.1.0), and ESW 1.x (from 1.9.0). Moving from
+published Nexus 2.x (from 2.1.0), Spectro 4.x (from 4.1.0), and ESW 1.x (from 1.14.0). Moving from
 Peregrine? Follow the [upgrade guide](guides/renaming-to-roost.md).
 [See what is implemented and what remains.](Sources/Roost/Roost.docc/ProjectStatus.md)
 
@@ -196,8 +198,8 @@ swift build -c release --product roost
 
 Then copy `.build/release/roost` to a directory on your `PATH`.
 
-Generated apps download Roost 3.4.0, Spectro 4.x (from 4.1.0), Nexus 2.x (from 2.1.0),
-and ESW 1.x (from 1.9.0) through SwiftPM. No companion source checkouts or dependency overrides are needed.
+Generated apps download Roost 3.5.0, Spectro 4.x (from 4.1.0), Nexus 2.x (from 2.1.0),
+and ESW 1.x (from 1.14.0) through SwiftPM. No companion source checkouts or dependency overrides are needed.
 Roost turns off Nexus's default `Vapor` trait, so SwiftPM skips Vapor and its dependencies.
 Existing apps retain their resolved versions until you run `swift package update`.
 
@@ -547,7 +549,7 @@ does not apply migrations.
 runtime, installs zlib, and includes public assets, the executable's resource
 bundles, and `Sources/Migrations/` for an app without a registry. Supply the
 `DB_*` variables to the container. Generated Dockerfiles resolve published
-dependencies, including Roost 3.4.0; no framework source checkout is required
+dependencies, including Roost 3.5.0; no framework source checkout is required
 in the container build context.
 
 ## Troubleshooting

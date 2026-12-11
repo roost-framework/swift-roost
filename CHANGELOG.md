@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 3.5.0 — 2026-12-11
+
+Live pages that keep their state in the URL and set their title from it,
+routing to the most specific route, edit forms filled from their record, and
+each route's handler for `roost routes`. roost-cli 3.8.0 generates apps that
+use them.
 
 - When several routes match a request, the most specific wins, whatever the
   order of `routes`: a fixed segment beats a parameter and a parameter beats a
@@ -65,6 +70,22 @@
   builds the routes, so the server builds and matches routes as before.
   Scope plugs are not listed: neither plugs nor `NamedPipeline` values
   carry a name.
+
+### Upgrade
+
+Run `swift package update` in an app to get ESW 1.14.0. Then check three
+changes of behaviour:
+
+- A request that several routes match now goes to the most specific of them,
+  not to the first declared: an app that declared `/posts/:slug` above
+  `/posts/new` on purpose, to catch every path, now sees `/posts/new` reach its
+  own route. `App routes` still lists the routes in declaration order.
+- Key path rules other than `required` skip a blank string: an app that relied
+  on `.email`, `.url`, `.format` or `.length(min:)` alone to reject an empty
+  field needs `.required` for it.
+- When `App.jobs` is a `PostgresJobQueue`, `TestApp` refuses the jobs it
+  doesn't list, as the server does: a test that pushes one now fails, and the
+  job belongs in `JobQueue.postgres(…)`.
 
 ## 3.4.0 — 2026-12-11
 

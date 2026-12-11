@@ -11,7 +11,7 @@ over HTTP.
 
 Use Swift 6.3 or later, the `roost` CLI, and Apple's container tool or Docker
 for the development database (or a PostgreSQL server of your own). The app
-resolves Nexus 2.x (from 2.1.0), Spectro 4.x (from 4.1.0), and ESW 1.x (from 1.9.0) from
+resolves Nexus 2.x (from 2.1.0), Spectro 4.x (from 4.1.0), and ESW 1.x (from 1.14.0) from
 their releases; no companion source checkouts are needed. On Debian/Ubuntu,
 install `zlib1g-dev` before building. The generated Dockerfile installs the
 build headers and runtime zlib package.
