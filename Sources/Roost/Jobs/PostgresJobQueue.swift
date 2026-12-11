@@ -136,6 +136,11 @@ public final class PostgresJobQueue: RoostJobQueue, Service, @unchecked Sendable
     }
 
     public func push<J: RoostJob>(_ jobType: J.Type, parameters: J.Parameters) async throws {
+        try await push(jobType, parameters: parameters, options: JobOptions())
+    }
+
+    /// Stores the job with its priority, to run no sooner than `options.delay` from now.
+    public func push<J: RoostJob>(_ jobType: J.Type, parameters: J.Parameters, options: JobOptions) async throws {
         guard let prepared = lock.withLock({ prepared }) else {
             throw RoostJobQueueError("PostgresJobQueue isn't running: return it from RoostApp.jobs")
         }
@@ -143,7 +148,19 @@ public final class PostgresJobQueue: RoostJobQueue, Service, @unchecked Sendable
             throw RoostJobQueueError("PostgresJobQueue runs only the jobs it lists: JobQueue.postgres(\(J.name).self, …)")
         }
         try await ready()
-        try await prepared.queue.push(JobName(J.name, parameters: J.Parameters.self), parameters: parameters)
+        let delay = options.delay.components
+        let runAt = Date.now.addingTimeInterval(Double(delay.seconds) + Double(delay.attoseconds) / 1e18)
+        let priority: JobsPostgres.PostgresJobQueue.JobPriority =
+            switch options.priority {
+            case .lowest: .lowest
+            case .lower: .lower
+            case .normal: .normal
+            case .higher: .higher
+            case .highest: .highest
+            }
+        try await prepared.queue.push(
+            JobName(J.name, parameters: J.Parameters.self), parameters: parameters,
+            options: .init(delayUntil: runAt, priority: priority))
     }
 
     public func run() async throws {

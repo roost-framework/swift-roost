@@ -65,6 +65,22 @@ are logged. When the app stops, running jobs have 30 seconds to finish.
 `JobQueue.inMemory()` keeps nothing: it runs each job inside `push`, in the
 request that pushes it, and doesn't run scheduled jobs.
 
+### Order and delay jobs
+
+Pass ``JobOptions`` to give a job a priority, or to run it later, like Oban's
+`priority` and `scheduled_at`:
+
+```swift
+try await conn.jobs.push(ReminderJob.self, parameters: .init(id: id),
+                         options: JobOptions(priority: .higher, delay: .seconds(3600)))
+```
+
+Among the jobs waiting, a worker takes those of the highest priority first,
+from `.lowest` to `.highest`; the default is `.normal`. A delayed job waits in
+the database until its time. In a `TestApp`, a job pushed inline runs at once,
+whatever its options, and `app.jobs.pending(_:)` shows the options of the jobs
+it keeps.
+
 ## Schedule recurring jobs
 
 Return the schedule from ``RoostApp/scheduledJobs``. ``PostgresJobQueue``
@@ -110,4 +126,5 @@ comes from the test app's database client, ``JobContext/spectro``. Its
 - ``PostgresJobQueue``
 - ``InMemoryJobQueue``
 - ``RoostJobQueueError``
+- ``JobOptions``
 - ``ScheduledJobEntry``

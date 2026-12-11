@@ -285,6 +285,38 @@ struct PostgresJobQueueTests {
         }
     }
 
+    @Test func theInMemoryQueueKeepsAPendingJobsOptions() async throws {
+        let queue = InMemoryJobQueue(runInline: false)
+        try await queue.push(Greeting.self, parameters: .init(name: "plain"))
+        try await queue.push(Greeting.self, parameters: .init(name: "urgent"),
+                             options: JobOptions(priority: .highest, delay: .seconds(60)))
+        let pending = queue.pending(Greeting.self)
+        #expect(pending.map(\.parameters.name) == ["plain", "urgent"])
+        #expect(pending.map(\.options) == [JobOptions(), JobOptions(priority: .highest, delay: .seconds(60))])
+    }
+
+    @Test(.timeLimit(.minutes(1)), .enabled(if: PostgresTestDatabase.database != nil))
+    func aDelayedJobWaitsAndKeepsItsPriority() async throws {
+        let queueName = UUID().uuidString
+        let queue = PostgresJobQueue(jobs: [Greeting.self], queueName: queueName)
+        let soon = UUID().uuidString, later = UUID().uuidString
+        try await run(queue) {
+            try await queue.push(Greeting.self, parameters: .init(name: later),
+                                 options: JobOptions(priority: .highest, delay: .seconds(3600)))
+            try await queue.push(Greeting.self, parameters: .init(name: soon), options: JobOptions(delay: .seconds(2)))
+            try await Task.sleep(for: .seconds(1))
+            #expect(JobRuns.shared.count(soon) == 0)
+            try await JobRuns.shared.wait(for: soon)
+            // The job an hour away is still queued, with its priority.
+            let rows = try await withClient { client in
+                try await client.query("SELECT priority FROM swift_jobs.queues WHERE queue_name = \(queueName)")
+                    .collect()
+            }
+            #expect(try rows.map { try $0.decode(Int16.self) } == [4])
+            #expect(JobRuns.shared.count(later) == 0)
+        }
+    }
+
     @Test(.timeLimit(.minutes(1)), .enabled(if: PostgresTestDatabase.database != nil))
     func pushedJobsRunInTheBackground() async throws {
         let queue = PostgresJobQueue(jobs: [Greeting.self], queueName: UUID().uuidString)

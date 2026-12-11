@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `push(_:parameters:options:)` takes `JobOptions`: a priority, from
+  `.lowest` to `.highest`, and a delay before the job may run, like Oban's
+  `priority` and `scheduled_at`. `PostgresJobQueue` stores both, and a
+  worker takes the waiting jobs of the highest priority first.
+  `InMemoryJobQueue` keeps them in `pending(_:)`. A custom `RoostJobQueue`
+  gets a default that ignores them.
 - `health()` adds a `GET /health` route for a load balancer's or a
   platform's health check. It answers 200 when the app's database answers
   `SELECT 1` within three seconds, 503 otherwise, and 200 for an app without

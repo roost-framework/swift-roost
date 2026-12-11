@@ -8,6 +8,30 @@ import Spectro
 /// A job that was enqueued but not yet executed.
 public struct PendingJob<J: RoostJob>: Sendable {
     public let parameters: J.Parameters
+    /// The priority and delay the job was pushed with.
+    public let options: JobOptions
+}
+
+/// How urgently a pushed job runs, and how soon.
+///
+/// ```swift
+/// try await conn.jobs.push(Reminder.self, parameters: reminder,
+///                          options: JobOptions(priority: .higher, delay: .seconds(3600)))
+/// ```
+public struct JobOptions: Sendable, Equatable {
+    /// Among the jobs waiting, a worker takes those of the highest priority first.
+    public enum Priority: Int, Sendable, CaseIterable {
+        case lowest, lower, normal, higher, highest
+    }
+
+    public var priority: Priority
+    /// How long after the push the job may run; `.zero` runs it as soon as a worker is free.
+    public var delay: Duration
+
+    public init(priority: Priority = .normal, delay: Duration = .zero) {
+        self.priority = priority
+        self.delay = delay
+    }
 }
 
 /// A job that was discarded after exhausting all retry attempts.
@@ -55,6 +79,17 @@ public struct ScheduledJobEntry: @unchecked Sendable {
 public protocol RoostJobQueue: Sendable {
     /// Enqueues a job for execution.
     func push<J: RoostJob>(_ jobType: J.Type, parameters: J.Parameters) async throws
+
+    /// Enqueues a job with a priority, to run no sooner than `options.delay` from now.
+    func push<J: RoostJob>(_ jobType: J.Type, parameters: J.Parameters, options: JobOptions) async throws
+}
+
+extension RoostJobQueue {
+    /// Pushes the job as ``push(_:parameters:)`` does, for a queue that neither
+    /// orders nor delays its jobs.
+    public func push<J: RoostJob>(_ jobType: J.Type, parameters: J.Parameters, options: JobOptions) async throws {
+        try await push(jobType, parameters: parameters)
+    }
 }
 
 // MARK: - Internal type-erased storage
@@ -62,6 +97,7 @@ public protocol RoostJobQueue: Sendable {
 private struct AnyJobRecord: Sendable {
     let jobTypeName: String
     let parametersData: Data
+    let options: JobOptions
 }
 
 // MARK: - InMemoryJobQueue
@@ -104,6 +140,12 @@ public final class InMemoryJobQueue: RoostJobQueue, @unchecked Sendable {
     // MARK: - RoostJobQueue
 
     public func push<J: RoostJob>(_ jobType: J.Type, parameters: J.Parameters) async throws {
+        try await push(jobType, parameters: parameters, options: JobOptions())
+    }
+
+    /// Runs the job inside `push` when ``runInline`` is `true`, whatever its options;
+    /// otherwise keeps it, with its options, in ``pending(_:)``.
+    public func push<J: RoostJob>(_ jobType: J.Type, parameters: J.Parameters, options: JobOptions) async throws {
         let typeName = String(describing: J.self)
         let data     = try JSONEncoder().encode(parameters)
         let ctx      = makeContext()
@@ -124,7 +166,7 @@ public final class InMemoryJobQueue: RoostJobQueue, @unchecked Sendable {
                 }
             }
         } else {
-            lock.withLock { pendingJobs.append(AnyJobRecord(jobTypeName: typeName, parametersData: data)) }
+            lock.withLock { pendingJobs.append(AnyJobRecord(jobTypeName: typeName, parametersData: data, options: options)) }
         }
     }
 
@@ -139,7 +181,7 @@ public final class InMemoryJobQueue: RoostJobQueue, @unchecked Sendable {
                 .compactMap { record in
                     guard let params = try? JSONDecoder().decode(J.Parameters.self, from: record.parametersData)
                     else { return nil }
-                    return PendingJob(parameters: params)
+                    return PendingJob(parameters: params, options: record.options)
                 }
         }
     }
