@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.3.1 — 2026-12-11
+
+- A database that failed for a minute stopped the whole app. The connection
+  pool's circuit breaker tripped, the job scheduler failed to take its lock,
+  and the error went up to the app's service group, which shut the server
+  down, routes that never touch the database included. `PostgresJobQueue`
+  now logs a failed run and starts its workers again after a delay that
+  doubles from one second up to thirty, until the database is back or the
+  app stops.
+
 ## 3.3.0 — 2026-12-11
 
 Sessions in an encrypted cookie, which survive restarts. roost-cli 3.6.0
