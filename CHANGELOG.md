@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- `Mailer.environmentDelivery()` is public: an app's own `mailer` can return
+  it outside development, so a local relay such as Mailpit is configured in
+  App.swift, versioned with the app, while production keeps the default:
+  `ROOST_SMTP_URL`, the warning when no mail leaves the server, and the stop
+  at launch on an unreadable URL. Overriding `mailer` lost all three.
+
 ## 3.3.1 — 2026-12-11
 
 - A database that failed for a minute stopped the whole app. The connection

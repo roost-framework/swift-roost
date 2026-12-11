@@ -155,7 +155,7 @@ extension RoostApp {
     public var jobs: (any RoostJobQueue)? { nil }
 
     public var mailer: any MailDelivery {
-        Mailer.environmentDelivery(ProcessInfo.processInfo.environment, env: Roost.env)
+        Mailer.environmentDelivery()
     }
 
     public var scheduledJobs: [ScheduledJobEntry] { [] }

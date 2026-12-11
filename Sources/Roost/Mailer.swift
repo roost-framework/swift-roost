@@ -107,8 +107,25 @@ struct MisconfiguredDelivery: MailDelivery {
 }
 
 extension Mailer {
-    /// ``RoostApp/mailer``'s default: `ROOST_SMTP_URL` when it's set, otherwise the logger.
-    static func environmentDelivery(_ environment: [String: String], env: Environment) -> any MailDelivery {
+    /// ``RoostApp/mailer``'s default: ``SMTPDelivery`` for `ROOST_SMTP_URL`
+    /// when it's set, otherwise a logger.
+    ///
+    /// Return it from your own `mailer` to keep the default everywhere but in
+    /// one environment, such as a local relay in development:
+    ///
+    /// ```swift
+    /// var mailer: any MailDelivery {
+    ///     Roost.env == .dev
+    ///         ? SMTPDelivery(host: "localhost", port: 1025, username: "", password: "", security: .none)
+    ///         : Mailer.environmentDelivery()
+    /// }
+    /// ```
+    ///
+    /// A `ROOST_SMTP_URL` that can't be read gives a mailer that `main()`
+    /// refuses, so the app stops at launch, as with the default.
+    public static func environmentDelivery(
+        _ environment: [String: String] = ProcessInfo.processInfo.environment, env: Environment = Roost.env
+    ) -> any MailDelivery {
         if let url = environment["ROOST_SMTP_URL"], !url.isEmpty {
             do { return try SMTPDelivery(url: url) }
             catch { return MisconfiguredDelivery(error: .invalidURL(MailError.smtpURLRequirements)) }

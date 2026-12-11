@@ -55,7 +55,23 @@ A local relay such as Mailpit has no TLS: ask for none by name, with
 `ROOST_SMTP_URL=smtp://localhost:1025?tls=none`. The app keeps the default
 mailer, so production still reads its own `ROOST_SMTP_URL`. Without TLS a
 password crosses the network in the clear: keep `tls=none` to a relay on the
-same machine. In code, the same choice is ``SMTPDelivery/Security/none``.
+same machine.
+
+To keep that choice in the app's code, versioned with it like Phoenix's
+`config/dev.exs`, return ``Mailer/environmentDelivery(_:env:)`` from your own
+`mailer` outside development, with ``SMTPDelivery/Security/none`` for the
+relay:
+
+```swift
+var mailer: any MailDelivery {
+    Roost.env == .dev
+        ? SMTPDelivery(host: "localhost", port: 1025, username: "", password: "", security: .none)
+        : Mailer.environmentDelivery()
+}
+```
+
+Production then still reads `ROOST_SMTP_URL`, warns when no mail leaves the
+server, and stops at launch on an unreadable URL.
 
 ### Build links
 
