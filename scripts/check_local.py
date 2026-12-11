@@ -170,10 +170,14 @@ def main():
             job(env, log)
             print(f"✔ {name} ({time.monotonic() - start:.0f}s)", flush=True)
         except (subprocess.CalledProcessError, RuntimeError, OSError) as error:
-            with open(log, "a") as out:
-                print(error, file=out)
-            print(f"✘ {name} ({time.monotonic() - start:.0f}s): {log}", flush=True)
+            # Counted first: a log that can't be written, as when its folder was removed, still fails the job.
             failed.append(name)
+            try:
+                with open(log, "a") as out:
+                    print(error, file=out)
+                print(f"✘ {name} ({time.monotonic() - start:.0f}s): {log}", flush=True)
+            except OSError:
+                print(f"✘ {name} ({time.monotonic() - start:.0f}s): {error}", flush=True)
 
     # The container builds apart from this machine, so it runs alongside the other jobs.
     container = None
