@@ -35,6 +35,13 @@ struct CounterApp: RoostApp {
 }
 ```
 
+`handleEvent(_:state:conn:)` is optional: a page the browser only displays
+leaves it out, and an event it receives fails with `LiveError.invalidEvent`.
+Don't define `handleEvent(_:state:)`, without `conn`. It's ESW's method,
+through which Roost passes events to `handleEvent(_:state:conn:)` and
+broadcasts to `handleInfo(_:state:conn:)`: a page's own replaces it, and the
+page stops receiving broadcasts.
+
 ``live(_:_:title:capacity:lifetime:authorize:)`` returns four routes: the page
 at its path, and the page's client, stream and events under `path/_live/`. The
 page applies the application's normal layout, creates a session-owned instance,

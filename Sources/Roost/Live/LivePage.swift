@@ -11,6 +11,14 @@ public protocol LivePage: Interactive {
     associatedtype Info: Sendable = Never
 
     func mount(_ conn: Connection, context: LiveContext) async throws -> State
+
+    /// Updates the state for an event the browser sends. Default: refuses every
+    /// event with `LiveError.invalidEvent`, for a page the browser only displays.
+    ///
+    /// Don't define `handleEvent(_:state:)`, without `conn`: it's ESW's method,
+    /// through which Roost passes events here and broadcasts to
+    /// ``handleInfo(_:state:conn:)``. A page's own would replace it, and its
+    /// broadcasts would stop arriving.
     func handleEvent(_ event: LiveEvent, state: State, conn: Connection) async throws -> State
 
     /// The topics this page listens to, decided when it's rendered. Default: none.
@@ -26,6 +34,10 @@ extension LivePage {
     public func topics(_ conn: Connection, context: LiveContext) throws -> [String] { [] }
 
     public func handleInfo(_ info: Info, state: State, conn: Connection) async throws -> State { state }
+
+    public func handleEvent(_ event: LiveEvent, state: State, conn: Connection) async throws -> State {
+        throw LiveError.invalidEvent
+    }
 
     public func mount(_ context: LiveContext) async throws -> State {
         guard let conn = LiveRequest.connection else { throw LiveError.unauthorized }

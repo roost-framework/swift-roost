@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `LivePage.handleEvent(_:state:conn:)` is optional: a page the browser only
+  displays leaves it out, and an event it receives fails with
+  `LiveError.invalidEvent`. A page had to write one, and writing ESW's
+  `handleEvent(_:state:)` instead compiled but replaced Roost's dispatch, so
+  the page stopped receiving broadcasts; the protocol's documentation and the
+  live pages guide now warn against it.
 - An `Email` takes `attachments`, `EmailAttachment` values with a filename,
   a media type and their data. `SMTPDelivery` sends them after the body as a
   multipart message, with a filename in any script; the development logger

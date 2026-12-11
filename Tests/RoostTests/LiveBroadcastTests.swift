@@ -6,6 +6,21 @@ import Testing
 
 @Suite("Live broadcasts from the domain")
 struct LiveBroadcastTests {
+    /// A page the browser only displays: it handles no events.
+    fileprivate struct Board: LivePage {
+        func mount(_ conn: Connection, context: LiveContext) async throws -> Int { 0 }
+        func render(_ count: Int) -> ESWLiveRender { #live("<p>{count}</p>") }
+    }
+
+    @Test func aPageWithoutEventsRefusesThem() async throws {
+        let conn = Connection(request: HTTPRequest(method: .post, scheme: "https", authority: "example.test", path: "/"))
+        await #expect(throws: LiveError.invalidEvent) {
+            try await LiveRequest.$connection.withValue(conn) {
+                _ = try await Board().handleEvent(LiveEvent(name: "click"), state: 0)
+            }
+        }
+    }
+
     fileprivate struct Room: LivePage {
         enum Info: Sendable, Codable { case said(String) }
         func mount(_ conn: Connection, context: LiveContext) async throws -> [String] { [] }
