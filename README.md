@@ -57,9 +57,9 @@ struct PageController: Controller {
 }
 ```
 
-**Roost 3.2.0** takes a local mail relay without TLS from `ROOST_SMTP_URL`
-and says how to turn TLS on when PostgreSQL refuses a plain connection, on top
-of 3.1's `DATABASE_URL`, TLS for PostgreSQL, jobs with the app's PubSub, mailer
+**Roost 3.3.0** keeps sessions in an encrypted cookie that survives restarts,
+on top of 3.2's local mail relay without TLS and its advice when PostgreSQL
+refuses a plain connection, 3.1's `DATABASE_URL`, TLS for PostgreSQL, jobs with the app's PubSub, mailer
 and repository, and `withTestDatabase` for database tests, 3.0's move to Spectro 4.1 and ESW 1.9 and its
 migration progress that `roost migrate` draws,
 2.6's `@Resource` controllers, whose REST actions follow conventions, email
@@ -175,7 +175,7 @@ Install the CLI with [Mint](https://github.com/yonaskolb/Mint):
 
 ```sh
 brew install mint
-mint install roost-framework/roost-cli@3.4.0
+mint install roost-framework/roost-cli@3.6.0
 roost --version
 ```
 
@@ -187,14 +187,14 @@ not resolve the framework's dependencies.
 Without Mint, for example on Linux, build from a checkout:
 
 ```sh
-git clone --branch 3.4.0 --depth 1 https://github.com/roost-framework/roost-cli.git
+git clone --branch 3.6.0 --depth 1 https://github.com/roost-framework/roost-cli.git
 cd roost-cli
 swift build -c release --product roost
 ```
 
 Then copy `.build/release/roost` to a directory on your `PATH`.
 
-Generated apps download Roost 3.2.0, Spectro 4.x (from 4.1.0), Nexus 2.x (from 2.1.0),
+Generated apps download Roost 3.3.0, Spectro 4.x (from 4.1.0), Nexus 2.x (from 2.1.0),
 and ESW 1.x (from 1.9.0) through SwiftPM. No companion source checkouts or dependency overrides are needed.
 Roost turns off Nexus's default `Vapor` trait, so SwiftPM skips Vapor and its dependencies.
 Existing apps retain their resolved versions until you run `swift package update`.
@@ -545,7 +545,7 @@ does not apply migrations.
 runtime, installs zlib, and includes public assets, the executable's resource
 bundles, and `Sources/Migrations/` for an app without a registry. Supply the
 `DB_*` variables to the container. Generated Dockerfiles resolve published
-dependencies, including Roost 3.2.0; no framework source checkout is required
+dependencies, including Roost 3.3.0; no framework source checkout is required
 in the container build context.
 
 ## Troubleshooting

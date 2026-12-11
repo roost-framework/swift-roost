@@ -100,7 +100,7 @@ builds the app with `swift build -c release`. The runtime stage uses
 migration registry, `Sources/Migrations/`. It sets `ROOST_ENV=prod`,
 `ROOST_HOST=0.0.0.0`, and `ROOST_PORT=8080`, exposes port 8080, and runs the
 executable as its entry point. Resolution builds the published Roost release
-the app's `Package.swift` requires (`from: "3.2.0"` in an app roost-cli 3.4
+the app's `Package.swift` requires (`from: "3.3.0"` in an app roost-cli 3.6
 creates), so the build context needs no framework checkout.
 
 ```sh

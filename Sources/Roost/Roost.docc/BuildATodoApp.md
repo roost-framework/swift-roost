@@ -23,7 +23,7 @@ Install the Roost CLI with [Mint](https://github.com/yonaskolb/Mint) and add
 
 ```sh
 brew install mint
-mint install roost-framework/roost-cli@3.4.0
+mint install roost-framework/roost-cli@3.6.0
 ```
 
 Without Mint, build from a checkout as described in <doc:GettingStarted>.

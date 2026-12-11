@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 3.3.0 — 2026-12-11
+
+Sessions in an encrypted cookie, which survive restarts. roost-cli 3.6.0
+generates apps that use them. Apps on 3.2.0 need no change.
 
 - `CookieSessionStore` keeps each session in its cookie, encrypted and
   authenticated with AES-256-GCM, like Phoenix's cookie store, so sessions
@@ -11,6 +14,18 @@
   is generated once in `.build/roost-session-key`, and tests use one for the
   process. A session that doesn't fit in a cookie, about 4 KB, fails its
   request with an error that says so.
+- The guides describe the Swift migrations that roost-cli 3.5.0 and later
+  write for new apps, with SQL migrations as the case of an app without a
+  migration registry.
+
+### Upgrade
+
+Nothing to change. To keep an app's sessions across restarts, set
+`let sessionStore: (any SessionStore)? = CookieSessionStore()` in App.swift,
+and `ROOST_SECRET_KEY_BASE` in production. Signing out then can't reach a
+cookie the browser already has: an app that trusts the user ID in the session
+alone, as `fetchSessionUser` does, should check a token kept on the server, as
+the apps `roost gen auth` writes do.
 
 ## 3.2.0 — 2026-12-10
 
