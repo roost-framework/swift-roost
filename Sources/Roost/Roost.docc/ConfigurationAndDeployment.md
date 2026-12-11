@@ -141,20 +141,23 @@ The image holds the executable's resource bundles, where an app with a
 ``RoostApp/migrations`` registry finds the SQL it bundles, and
 `Sources/Migrations/`, where an app without a registry reads its SQL.
 
-**Add a health check.** Roost has no built-in health route. Add one outside any
-scope that requires a signed-in user, and above plugs that redirect, so that it
-answers 200:
+**Add a health check.** ``health(_:timeout:)`` adds a `GET /health` route.
+It answers 200 when the app's database answers `SELECT 1` within three
+seconds, and 503 otherwise, so a load balancer or a platform stops sending
+traffic to an instance that lost its database. Put it outside any scope that
+requires a signed-in user:
 
 ```swift
-GET("/health") { conn in conn.text("ok") }
+@RouteBuilder var routes: [Route] {
+    health()
+    // …
+}
 ```
 
 A plug in ``RoostApp/plugs``, such as `requireAuth()`, runs before every
-route, so a health route can't skip it; keep such plugs in scopes. To check the
-database as well, run a query in the handler, such as
-`try await conn.repo().executeRawSQL("SELECT 1")` with Spectro, and let its
-error become a 500. The runtime stage installs only `zlib1g`, so install curl
-there before adding Docker's `HEALTHCHECK`:
+route, so a health route can't skip it; keep such plugs in scopes. The runtime
+stage installs only `zlib1g`, so install curl there before adding Docker's
+`HEALTHCHECK`:
 
 ```dockerfile
 RUN apt-get update && apt-get install -y --no-install-recommends curl && \
@@ -166,8 +169,6 @@ HEALTHCHECK --interval=10s --timeout=3s --start-period=10s \
 **Know what the generated Dockerfile lacks.** Beyond the steps above:
 
 - It runs the app as root. Add a user and a `USER` line.
-- It copies no migration-registry resource bundle, and no other SwiftPM
-  resource bundle the app's targets declare.
 - It has no `HEALTHCHECK`, and the runtime image has no tool to run one.
 - It caches nothing across builds except dependency resolution, so each build
   compiles every dependency again.

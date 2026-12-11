@@ -65,6 +65,7 @@ for the current implementation boundaries.
 - ``ControllerAction``
 - ``ActionPlug``
 - ``MatchedRoute``
+- ``health(_:timeout:)``
 
 ### Browser requests and validation
 

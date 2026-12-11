@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `health()` adds a `GET /health` route for a load balancer's or a
+  platform's health check. It answers 200 when the app's database answers
+  `SELECT 1` within three seconds, 503 otherwise, and 200 for an app without
+  a database, as JSON that names the database's state, never cached.
 - `Mailer.environmentDelivery()` is public: an app's own `mailer` can return
   it outside development, so a local relay such as Mailpit is configured in
   App.swift, versioned with the app, while production keeps the default:
