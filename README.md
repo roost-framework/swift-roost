@@ -57,8 +57,10 @@ struct PageController: Controller {
 }
 ```
 
-**Roost 3.3.1** keeps an app running when its database goes away, and 3.3.0 keeps sessions in an encrypted cookie that survives restarts,
-on top of 3.2's local mail relay without TLS and its advice when PostgreSQL
+**Roost 3.4.0** accepts file uploads, builds a resource's paths with `path(_:)`, sends email
+attachments, pushes jobs with a priority and a delay, and answers health checks at `/health`,
+on top of 3.3's sessions in an encrypted cookie that survives restarts and an app that keeps running when its database goes away,
+3.2's local mail relay without TLS and its advice when PostgreSQL
 refuses a plain connection, 3.1's `DATABASE_URL`, TLS for PostgreSQL, jobs with the app's PubSub, mailer
 and repository, and `withTestDatabase` for database tests, 3.0's move to Spectro 4.1 and ESW 1.9 and its
 migration progress that `roost migrate` draws,
@@ -194,7 +196,7 @@ swift build -c release --product roost
 
 Then copy `.build/release/roost` to a directory on your `PATH`.
 
-Generated apps download Roost 3.3.1, Spectro 4.x (from 4.1.0), Nexus 2.x (from 2.1.0),
+Generated apps download Roost 3.4.0, Spectro 4.x (from 4.1.0), Nexus 2.x (from 2.1.0),
 and ESW 1.x (from 1.9.0) through SwiftPM. No companion source checkouts or dependency overrides are needed.
 Roost turns off Nexus's default `Vapor` trait, so SwiftPM skips Vapor and its dependencies.
 Existing apps retain their resolved versions until you run `swift package update`.
@@ -545,7 +547,7 @@ does not apply migrations.
 runtime, installs zlib, and includes public assets, the executable's resource
 bundles, and `Sources/Migrations/` for an app without a registry. Supply the
 `DB_*` variables to the container. Generated Dockerfiles resolve published
-dependencies, including Roost 3.3.1; no framework source checkout is required
+dependencies, including Roost 3.4.0; no framework source checkout is required
 in the container build context.
 
 ## Troubleshooting

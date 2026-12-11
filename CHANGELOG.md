@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.4.0 — 2026-12-11
 
 - `@Resource` writes `path(_:)`, which builds the path of each page the
   controller serves: `BookmarkController.path(.show(bookmark.id))`, with
