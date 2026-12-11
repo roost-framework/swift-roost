@@ -115,6 +115,17 @@ public final class PostgresJobQueue: RoostJobQueue, Service, @unchecked Sendable
         }
     }
 
+    /// The names of the job types a server runs: those the queue lists, and
+    /// those `entries` schedule.
+    package func jobNames(scheduling entries: [ScheduledJobEntry]) -> Set<String> {
+        Set(jobs.map { $0.name } + entries.map(\.jobTypeName))
+    }
+
+    /// The error for a push of a job type the queue doesn't run.
+    static func unlisted(_ name: String) -> RoostJobQueueError {
+        RoostJobQueueError("PostgresJobQueue runs only the jobs it lists: JobQueue.postgres(\(name).self, …)")
+    }
+
     private func register<J: RoostJob>(_ type: J.Type, on queue: Jobs.JobQueue<JobsPostgres.PostgresJobQueue>) {
         queue.registerJob(
             name: JobName(J.name, parameters: J.Parameters.self),
@@ -144,9 +155,7 @@ public final class PostgresJobQueue: RoostJobQueue, Service, @unchecked Sendable
         guard let prepared = lock.withLock({ prepared }) else {
             throw RoostJobQueueError("PostgresJobQueue isn't running: return it from RoostApp.jobs")
         }
-        guard prepared.names.contains(J.name) else {
-            throw RoostJobQueueError("PostgresJobQueue runs only the jobs it lists: JobQueue.postgres(\(J.name).self, …)")
-        }
+        guard prepared.names.contains(J.name) else { throw Self.unlisted(J.name) }
         try await ready()
         let delay = options.delay.components
         let runAt = Date.now.addingTimeInterval(Double(delay.seconds) + Double(delay.attoseconds) / 1e18)

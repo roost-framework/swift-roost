@@ -90,6 +90,8 @@ public struct TestApp<App: RoostApp>: Sendable {
 
     /// The in-memory job queue for this test app.
     /// Use `app.jobs.pending(_:)`, `app.jobs.discarded(_:)`, and `app.jobs.failedAttempts(_:)` to inspect state.
+    /// When `RoostApp.jobs` is a `PostgresJobQueue`, it accepts only the job types that queue lists or the app
+    /// schedules, as the server does.
     public let jobs: InMemoryJobQueue
 
     /// The mails this app sent, through `conn.mailer`. Each test app has its
@@ -145,6 +147,10 @@ public struct TestApp<App: RoostApp>: Sendable {
         // Job queue setup — always use an in-memory queue in tests
         let jobQueue = InMemoryJobQueue(runInline: runJobsInline)
         jobQueue.registerSchedule(app.scheduledJobs)
+        // As on the server, a job the app's PostgreSQL queue doesn't list can't be pushed.
+        if let queue = app.jobs as? PostgresJobQueue {
+            jobQueue.acceptedJobs = queue.jobNames(scheduling: app.scheduledJobs)
+        }
         self.jobs = jobQueue
 
         // As in `main()`: jobs get the PubSub of requests, and their mail goes to the mailbox.

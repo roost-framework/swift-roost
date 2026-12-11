@@ -10,7 +10,8 @@ public enum RetryStrategy: Sendable {
     /// Retry with exponential back-off (in-memory driver retries inline in tests).
     case exponentialJitter(maxAttempts: Int)
 
-    var maxAttempts: Int {
+    /// How many times the job runs at most, its first run included.
+    public var maxAttempts: Int {
         switch self {
         case .none:                        return 1
         case .exponentialJitter(let n):    return n

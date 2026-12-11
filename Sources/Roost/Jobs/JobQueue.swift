@@ -122,6 +122,12 @@ public final class InMemoryJobQueue: RoostJobQueue, @unchecked Sendable {
     public var mailer: (any MailDelivery)?
     /// Arbitrary test fixtures passed into `JobContext.userInfo` for every execution.
     public var userInfo: [String: any Sendable] = [:]
+    /// The names of the job types the queue accepts, or `nil` to accept any.
+    ///
+    /// `TestApp` sets it when ``RoostApp/jobs`` is a ``PostgresJobQueue``, to the
+    /// types it lists or ``RoostApp/scheduledJobs`` schedules. Pushing another
+    /// type then throws, as on the server.
+    public var acceptedJobs: Set<String>?
 
     // MARK: - State
 
@@ -145,7 +151,14 @@ public final class InMemoryJobQueue: RoostJobQueue, @unchecked Sendable {
 
     /// Runs the job inside `push` when ``runInline`` is `true`, whatever its options;
     /// otherwise keeps it, with its options, in ``pending(_:)``.
+    ///
+    /// - Throws: ``RoostJobQueueError`` for a type ``acceptedJobs`` leaves out,
+    ///   including when a job running inline pushes one: that is the app's
+    ///   configuration, so the job isn't retried.
     public func push<J: RoostJob>(_ jobType: J.Type, parameters: J.Parameters, options: JobOptions) async throws {
+        if let acceptedJobs, !acceptedJobs.contains(J.name) {
+            throw PostgresJobQueue.unlisted(J.name)
+        }
         let typeName = String(describing: J.self)
         let data     = try JSONEncoder().encode(parameters)
         let ctx      = makeContext()
@@ -158,6 +171,8 @@ public final class InMemoryJobQueue: RoostJobQueue, @unchecked Sendable {
                 do {
                     try await job.execute(parameters: parameters, context: ctx)
                     return
+                } catch let error as RoostJobQueueError {
+                    throw error
                 } catch {
                     lock.withLock { _failedAttempts[typeName, default: 0] += 1 }
                     if attempt == maxAttempts {

@@ -110,6 +110,10 @@ decodable by both versions, such as with new optional properties.
 ## Test jobs
 
 `TestApp` always uses an in-memory queue, so app tests don't need the job tables.
+When ``RoostApp/jobs`` is a ``PostgresJobQueue``, the test queue accepts only
+the job types it lists or ``RoostApp/scheduledJobs`` schedules, as the server
+does: a test that pushes another type fails with the server's error, even from
+a job running inline, instead of passing and breaking in production.
 Jobs run inside `push` by default; pass `runJobsInline: false` to inspect
 `app.jobs.pending(_:)` instead, and call `app.jobs.triggerScheduled(_:)` to run a
 scheduled job. A job's ``JobContext/repo()`` is the repository the test gave

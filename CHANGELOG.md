@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- When `RoostApp.jobs` is a `PostgresJobQueue`, `TestApp`'s queue accepts only
+  the job types it lists or `scheduledJobs` schedules, and throws the server's
+  "runs only the jobs it lists" error for another. A job left out of
+  `JobQueue.postgres(…)` passed every test and failed only on the server. A job
+  running inline that pushes an unlisted type fails the push that ran it,
+  without a retry. `InMemoryJobQueue.acceptedJobs` holds the list.
+- `RetryStrategy.maxAttempts` is public, so a test can compare
+  `failedAttempts(_:)` with `Job.retryStrategy.maxAttempts`.
 - Key path rules other than `required` skip a blank string, as Ecto casts `""`
   to `nil` before `validate_format` runs. A field left empty with
   `.required(\.url)` and `.url(\.url)` showed both "can't be blank" and "is not

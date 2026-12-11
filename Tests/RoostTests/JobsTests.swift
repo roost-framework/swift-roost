@@ -132,6 +132,31 @@ private struct AnnouncingJob: RoostJob {
     }
 }
 
+// MARK: - Fixture: ListingApp
+
+/// Pushes an `AnnouncingJob`, which `ListingApp` doesn't list.
+private struct ChainingJob: RoostJob {
+    struct Parameters: Codable, Sendable {}
+
+    init() {}
+
+    func execute(parameters: Parameters, context: JobContext) async throws {
+        try await context.queue.push(AnnouncingJob.self, parameters: .init(name: "chained"))
+    }
+}
+
+/// An app whose PostgreSQL queue lists two jobs and schedules a third.
+/// `TestApp` never connects it.
+private struct ListingApp: RoostApp {
+    var jobs: (any RoostJobQueue)? { JobQueue.postgres(RecordingJob.self, ChainingJob.self) }
+
+    var scheduledJobs: [ScheduledJobEntry] {
+        [schedule(DailyReportJob.self, parameters: .init(), cron: "0 8 * * 1-5")]
+    }
+
+    var routes: [Route] { [] }
+}
+
 // MARK: - Fixture: SimpleApp
 
 private struct SimpleApp: RoostApp {
@@ -252,6 +277,50 @@ struct JobsTests {
         }
     }
 
+    // MARK: Listed jobs
+
+    @Suite("Listed jobs")
+    struct ListedJobTests {
+
+        @Test("A test pushes only the jobs the app's PostgreSQL queue lists or schedules, as the server does")
+        func unlistedJobs() async throws {
+            let recorder = JobRecorder()
+            let app = try await TestApp(ListingApp.self)
+            app.jobs.userInfo["recorder"] = recorder
+
+            try await app.jobs.push(RecordingJob.self, parameters: .init(value: "listed"))
+            try await app.jobs.push(DailyReportJob.self, parameters: .init())
+            #expect(recorder.executed == ["listed", "daily_report"])
+
+            await #expect {
+                try await app.jobs.push(AnnouncingJob.self, parameters: .init(name: "unlisted"))
+            } throws: { error in
+                (error as? RoostJobQueueError)?.description
+                    == "PostgresJobQueue runs only the jobs it lists: JobQueue.postgres(AnnouncingJob.self, …)"
+            }
+            #expect(await app.mailbox.sentEmails.isEmpty)
+        }
+
+        @Test("A job that pushes an unlisted job fails the push that ran it, without a retry")
+        func chainedUnlistedJob() async throws {
+            let app = try await TestApp(ListingApp.self)
+
+            await #expect(throws: RoostJobQueueError.self) {
+                try await app.jobs.push(ChainingJob.self, parameters: .init())
+            }
+            #expect(app.jobs.failedAttempts(ChainingJob.self) == 0)
+            #expect(app.jobs.discarded(ChainingJob.self).isEmpty)
+        }
+
+        @Test("An app whose queue is in memory pushes any job")
+        func inMemoryQueue() async throws {
+            let app = try await TestApp(SimpleApp.self)
+
+            try await app.jobs.push(AnnouncingJob.self, parameters: .init(name: "any"))
+            #expect(await app.mailbox.sentEmails.count == 1)
+        }
+    }
+
     // MARK: Retry
 
     @Suite("Retry")
@@ -283,7 +352,7 @@ struct JobsTests {
 
             #expect(recorder.executed.isEmpty)
             #expect(app.jobs.discarded(RetryableJob.self).count == 1)
-            #expect(app.jobs.failedAttempts(RetryableJob.self) == 3)
+            #expect(app.jobs.failedAttempts(RetryableJob.self) == RetryableJob.retryStrategy.maxAttempts)
         }
     }
 
