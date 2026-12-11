@@ -37,7 +37,7 @@ Each table gives a status:
 | Contexts | Plain structs that take `any Repo`; the generators write them. ``ScopedRepo`` applies an owner to every query and write. See <doc:DataAndMigrations>. | Works |
 | Ecto schemas | Spectro's `@Schema` models, PostgreSQL only. | Works |
 | Changesets | ``Changes`` named by key path with ``Permitted`` and ``ValidatorRule``, or ``Changeset`` for input that isn't a model. There's no `unique_constraint`: `isUniqueConstraintViolation(_:)` recognizes the error, and you add the field error. | Works |
-| `Repo.transaction` | Spectro's `transaction { repo in … }`. Transactions don't nest, so code that opens one can't run inside `withTestRollback`. There's no `Ecto.Multi`. | Partial |
+| `Repo.transaction` | Spectro's `transaction { repo in … }`. A transaction opened inside another is a savepoint, so code that opens one runs inside `withTestDatabase`, like Ecto's sandbox. There's no `Ecto.Multi`. | Partial |
 | Ecto migrations | Swift migrations in a ``RoostApp/migrations`` registry, which `roost new` declares and the generators add to, like Ecto's. An app without a registry keeps SQL files in `Sources/Migrations/` with `-- migrate:up` and `-- migrate:down`. | Works |
 
 ### Real time
