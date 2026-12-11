@@ -21,6 +21,10 @@ import ServiceLifecycle
 /// ``LivePage/handleParams(_:state:conn:)`` receives after the page mounts.
 /// `authorize` runs on all four routes.
 ///
+/// `title` names every page the route serves. A page whose title depends on
+/// its state, such as the record it shows, returns it from `title(_:)` instead,
+/// like Phoenix's `page_title`: the first response and every update use it.
+///
 /// The app runs the page's host and stops it with the server, `TestApp`
 /// stops it in `shutdown()`, and broadcasts sent with
 /// ``RoostPubSub/broadcast(_:to:)`` reach it. Outside ``RoostApp/routes``,

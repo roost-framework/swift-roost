@@ -30,6 +30,10 @@ public protocol LivePage: Interactive {
     /// value you can't use rather than throwing.
     func handleParams(_ location: LiveLocation, state: State, conn: Connection) async throws -> State
 
+    // `title(_ state:)` comes from ESW's `Interactive`: the page's title for a
+    // state, sent with the first response and every update. Default: `nil`,
+    // which keeps the `title:` of `live(_:_:title:)`.
+
     /// The topics this page listens to, decided when it's rendered. Default: none.
     func topics(_ conn: Connection, context: LiveContext) throws -> [String]
 

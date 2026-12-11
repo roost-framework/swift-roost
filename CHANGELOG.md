@@ -35,9 +35,16 @@
   page with `LiveNavigation.redirect(to:)`. The page's `LiveContext` now
   carries the request's URL. A page that leaves the method out behaves as
   before.
-- Roost requires ESW 1.13.0, whose live client also brings key, focus and
-  window bindings, `esw-throttle`, loading classes, `esw-disable-with`, and
-  JavaScript hooks (`registerHooks`, `esw-hook`).
+- A live page whose title depends on its state, such as the record it shows,
+  returns it from `title(_:)`, like a LiveView's `page_title`. The first
+  response and every update use it, and the browser tab follows. `live(_:_:title:)`
+  took one title for every page of the route, so a monitor's page was called
+  "Monitor" instead of its name. A page that leaves the method out keeps the
+  route's title.
+- Roost requires ESW 1.14.0, which sends a live page's title with its updates.
+  Its live client, since 1.13.0, also brings key, focus and window bindings,
+  `esw-throttle`, loading classes, `esw-disable-with`, and JavaScript hooks
+  (`registerHooks`, `esw-hook`).
 
 ## 3.4.0 — 2026-12-11
 

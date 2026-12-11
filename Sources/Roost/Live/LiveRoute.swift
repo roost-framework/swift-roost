@@ -72,7 +72,9 @@ public struct LiveRoute<View: Interactive>: Sendable, Service {
             <div id="esw-live-\(mount.id)" data-esw-live data-esw-id="\(mount.id)" data-esw-state="connecting" data-esw-stream="\(ESW.escape(transport))/\(mount.id)/stream" data-esw-event="\(ESW.escape(transport))/\(mount.id)/event" data-esw-csrf="\(ESW.escape(conn.csrfToken))">\(mount.render.html)</div>
             <script type="module" src="\(ESW.escape(transport))/assets/esw-live.js"></script>
             """
-            return try conn.render(LiveHTML(html: fragment), title: title).putRespHeader(.cacheControl, "private, no-store")
+            // A page's own title for its state wins over the route's.
+            return try conn.render(LiveHTML(html: fragment), title: mount.title ?? title)
+                .putRespHeader(.cacheControl, "private, no-store")
         } catch {
             if let mounted { try? await host.remove(mounted.id, owner: owner) }
             throw error

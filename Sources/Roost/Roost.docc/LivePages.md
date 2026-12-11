@@ -204,6 +204,21 @@ back to a default for a value you can't use rather than throwing. A page that
 leaves the method out keeps its state, and reads its initial query from
 `context.parameters` in mount.
 
+## Set the page title
+
+The `title:` of `live(_:_:title:)` names every page of the route. A page whose
+title depends on its state, such as the record it shows, returns it from
+`title(_:)`, like a LiveView that assigns `page_title`:
+
+```swift
+func title(_ state: State) -> String? { state.monitor.name }
+```
+
+The first response's `<title>` uses it, and every update carries the title of
+its state, so the browser tab follows a rename, a broadcast, or a patch to
+another record. A page that returns `nil`, the default, keeps the route's
+title.
+
 ## Templates and browser behavior
 
 A `.live.hesw` template returns `ESWLiveRender`. It supports typed views,

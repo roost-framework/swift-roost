@@ -58,10 +58,12 @@ private struct Pager: LivePage {
     func render(_ state: State) -> ESWLiveRender {
         #live("<p>page {state.page} for {state.reader}</p>")
     }
+    func title(_ state: State) -> String? { "Page \(state.page)" }
 }
 
 private struct PagerApp: RoostApp {
     let sessionStore: (any SessionStore)? = KeyValueSessionStore()
+    var layout: HTMLLayout? { { _, title, content in "<title>\(title)</title>" + content } }
     @RouteBuilder var routes: [Route] {
         live("/items", Pager())
     }
@@ -280,6 +282,7 @@ struct LivePageRouteTests {
         let app = try await TestApp(PagerApp.self, database: .some(nil))
         let response = try await app.get("/items?page=3", headers: ["X-Reader": "ada"])
         #expect(response.text.contains("page 3 for ada"))
+        #expect(response.text.contains("<title>Page 3</title>"))
         let page = try Page(response)
         let (_, streaming) = try await open(app, page)
 
@@ -289,6 +292,9 @@ struct LivePageRouteTests {
         #expect(moved.status == .ok)
         // A reply carries the values that changed: the page number and the reader.
         #expect(try dynamics(moved) == ["0": "5", "1": "grace"])
+        // And the title of the new state, which the browser puts in the tab.
+        let update = try JSONSerialization.jsonObject(with: Data(moved.text.utf8)) as? [String: Any]
+        #expect(update?["title"] as? String == "Page 5")
         await app.shutdown()
         try await streaming.value
     }
