@@ -154,6 +154,41 @@ in an extension, fails to compile instead of being skipped. A private method
 in an extension in another file is the exception: it compiles next to the
 convention without replacing it.
 
+### Link to a resource's pages
+
+`@Resource` writes `path(_:)`, which builds the path of each page the
+controller serves, so links, redirects and form actions don't repeat it:
+
+```swift
+return conn.redirect(to: RecipeController.path(.show(recipe.id)))
+```
+
+```html
+<a href="{RecipeController.path(.edit(recipe.id))}">Edit</a>
+<.form action={RecipeController.path(.show(recipe.id))} method="put"> … </.form>
+```
+
+`Path` has `.index` and `.new`, and `.show` and `.edit`, which take the
+context's key, only for the pages the controller's actions serve: create
+posts to `.index`, and update and delete go to `.show`. A link to an action
+the controller leaves out fails to compile.
+
+Paths are built under `resourcePath`: `/recipes`, as roost-cli routes the
+resource. A controller routed elsewhere, such as under a scope, declares it:
+
+```swift
+@Resource
+struct RecipeController {
+    static let resourcePath = "/admin/recipes"
+}
+
+scope("/admin") { resources("/recipes", RecipeController.self) }
+```
+
+Unlike Phoenix's `~p`, nothing checks `resourcePath` against the routes when
+the app compiles. A test that calls `unroutedLinks(in:)` on the pages it
+fetches reports a link or a redirect that no route serves.
+
 ### Write a controller by hand
 
 Without a macro, conform a type to ``Controller``. Its `Action` enum lists the

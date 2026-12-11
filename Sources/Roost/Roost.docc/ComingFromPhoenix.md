@@ -27,7 +27,7 @@ Each table gives a status:
 | `Plug`, `Plug.Conn` | Nexus's `Plug`, a `(Connection) async throws -> Connection` function, and its immutable `Connection`. `assign` takes typed keys. | Works |
 | Controller | ``Controller`` with a `ControllerAction` enum, or the `@Controller` and `@Resource` macros. A route to an action that doesn't exist fails to compile. See <doc:Controllers>. | Works |
 | HEEx templates and components | ESW templates compiled to Swift by SwiftPM, typed `@ESWTemplate` views, and Roost's `<.form>` and field components. See <doc:ViewsAndForms>. | Works |
-| Verified routes (`~p`) | Nothing checks paths at compile time. Routes name actions the compiler checks, `TestApp.unroutedLinks(in:)` reports links and redirects no route serves in the pages a test fetches, and ``Roost/Roost/url(_:)`` builds absolute links. | Partial |
+| Verified routes (`~p`) | Nothing checks paths at compile time. A ``Resource()`` controller builds its pages' paths with typed `path(.show(id))`, under a path it declares when it isn't routed by convention. Routes name actions the compiler checks, `TestApp.unroutedLinks(in:)` reports links and redirects no route serves in the pages a test fetches, and ``Roost/Roost/url(_:)`` builds absolute links. | Partial |
 | `Plug.Upload` | ``Nexus/Connection/upload(_:)`` returns an ``Upload`` held in memory, not a temporary file. `browserPlugs(maxBodySizes:)` sets a limit by path prefix, like `Plug.Parsers`' `length`. Live pages don't take files. See <doc:UploadingFiles>. | Works |
 | `mix phx.routes` | `roost routes`, or `App routes` on a compiled app. | Works |
 

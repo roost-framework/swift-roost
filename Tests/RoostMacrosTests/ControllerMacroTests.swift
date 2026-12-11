@@ -37,6 +37,31 @@ struct ControllerMacroTests {
         ])
     }
 
+    @Test("@Resource writes a path for each page the controller's actions serve")
+    func paths() {
+        let all = expand("@Resource struct NoteController {}").source
+        for page in ["case index", "case new", "case show(Context.ID)", "case edit(Context.ID)"] {
+            #expect(all.contains(page + "\n"))
+        }
+        #expect(all.contains("static var resourcePath: String {\n        \"/notes\"\n    }"))
+
+        // A record's page stays while update or delete serves it; the list's while create does.
+        let writes = expand("@Resource(except: [.index, .new, .show, .edit]) struct NoteController {}").source
+        #expect(writes.contains("case index\n") && writes.contains("case show(Context.ID)\n"))
+        #expect(!writes.contains("case new\n") && !writes.contains("case edit(Context.ID)\n"))
+        let reads = expand("@Resource(except: [.index, .create, .update, .delete, .edit]) struct NoteController {}").source
+        #expect(!reads.contains("case index\n") && reads.contains("case show(Context.ID)\n"))
+
+        // The struct's own declarations take their place.
+        let declared = expand("""
+            @Resource struct NoteController {
+                static let resourcePath = "/admin/notes"
+                static func path(_ note: Note) -> String { "" }
+            }
+            """).source
+        #expect(!declared.contains("var resourcePath") && !declared.contains("enum Path"))
+    }
+
     @Test("@Resource(except:) writes no convention and no case for the actions it names")
     func exceptActions() {
         let (source, diagnostics) = expand("@Resource(except: [.index, .new]) struct NoteController {}")

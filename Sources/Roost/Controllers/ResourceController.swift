@@ -63,6 +63,24 @@ public macro Controller() = #externalMacro(module: "RoostMacros", type: "Control
 /// ``ResourceController/flash``, and a page's title from a view that conforms
 /// to ``TitledView``.
 ///
+/// The macro also writes `path(_:)`, which builds the path of each page the
+/// controller serves, with an argument of the context's `ID` for a record's:
+///
+/// ```swift
+/// BookmarkController.path(.index)              // "/bookmarks", where index and create are routed
+/// BookmarkController.path(.new)                // "/bookmarks/new"
+/// BookmarkController.path(.show(bookmark.id))  // "/bookmarks/<id>", where show, update and delete are
+/// BookmarkController.path(.edit(bookmark.id))  // "/bookmarks/<id>/edit"
+/// ```
+///
+/// `Path` has a case only for the pages the controller's actions serve, so a
+/// link to an action it leaves out fails to compile. Paths are built under
+/// `resourcePath`, `/bookmarks` by convention, as roost-cli routes the
+/// resource. A controller routed elsewhere, such as under a scope, declares
+/// it: `static let resourcePath = "/admin/bookmarks"`. Nothing checks it
+/// against the routes when the app compiles: a test that calls
+/// `unroutedLinks(in:)` on the pages it fetches reports a link no route serves.
+///
 /// Declare a method to replace a convention, and any other method to add an
 /// action, as with ``Controller()``. A method can read `id`, the `:id` path
 /// parameter, and `context`, the request's ``ResourceContext``:
@@ -87,7 +105,8 @@ public macro Controller() = #externalMacro(module: "RoostMacros", type: "Control
 /// that can't replace it, such as a private `show()` in the struct or a
 /// `show()` in an extension, fails to compile instead of being skipped.
 @attached(member, names: named(Action), named(action), named(_perform), named(conn), named(init), named(Context), named(flash),
-                  named(index), named(new), named(create), named(show), named(edit), named(update), named(delete))
+                  named(index), named(new), named(create), named(show), named(edit), named(update), named(delete),
+                  named(resourcePath), named(Path), named(path))
 @attached(extension, conformances: ResourceController)
 public macro Resource() = #externalMacro(module: "RoostMacros", type: "ResourceMacro")
 
@@ -109,7 +128,8 @@ public macro Resource() = #externalMacro(module: "RoostMacros", type: "ResourceM
 /// declares itself is kept, as with ``Resource()``. Write the actions as an
 /// array literal: the macro reads them from the source.
 @attached(member, names: named(Action), named(action), named(_perform), named(conn), named(init), named(Context), named(flash),
-                  named(index), named(new), named(create), named(show), named(edit), named(update), named(delete))
+                  named(index), named(new), named(create), named(show), named(edit), named(update), named(delete),
+                  named(resourcePath), named(Path), named(path))
 @attached(extension, conformances: ResourceController)
 public macro Resource(except: [RESTAction]) = #externalMacro(module: "RoostMacros", type: "ResourceMacro")
 
@@ -183,6 +203,23 @@ extension Int: ResourceID {
 
 extension String: ResourceID {
     public init?(pathParameter: String) { self = pathParameter }
+}
+
+extension ResourceController {
+    /// The path of a page under `base`, for the `path(_:)` that ``Resource()`` writes.
+    public static func _path(_ base: String, _ suffix: String? = nil) -> String {
+        let trimmed = base.hasSuffix("/") ? String(base.dropLast()) : base
+        guard let suffix else { return trimmed.isEmpty ? "/" : trimmed }
+        return trimmed + "/" + suffix
+    }
+
+    /// The path of a record's page under `base`: the key, percent-encoded as
+    /// one path segment, then `suffix`.
+    public static func _path(_ base: String, id: Context.ID, _ suffix: String? = nil) -> String {
+        let segment = CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "/;"))
+        let key = String(describing: id).addingPercentEncoding(withAllowedCharacters: segment) ?? ""
+        return _path(_path(base, key), suffix)
+    }
 }
 
 /// A controller whose REST actions follow Roost's conventions. Declare one

@@ -143,6 +143,8 @@ private struct GizmoEditView: ESWView {
 @Resource
 private struct GizmoController {
     typealias Context = WidgetsContext
+    /// Routed under the `/admin` scope.
+    static let resourcePath = "/admin/gizmos"
 
     static let flash = ResourceFlash(created: "Gizmo made", updated: "Gizmo changed", deleted: "Gizmo gone")
     static let plugs: [ActionPlug<Action>] = [.plug({ $0.assign(key: "audited", value: true) }, only: [.archive])]
@@ -421,6 +423,31 @@ struct ResourceControllerTests {
         #expect(deleted.header("Location") == "/widgets")
         #expect(try await browser.get("/widgets").text == "[Widgets] [Widget deleted] index ")
         #expect(try await browser.get(location).status == .notFound)
+    }
+
+    @Test("@Resource builds the path of each page the controller serves")
+    func paths() async throws {
+        let id = UUID()
+        #expect(WidgetController.path(.index) == "/widgets")
+        #expect(WidgetController.path(.new) == "/widgets/new")
+        #expect(WidgetController.path(.show(id)) == "/widgets/\(id)")
+        #expect(WidgetController.path(.edit(id)) == "/widgets/\(id)/edit")
+        // Each context's own type of key, encoded as one path segment.
+        #expect(MemoController.path(.show(42)) == "/memos/42")
+        #expect(LabelController.path(.edit("a b/c?")) == "/labels/a%20b%2Fc%3F/edit")
+        // A resource without a list still has the path its create action is routed at.
+        #expect(NoteController.path(.index) == "/notes")
+
+        // The paths are the ones the routes serve, including under a scope.
+        let app = try await TestApp(ResourceApp.self)
+        let browser = app.browser()
+        let created = try await browser.post(GizmoController.path(.index), form: ["name": "Lever"])
+        let location = try #require(created.header("Location"))
+        let gizmo = try #require(location.split(separator: "/").last.flatMap { UUID(uuidString: String($0)) })
+        #expect(location == GizmoController.path(.show(gizmo)))
+        for path in [GizmoController.path(.index), GizmoController.path(.new), GizmoController.path(.edit(gizmo))] {
+            #expect(try await browser.get(path).status == .ok, "\(path)")
+        }
     }
 
     @Test("Invalid input renders the form again with what was typed and the errors, as a 422")

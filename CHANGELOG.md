@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- `@Resource` writes `path(_:)`, which builds the path of each page the
+  controller serves: `BookmarkController.path(.show(bookmark.id))`, with
+  the context's own type of key, percent-encoded. `Path` has a case only
+  for the pages the controller's actions serve, so a link to an action it
+  leaves out fails to compile. Paths are built under `resourcePath`,
+  `/bookmarks` by convention, which a controller routed elsewhere, such as
+  under a scope, declares.
 - File uploads: `conn.upload("avatar")` returns the form field's `Upload`,
   with its filename stripped of folders, its content type and its data, or
   `nil` when the user chose no file. `<.form>` sends `multipart/form-data`

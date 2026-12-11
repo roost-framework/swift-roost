@@ -96,6 +96,13 @@ public struct ResourceMacro: MemberMacro, ExtensionMacro {
             let flash = ["created", "updated", "deleted"].map { "\($0): \(literal("\(human) \($0)"))" }.joined(separator: ", ")
             decls.append("\(raw: controller.access)nonisolated static var flash: ResourceFlash { ResourceFlash(\(raw: flash)) }")
         }
+        // roost-cli routes the resource at `/bookmarks`.
+        if !controller.declares("resourcePath") {
+            decls.append("\(raw: controller.access)nonisolated static var resourcePath: String { \(raw: literal("/" + many)) }")
+        }
+        if !controller.declares("Path") && !controller.declares("path") {
+            decls += paths(served: Set(rest.map(\.name)), access: controller.access)
+        }
         return decls
     }
 
@@ -109,6 +116,28 @@ public struct ResourceMacro: MemberMacro, ExtensionMacro {
         guard ControllerDecl(declaration, node, resource: true, context, report: false) != nil,
               excluded(node) != nil else { return [] }
         return try conformance(of: type, to: "ResourceController", protocols)
+    }
+
+    /// A `Path` case for each page the controller's actions serve, and the
+    /// `path(_:)` that builds it under `resourcePath`.
+    static func paths(served: Set<String>, access: String) -> [DeclSyntax] {
+        var pages: [(case: String, build: String)] = []
+        if served.contains("index") || served.contains("create") {
+            pages.append(("index", "case .index: Self._path(resourcePath)"))
+        }
+        if served.contains("new") { pages.append(("new", #"case .new: Self._path(resourcePath, "new")"#)) }
+        if !served.isDisjoint(with: ["show", "update", "delete"]) {
+            pages.append(("show(Context.ID)", "case .show(let id): Self._path(resourcePath, id: id)"))
+        }
+        if served.contains("edit") {
+            pages.append(("edit(Context.ID)", #"case .edit(let id): Self._path(resourcePath, id: id, "edit")"#))
+        }
+        let cases = pages.map { "case \($0.case)" }.joined(separator: "\n")
+        let builds = pages.map(\.build).joined(separator: "\n")
+        return [
+            "\(raw: access)nonisolated enum Path: Sendable {\n\(raw: cases)\n}",
+            "\(raw: access)nonisolated static func path(_ path: Path) -> String {\nswitch path {\n\(raw: builds)\n}\n}",
+        ]
     }
 
     /// The actions `@Resource(except: [.index])` names. `nil` when the argument isn't an
@@ -219,6 +248,7 @@ struct ControllerDecl {
                 || decl.as(StructDeclSyntax.self)?.name.text == name
                 || decl.as(ClassDeclSyntax.self)?.name.text == name
                 || decl.as(EnumDeclSyntax.self)?.name.text == name
+                || decl.as(FunctionDeclSyntax.self)?.name.text == name
                 || decl.as(VariableDeclSyntax.self)?.bindings.contains { $0.pattern.trimmedDescription == name } == true
         }
     }
