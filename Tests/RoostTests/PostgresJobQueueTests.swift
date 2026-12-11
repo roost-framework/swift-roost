@@ -42,6 +42,28 @@ private struct Greeting: RoostJob {
 
 private struct Flaked: Error {}
 
+/// When each run of a restarted body started.
+private final class Runs: @unchecked Sendable {
+    private let lock = NSLock()
+    private var values: [ContinuousClock.Instant] = []
+
+    func record() { lock.withLock { values.append(.now) } }
+    var starts: [ContinuousClock.Instant] { lock.withLock { values } }
+    var count: Int { starts.count }
+}
+
+/// A service whose work always fails, and waits a minute before each restart.
+private struct AlwaysFailing: Service {
+    let runs: Runs
+
+    func run() async throws {
+        await PostgresJobQueue.restarting(logger: Logger(label: "test"), delay: .seconds(60)) {
+            runs.record()
+            throw Flaked()
+        }
+    }
+}
+
 /// Fails its first attempt for each name.
 private struct FlakyGreeting: RoostJob {
     struct Parameters: Codable, Sendable { let name: String }
@@ -161,6 +183,45 @@ struct PostgresJobQueueTests {
             await app.triggerGracefulShutdown()
             try await group.next()
         }
+    }
+
+    // MARK: - Restarts
+
+    @Test(.timeLimit(.minutes(1)))
+    func aFailingRunRestartsAfterADelayThatDoubles() async throws {
+        let runs = Runs()
+        await PostgresJobQueue.restarting(logger: Logger(label: "test"), delay: .milliseconds(20), maximum: .seconds(1)) {
+            runs.record()
+            if runs.count < 3 { throw Flaked() }
+        }
+        let starts = runs.starts
+        #expect(starts.count == 3)
+        #expect(starts[1] - starts[0] >= .milliseconds(20))
+        #expect(starts[2] - starts[1] >= .milliseconds(40))
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func theAppStoppingDuringTheDelayEndsTheRestarts() async throws {
+        let runs = Runs()
+        let app = ServiceGroup(services: [AlwaysFailing(runs: runs)], logger: Logger(label: "test"))
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            group.addTask { try await app.run() }
+            while runs.count == 0 { try await Task.sleep(for: .milliseconds(10)) }
+            // The delay is a minute; the app must not wait for it.
+            await app.triggerGracefulShutdown()
+            try await group.next()
+        }
+        #expect(runs.count == 1)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func cancellingEndsTheRestarts() async throws {
+        let runs = Runs()
+        let task = Task { try await AlwaysFailing(runs: runs).run() }
+        while runs.count == 0 { try await Task.sleep(for: .milliseconds(10)) }
+        task.cancel()
+        try await task.value
+        #expect(runs.count == 1)
     }
 
     // MARK: - PostgreSQL

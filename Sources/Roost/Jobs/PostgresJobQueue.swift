@@ -153,26 +153,53 @@ public final class PostgresJobQueue: RoostJobQueue, Service, @unchecked Sendable
         // PostgresClient closes when graceful shutdown starts, but running jobs
         // still record their results, so it runs detached and closes after the workers.
         let connections = Task.detached { await prepared.client.run() }
-        do {
-            try await work(prepared)
-        } catch {
-            settle(.failure(error))
-            connections.cancel()
-            await connections.value
-            throw error
-        }
+        // A database that fails stops the jobs until it's back, not the app and its server.
+        await Self.restarting(logger: prepared.logger) { try await self.work(prepared) }
         settle(.failure(RoostJobQueueError("PostgresJobQueue has stopped with the app")))
         connections.cancel()
         await connections.value
     }
 
-    private func work(_ prepared: Prepared) async throws {
-        do {
-            try await cancelWhenGracefulShutdown { try await self.migrate(prepared) }
-        } catch where Task.isShuttingDownGracefully {
-            return  // The app stopped before the database answered.
+    /// Runs `body` until it returns, the app stops, or the task is cancelled.
+    ///
+    /// Each error is logged, and `body` runs again after `delay`, which doubles
+    /// after each failure up to `maximum` and starts over after a run that lasted
+    /// longer than `maximum`.
+    static func restarting(
+        logger: Logger, delay initial: Duration = .seconds(1), maximum: Duration = .seconds(30),
+        _ body: () async throws -> Void
+    ) async {
+        var delay = initial
+        while !Task.isCancelled, !Task.isShuttingDownGracefully {
+            let started = ContinuousClock.now
+            do {
+                try await body()
+                return
+            } catch {
+                guard !Task.isCancelled, !Task.isShuttingDownGracefully else { return }
+                if ContinuousClock.now - started > maximum { delay = initial }
+                logger.error(
+                    "PostgresJobQueue stopped, and restarts in \(delay)", metadata: ["error": "\(String(reflecting: error))"])
+                let wait = delay
+                try? await cancelWhenGracefulShutdown { try await Task.sleep(for: wait) }
+                delay = min(delay * 2, maximum)
+            }
         }
-        settle(.success(()))
+    }
+
+    private func work(_ prepared: Prepared) async throws {
+        // The tables are created once; a later run only starts the workers again.
+        if !lock.withLock({ (try? readiness?.get()) != nil }) {
+            do {
+                try await cancelWhenGracefulShutdown { try await self.migrate(prepared) }
+            } catch where Task.isShuttingDownGracefully {
+                return  // The app stopped before the database answered.
+            } catch {
+                settle(.failure(error))
+                throw error
+            }
+            settle(.success(()))
+        }
         var services: [any Service] = [prepared.queue.processor()]
         // A scheduler without jobs would return at once and stop the workers.
         if !prepared.schedule.isEmpty {
