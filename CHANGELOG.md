@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Key path rules other than `required` skip a blank string, as Ecto casts `""`
+  to `nil` before `validate_format` runs. A field left empty with
+  `.required(\.url)` and `.url(\.url)` showed both "can't be blank" and "is not
+  a valid URL"; it now shows only the first. A rule that must reject a blank
+  value is `required`.
 - `withTestDatabase` applies the app's pending migrations to the test database
   the first time a test process calls it, as `App migrate up` would, like the
   `ecto.migrate` Phoenix's `test` alias runs before `mix test`. After a new

@@ -111,7 +111,9 @@ partial update keeps the stored value; `null` clears it. A form, which sends
 every field it shows, sets a missing optional field to `nil`. The key path rules of ``ValidatorRule`` name each field
 after the schema property, and ``ValidationErrors`` uses that name, which is
 also the form field's name. A rule checks only the fields the changes set,
-except `required`, which treats a missing field as blank. Adding a column then
+except `required`, which treats a missing field as blank. The other rules skip
+a blank string, as Ecto casts `""` to `nil`, so a field left empty shows only
+"can't be blank", not a format error under it as well. Adding a column then
 means changing the schema, the permitted list, and any rule for the field.
 
 For input that isn't a model, such as a login form, decode a struct with

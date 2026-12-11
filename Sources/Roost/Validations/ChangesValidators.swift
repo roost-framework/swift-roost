@@ -15,10 +15,12 @@ import Spectro
 /// ```
 ///
 /// A rule checks a field only when the changes set it, so a rule for `title`
-/// doesn't fail an update that only changes `read`, and skips an optional
-/// field set to `nil`, except `custom`, whose closure receives the optional.
-/// The `required` rules are the exception: they treat a field the changes
-/// don't set as blank.
+/// doesn't fail an update that only changes `read`. It also skips a blank
+/// string, the way Ecto casts `""` to `nil`, so a field left empty gets only
+/// `required`'s "can't be blank", not a format error as well. It skips an
+/// optional field set to `nil`, except `custom`, whose closure receives the
+/// optional. The `required` rules are the exception: they treat a field the
+/// changes don't set as blank.
 extension ValidatorRule {
 
     /// Validates that a string field is set and not blank.
@@ -183,26 +185,34 @@ extension ValidatorRule {
         return checking(field, with: ValidatorRule<Value> { value in check(value).map { [.field(name, $0)] } ?? [] })
     }
 
-    /// Runs `rule` on the value of `field` when the changes set it.
+    /// Runs `rule` on the value of `field` when the changes set it to
+    /// something other than a blank string.
     private static func checking<Model, Value: Sendable>(
         _ field: KeyPath<Model, Value> & Sendable,
         with rule: ValidatorRule<Value>
     ) -> ValidatorRule where T == Changes<Model> {
         ValidatorRule { changes in
-            guard let value = changes[field] else { return [] }
+            guard let value = changes[field], !isBlank(value) else { return [] }
             return await rule.check(value)
         }
     }
 
     /// Runs `rule` on the value of an optional `field` when the changes set it
-    /// to a value other than `nil`.
+    /// to a value other than `nil` or a blank string.
     private static func checking<Model, Value: Sendable>(
         _ field: KeyPath<Model, Value?> & Sendable,
         with rule: ValidatorRule<Value>
     ) -> ValidatorRule where T == Changes<Model> {
         ValidatorRule { changes in
-            guard let value = changes[field] ?? nil else { return [] }
+            guard let value = changes[field] ?? nil, !isBlank(value) else { return [] }
             return await rule.check(value)
         }
+    }
+
+    /// Whether `value` is a string, or an optional holding one, with nothing
+    /// but whitespace in it, the test `required` applies.
+    private static func isBlank(_ value: some Any) -> Bool {
+        guard let string = value as? String else { return false }
+        return string.trimmingCharacters(in: .whitespaces).isEmpty
     }
 }

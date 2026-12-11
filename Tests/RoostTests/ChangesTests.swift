@@ -379,6 +379,22 @@ struct ChangesValidationTests {
             (error as? ValidationErrors)?["body"] == ["is not included in the list", "is c"]
         }
     }
+
+    @Test("A blank string gets only required's error, and passes the other rules")
+    func blankFields() async throws {
+        let blank = Changes<Note>().setting(\.title, to: "  ").setting(\.body, to: "")
+        let formats: [ValidatorRule<Changes<Note>>] = [
+            .length(\.title, min: 2), .url(\.title), .email(\.title), .format(\.title, pattern: "^x"),
+            .inclusion(\.title, in: ["a"]), .custom(\.title) { _ in "is wrong" },
+            .url(\.body), .length(\.body, min: 2), .custom(\.body) { _ in "is wrong" },
+        ]
+        await #expect {
+            try await blank.validated(using: [.required(\.title)] + formats)
+        } throws: { error in
+            (error as? ValidationErrors)?.fieldErrors == ["title": ["can't be blank"]]
+        }
+        _ = try await blank.validated(using: formats)
+    }
 }
 
 // MARK: - ScopedRepo
