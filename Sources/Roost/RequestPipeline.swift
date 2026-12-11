@@ -29,7 +29,7 @@ package func roost_applicationPipeline<App: RoostApp>(
     let pubSub = pubSub ?? InMemoryPubSub()
     let live = LiveRegistry(pubSub: pubSub)
     let routes = LiveRegistry.$current.withValue(live) { app.routes }
-    let router = Router { roost_recordingMatches(routes) }
+    let router = Router { roost_recordingMatches(roost_mostSpecificFirst(routes)) }
     let plugs = roost_routerInputs(
         app, spectro: spectro, repository: repository, store: store, mailer: mailer, channels: channels, jobs: jobs,
         pubSub: pubSub, live: live
@@ -38,6 +38,24 @@ package func roost_applicationPipeline<App: RoostApp>(
     // `KeyValueSessionStore()` has no connection, wherever it's installed, so it reads the store from the task.
     let plug: Plug = { conn in try await RequestKeyValueStore.$current.withValue(store) { try await handle(conn) } }
     return RoostPipeline(plug: plug, routes: routes, pubSub: pubSub, live: live)
+}
+
+/// `routes` in the order the router should try them: where two patterns first
+/// differ, a fixed segment comes before a parameter, and a parameter before a
+/// wildcard; otherwise, as declared.
+///
+/// NexusRouter takes the first route that matches, so `/monitors/new` wins over
+/// `/monitors/:id` whichever the app declares first, as in Hummingbird's and
+/// Vapor's routers. In declaration order, a live page at `/monitors/:id` above
+/// `resources("/monitors", …)` received `/monitors/new` and read "new" as an id.
+func roost_mostSpecificFirst(_ routes: [Route]) -> [Route] {
+    func ranks(_ path: String) -> [Int] {
+        path.split(separator: "/").map { $0.hasPrefix(":") ? 1 : $0.hasPrefix("*") ? 2 : 0 }
+    }
+    return routes.enumerated()
+        .map { (ranks: ranks($0.element.path), index: $0.offset, route: $0.element) }
+        .sorted { $0.ranks == $1.ranks ? $0.index < $1.index : $0.ranks.lexicographicallyPrecedes($1.ranks) }
+        .map(\.route)
 }
 
 /// The app's channel socket, or `nil` for an app without channels. An upgrade

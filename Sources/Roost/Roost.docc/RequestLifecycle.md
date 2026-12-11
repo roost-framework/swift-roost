@@ -36,7 +36,10 @@ listener.
    controller action, then runs the matched route's plugs: those of its
    `scope`, then the controller's ``Controller/plugs`` for that action, then
    the action. No match is a 404, or a 405 when the path matches another
-   method.
+   method. When several routes match, the most specific wins, whatever the
+   order of `routes`: a fixed segment beats a parameter, and a parameter beats
+   a wildcard, so `/monitors/new` wins over `/monitors/:id`. Routes alike keep
+   the order they're declared in. Phoenix tries routes in order instead.
 
 Any step can halt the connection, as `requireAuth()` does when it redirects,
 and the steps after it don't run.

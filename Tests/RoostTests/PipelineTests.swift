@@ -25,6 +25,17 @@ private func authPlug() -> Plug {
 
 // MARK: - Fixture app
 
+/// Declares each parameter route above the fixed route it would hide.
+private struct ShadowingApp: RoostApp {
+    @RouteBuilder var routes: [Route] {
+        GET("/monitors/:id") { conn in conn.text("monitor \(conn.params["id"] ?? "")") }
+        GET("/files/*rest") { conn in conn.text("rest") }
+        GET("/files/:name") { conn in conn.text("file") }
+        GET("/monitors/new") { conn in conn.text("new monitor") }
+        GET("/monitors/:other") { conn in conn.text("hidden") }
+    }
+}
+
 private let browser = NamedPipeline { stamp("B") }
 private let api = NamedPipeline { stamp("A") }
 private let auth = NamedPipeline { authPlug() }
@@ -165,5 +176,19 @@ struct PipelineTests {
             #expect(ok.status == .ok)
             #expect(nf.status == .notFound)
         }
+    }
+}
+
+@Suite("Route order")
+struct RouteOrderTests {
+    @Test("A fixed segment wins over a parameter, and a parameter over a wildcard, whatever the order")
+    func mostSpecificFirst() async throws {
+        let app = try await TestApp(ShadowingApp.self, database: .some(nil))
+        #expect(try await app.get("/monitors/new").text == "new monitor")
+        #expect(try await app.get("/monitors/7").text == "monitor 7")
+        #expect(try await app.get("/files/a").text == "file")
+        #expect(try await app.get("/files/a/b").text == "rest")
+        // Two routes alike keep the order they're declared in.
+        #expect(try await app.get("/monitors/8").text == "monitor 8")
     }
 }

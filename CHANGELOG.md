@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- When several routes match a request, the most specific wins, whatever the
+  order of `routes`: a fixed segment beats a parameter and a parameter beats a
+  wildcard, as in Hummingbird's and Vapor's routers. A live page at
+  `/monitors/:id` declared above `resources("/monitors", …)` received
+  `/monitors/new`, read "new" as an id, and answered 404. Routes alike keep
+  their declaration order.
 - When `RoostApp.jobs` is a `PostgresJobQueue`, `TestApp`'s queue accepts only
   the job types it lists or `scheduledJobs` schedules, and throws the server's
   "runs only the jobs it lists" error for another. A job left out of
