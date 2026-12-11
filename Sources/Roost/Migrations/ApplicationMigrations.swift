@@ -116,6 +116,30 @@ extension RoostApp {
     }
 }
 
+/// Applies the pending migrations of `registry`, or of the SQL files in
+/// `migrationsPath` without one, as `migrate up` does but without output.
+/// An app with neither has nothing to apply. `withTestDatabase` runs it.
+package func roost_applyPendingMigrations(
+    to database: Database, registry: MigrationRegistry?,
+    migrationsPath: URL = MigrationGenerator.defaultMigrationsDirectory
+) async throws {
+    let sources: [MigrationSource]
+    if let registry {
+        sources = try registry.sources()
+    } else {
+        guard FileManager.default.fileExists(atPath: migrationsPath.path) else { return }
+        sources = [.sqlDirectory(migrationsPath)]
+    }
+    let connection = try DatabaseConnection(configuration: database.spectroConfiguration())
+    do {
+        try await MigrationRunner(connection: connection, sources: sources).runMigrations()
+    } catch {
+        await connection.shutdown()
+        throw error
+    }
+    await connection.shutdown()
+}
+
 /// Writes one line to standard output at once, so progress shows through a pipe too.
 package let writeLine: @Sendable (String) -> Void = { line in
     print(line)

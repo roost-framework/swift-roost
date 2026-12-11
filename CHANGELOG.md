@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- `withTestDatabase` applies the app's pending migrations to the test database
+  the first time a test process calls it, as `App migrate up` would, like the
+  `ecto.migrate` Phoenix's `test` alias runs before `mix test`. After a new
+  migration, `swift test` failed with `relation "incidents" does not exist`
+  until `ROOST_ENV=test roost migrate` ran, which nothing said. Migrations
+  that can't be applied, as when the database doesn't exist, fail each test
+  with PostgreSQL's message and `ROOST_ENV=test roost db setup`.
 - `FormValues(record, permitted)` fills a form from a record's permitted
   fields, like Phoenix's `to_form` on a changeset, for an edit page's first
   render. Each value is written as the form decodes it back. An edit view that

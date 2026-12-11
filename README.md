@@ -258,8 +258,8 @@ app's name picks and that stays the same between runs:
 
 `roost server` reuses the container and serves the app on port 8080, or the
 next free port. `swift test` doesn't start the container: the generated tests
-need no database, and for tests that do, create the test database and pass the
-printed port:
+need no database, and for tests that do, create the test database once and
+pass the printed port. `withTestDatabase` applies the migrations added since:
 
 ```sh
 ROOST_ENV=test roost db setup

@@ -154,6 +154,29 @@ struct TestDatabaseTests {
     }
 
     @Test(.enabled(if: PostgresTestDatabase.database != nil))
+    func pendingMigrationsAreAppliedFirst() async throws {
+        try await withTestDatabase(MigratingApp.self) { repo in
+            try await repo.executeRawSQL("insert into test_migrated_widgets values (1)")
+            let rows = try await repo.executeRawQuery(sql: "select count(*) from test_migrated_widgets")
+            #expect(try rows.map { try $0.decode(Int.self) } == [1])
+        }
+        // Once per process: the second call finds nothing pending, and the insert rolled back.
+        try await withTestDatabase(MigratingApp.self) { repo in
+            let rows = try await repo.executeRawQuery(sql: "select count(*) from test_migrated_widgets")
+            #expect(try rows.map { try $0.decode(Int.self) } == [0])
+        }
+    }
+
+    @Test func migrationsThatCantBeAppliedNameTheCommandThatSetsUpTheDatabase() async throws {
+        let error = await #expect(throws: TestMigrationFailed.self) {
+            try await withTestDatabase(UnreachableMigratingApp.self) { _ in }
+        }
+        #expect(error?.database == "unreachable_test")
+        #expect(error?.description.contains("Couldn't apply the pending migrations to the test database unreachable_test: ") == true)
+        #expect(error?.description.hasSuffix("`ROOST_ENV=test roost db setup` creates the database and migrates it.") == true)
+    }
+
+    @Test(.enabled(if: PostgresTestDatabase.database != nil))
     func bodyRunsInATransactionThatRollsBack() async throws {
         try await withTestDatabase(PostgresApp.self) { repo in
             try await repo.executeRawSQL("create table test_database_helper (id int primary key)")
@@ -180,5 +203,27 @@ struct TestDatabaseTests {
 /// Connects to the server the PostgreSQL tests use.
 private struct PostgresApp: RoostApp {
     var database: Database? { PostgresTestDatabase.database }
+    var routes: [Route] { [] }
+}
+
+/// A migration the test database hasn't seen.
+private struct CreateTestMigratedWidgets: Migration {
+    static let id = "1797000000_create_test_migrated_widgets"
+    var change: MigrationPlan {
+        SQL(up: "create table test_migrated_widgets (id int primary key)", down: "drop table test_migrated_widgets")
+    }
+}
+
+/// Declares a migration registry, as apps that roost generates do.
+private struct MigratingApp: RoostApp {
+    var database: Database? { PostgresTestDatabase.database }
+    var migrations: MigrationRegistry? { MigrationRegistry { CreateTestMigratedWidgets() } }
+    var routes: [Route] { [] }
+}
+
+/// Declares migrations for a database no server answers.
+private struct UnreachableMigratingApp: RoostApp {
+    var database: Database? { Database.postgres(hostname: "127.0.0.1", port: 1, database: "unreachable") }
+    var migrations: MigrationRegistry? { MigrationRegistry { CreateTestMigratedWidgets() } }
     var routes: [Route] { [] }
 }

@@ -8,7 +8,9 @@ Generated apps select the test environment inside ``TestApp``. With no explicit
 `DB_NAME`, a configured base database name receives `_test`. An explicit
 `DB_NAME` overrides that suffix, so verify it before running database tests.
 
-Create the test database and run its migrations before exercising persistence.
+Create the test database once, with `ROOST_ENV=test roost db setup`, before
+exercising persistence. ``withTestDatabase(_:_:)`` applies the migrations added
+since.
 
 ### Run a test in the app's test database
 
@@ -28,6 +30,13 @@ try await withTestDatabase(ReadingRoom.self) { repo in
 
 Because it selects the test environment itself, a `swift test` run without
 `ROOST_ENV=test` still opens the `_test` database, not the development one.
+
+The first call in a test process applies the app's pending migrations to that
+database, as `App migrate up` would, like the `ecto.migrate` that Phoenix's
+`test` alias runs before `mix test`. A new migration then needs nothing more
+than `swift test`. When they can't be applied, such as when the database
+doesn't exist, every test that calls it fails with PostgreSQL's message and
+the command that sets the database up.
 
 The transaction is Spectro's sandbox. Each statement runs in a savepoint of
 its own, so a statement the database refuses, such as an insert that breaks a

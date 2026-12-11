@@ -106,7 +106,7 @@ extension RoostApp {
 
     /// PostgreSQL's own message, which `PSQLError`'s description withholds, followed by
     /// what to change when Roost knows it.
-    static func postgresMessage(_ error: any Error) -> String {
+    package static func postgresMessage(_ error: any Error) -> String {
         let message = roost_postgresMessage(error)
         return roost_encryptionHint(for: error).map { "\(message). \($0)" } ?? message
     }
