@@ -28,6 +28,7 @@ Each table gives a status:
 | Controller | ``Controller`` with a `ControllerAction` enum, or the `@Controller` and `@Resource` macros. A route to an action that doesn't exist fails to compile. See <doc:Controllers>. | Works |
 | HEEx templates and components | ESW templates compiled to Swift by SwiftPM, typed `@ESWTemplate` views, and Roost's `<.form>` and field components. See <doc:ViewsAndForms>. | Works |
 | Verified routes (`~p`) | Nothing checks paths at compile time. Routes name actions the compiler checks, `TestApp.unroutedLinks(in:)` reports links and redirects no route serves in the pages a test fetches, and ``Roost/Roost/url(_:)`` builds absolute links. | Partial |
+| `Plug.Upload` | ``Nexus/Connection/upload(_:)`` returns an ``Upload`` held in memory, not a temporary file. `browserPlugs(maxBodySizes:)` sets a limit by path prefix, like `Plug.Parsers`' `length`. Live pages don't take files. See <doc:UploadingFiles>. | Works |
 | `mix phx.routes` | `roost routes`, or `App routes` on a compiled app. | Works |
 
 ### Data
@@ -53,7 +54,7 @@ Each table gives a status:
 
 | Phoenix | Roost | Status |
 | --- | --- | --- |
-| Oban | ``PostgresJobQueue``: jobs kept in PostgreSQL, retries with backoff, timeouts, and cron schedules. No queues with separate limits, priorities, or unique jobs. See <doc:BackgroundJobs>. | Partial |
+| Oban | ``PostgresJobQueue``: jobs kept in PostgreSQL, retries with backoff, timeouts, and cron schedules. Priorities and delays with ``JobOptions``, but no queues with separate limits and no unique jobs. See <doc:BackgroundJobs>. | Partial |
 | Swoosh | `conn.mailer` and ``RoostApp/mailer``: ``SMTPDelivery`` to any SMTP relay, a logger in development, and `TestApp.mailbox` in tests. Attachments, but no provider API adapters, though you can implement `MailDelivery`. See <doc:SendingEmail>. | Partial |
 
 ### Tooling

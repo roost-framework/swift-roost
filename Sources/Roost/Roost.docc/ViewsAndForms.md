@@ -146,6 +146,9 @@ validation errors. Use ``FormValues`` to keep submitted text and errors together
 </.form>
 ```
 
+An input with `type="file"` makes the form send `multipart/form-data`; see
+<doc:UploadingFiles>.
+
 A string names a field the compiler doesn't check, so a misspelled or renamed
 field shows an empty input. Name a model's field by key path instead, with the
 model, because nothing in the template can infer it:

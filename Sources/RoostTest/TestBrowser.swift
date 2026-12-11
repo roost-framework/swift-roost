@@ -11,6 +11,22 @@ extension TestApp {
         headers["Content-Type"] = "application/x-www-form-urlencoded"
         return try await request(method: .post, path: path, body: encodeForm(form), headers: headers)
     }
+
+    /// Posts a `multipart/form-data` form, as a browser sends a form with file
+    /// inputs: `form`'s text fields, then `files`, each under its field's name.
+    ///
+    /// ```swift
+    /// let avatar = Upload(filename: "ada.png", contentType: "image/png", data: png)
+    /// let response = try await app.post("/avatar", form: [:], files: ["avatar": avatar])
+    /// ```
+    public func post(
+        _ path: String, form: [String: String], files: [String: Upload], headers: [String: String] = [:]
+    ) async throws -> TestResponse {
+        let (body, contentType) = encodeMultipart(form, files: files)
+        var headers = headers
+        headers["Content-Type"] = contentType
+        return try await request(method: .post, path: path, body: body, headers: headers)
+    }
 }
 
 /// A cookie-preserving, in-process browser. Redirects are deliberately returned
@@ -53,6 +69,17 @@ public actor TestBrowser<App: RoostApp> {
         return try await request(method: .post, path: path, body: encodeForm(form), headers: headers)
     }
 
+    /// Posts a `multipart/form-data` form with this browser's cookies, as
+    /// ``TestApp/post(_:form:files:headers:)`` does.
+    public func post(
+        _ path: String, form: [String: String], files: [String: Upload], headers: [String: String] = [:]
+    ) async throws -> TestResponse {
+        let (body, contentType) = encodeMultipart(form, files: files)
+        var headers = headers
+        headers["Content-Type"] = contentType
+        return try await request(method: .post, path: path, body: body, headers: headers)
+    }
+
     public func request(method: HTTPRequest.Method, path: String, body: Data? = nil, headers: [String: String] = [:]) async throws -> TestResponse {
         var headers = headers
         headers["Cookie"] = cookies.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: "; ")
@@ -92,6 +119,30 @@ public enum TestSession {
     public static func signedIn(_ user: some Authenticatable, token: String) -> [String: String] {
         [sessionTokenKey: token, sessionUserIDKey: user.authID]
     }
+}
+
+/// A `multipart/form-data` body and its content type, as a browser writes it:
+/// a quote in a name becomes `%22`, and a CR or LF `%0D` or `%0A`.
+private func encodeMultipart(_ fields: [String: String], files: [String: Upload]) -> (Data, String) {
+    let boundary = "roost-test-\(UUID().uuidString)"
+    func quoted(_ value: String) -> String {
+        "\"" + value.replacingOccurrences(of: "\"", with: "%22").replacingOccurrences(of: "\r", with: "%0D")
+            .replacingOccurrences(of: "\n", with: "%0A") + "\""
+    }
+    var body = Data()
+    for (name, value) in fields.sorted(by: { $0.key < $1.key }) {
+        body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\(quoted(name))\r\n\r\n\(value)\r\n".utf8))
+    }
+    for (name, file) in files.sorted(by: { $0.key < $1.key }) {
+        body.append(Data("""
+            --\(boundary)\r\nContent-Disposition: form-data; name=\(quoted(name)); filename=\(quoted(file.filename))\r\n\
+            Content-Type: \(file.contentType)\r\n\r\n
+            """.utf8))
+        body.append(file.data)
+        body.append(Data("\r\n".utf8))
+    }
+    body.append(Data("--\(boundary)--\r\n".utf8))
+    return (body, "multipart/form-data; boundary=\(boundary)")
 }
 
 private func encodeForm(_ values: [String: String]) -> Data {

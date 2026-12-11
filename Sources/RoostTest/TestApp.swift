@@ -102,6 +102,8 @@ public struct TestApp<App: RoostApp>: Sendable {
     /// #expect(sent.map(\.to) == ["ada@example.com"])
     /// ```
     public let mailbox: TestDelivery
+    /// The app's ``RoostApp/maxRequestBodySize``, which the server applies before routing.
+    private let maxRequestBodySize: Int
 
     /// The channel router from the app (for creating `TestChannelSocket` instances).
     private let channelRouter: ChannelRouter
@@ -149,6 +151,7 @@ public struct TestApp<App: RoostApp>: Sendable {
         let pubSub = pubSubAdapter ?? InMemoryPubSub()
         let mailbox = TestDelivery()
         self.mailbox = mailbox
+        self.maxRequestBodySize = app.maxRequestBodySize
         jobQueue.pubSub = pubSub
         jobQueue.mailer = mailbox
         // A job that reads through `context.repo()` joins the test's transaction.
@@ -355,6 +358,10 @@ public struct TestApp<App: RoostApp>: Sendable {
             }
         }
 
+        // The server stops reading a larger body before it routes the request.
+        if let body, body.count > maxRequestBodySize {
+            return TestResponse(status: .contentTooLarge, headers: [:], body: Data())
+        }
         let requestBody: RequestBody = body.map { .buffered($0) } ?? .empty
 
         var conn = TestConnection.build(

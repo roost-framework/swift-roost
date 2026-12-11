@@ -67,7 +67,7 @@ tokens. Add `tracing()` for distributed tracing spans. See
 <doc:Controllers#Log-and-trace-each-action>. Configure a session store as shown in
 <doc:AuthenticationAndSessions> before using the browser pipeline.
 
-``browserPlugs()`` installs:
+``browserPlugs(maxBodySize:maxBodySizes:)`` installs:
 
 1. Body parsing with a 1 MiB limit.
 2. Method override for HTML forms.

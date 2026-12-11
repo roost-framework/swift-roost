@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- File uploads: `conn.upload("avatar")` returns the form field's `Upload`,
+  with its filename stripped of folders, its content type and its data, or
+  `nil` when the user chose no file. `<.form>` sends `multipart/form-data`
+  when its content holds a file input, and `<.input type="file">` renders
+  without a value. `browserPlugs(maxBodySizes:)` gives routes a larger body
+  limit by path prefix, and `RoostApp.maxRequestBodySize`, 4 MiB by default
+  as before, sets how much the server reads before routing; `TestApp`
+  applies it too. `TestApp` and `TestBrowser` post files with
+  `post(_:form:files:headers:)`. See the new "Uploading files" guide.
+- A multipart form, such as one with a file input, failed CSRF protection
+  with a 403, and its `_method` was ignored: Nexus reads a form's fields from
+  a URL-encoded body only. `roost_csrfProtection()` and the new
+  `roost_methodOverride()`, which `browserPlugs()` now uses in place of
+  Nexus's `methodOverride()`, read the multipart form's fields too.
 - `LivePage.handleEvent(_:state:conn:)` is optional: a page the browser only
   displays leaves it out, and an event it receives fails with
   `LiveError.invalidEvent`. A page had to write one, and writing ESW's

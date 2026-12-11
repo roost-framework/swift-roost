@@ -87,6 +87,20 @@ struct ViewRenderingTests {
         #expect(rendered.response.headerFields[.contentType]?.contains("text/html") == true)
     }
 
+    @Test func aFormWithAFileInputSendsMultipart() async throws {
+        let conn = try await roost_csrfProtection()(TestConnection.build())
+        let upload = body(try conn.render(Fragment {
+            Form.render(action: "/avatar", content: Input.render(field: FormValues([:])["avatar"], label: "Avatar", type: "file"))
+        }))
+        #expect(upload.contains("enctype=\"multipart/form-data\""))
+        #expect(upload.contains(#"<input type="file" id="avatar" name="avatar" aria-invalid="false">"#))
+        // Text that only reads like a file input is escaped, so it doesn't count.
+        let text = body(try conn.render(Fragment {
+            Form.render(action: "/notes", content: ESW.escape(#"<input type="file">"#))
+        }))
+        #expect(!text.contains("enctype"))
+    }
+
     @Test func formAttributesAreEscapedAndCannotOverrideProtection() async throws {
         let conn = try await roost_csrfProtection()(TestConnection.build())
         let html = body(try conn.render(Fragment {

@@ -27,8 +27,9 @@ public struct Input: ESWComponent {
         let checkbox = type == "checkbox"
         let value = type == "password" ? "" : (checkbox ? "true" : field.value)
         let checked = checkbox && ["true", "on", "1"].contains(field.value.lowercased())
+        // A browser never fills a file input from the page, so it has no value.
         let control = "<input" + ESW.attribute("type", type) + common
-            + ESW.attribute("value", value) + ESW.attribute("checked", checked)
+            + (type == "file" ? "" : ESW.attribute("value", value)) + ESW.attribute("checked", checked)
             + ESW.attribute("placeholder", placeholder) + ">"
         return presentation.render(control, label: label, labelClass: labelClass, checkbox: checkbox)
     }

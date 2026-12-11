@@ -109,6 +109,13 @@ public protocol RoostApp {
     /// falls back to `127.0.0.1:8080`.
     var server: ServerConfig { get }
 
+    /// The largest request body, in bytes, the server reads into memory before
+    /// it routes the request; a larger one is a 413. Every request may take
+    /// this much memory, so raise it only as far as your largest upload, and
+    /// keep the other routes' limit low with ``browserPlugs(maxBodySize:maxBodySizes:)``.
+    /// `TestApp` applies it too. Default: 4 MiB.
+    var maxRequestBodySize: Int { get }
+
     /// Called after database is connected but before the server starts
     /// accepting connections. Use for seed data, cache warming, etc.
     ///
@@ -169,6 +176,8 @@ extension RoostApp {
     public var server: ServerConfig {
         ServerConfig.fromEnvironment()
     }
+
+    public var maxRequestBodySize: Int { 4_194_304 }
 
     public func willStart(spectro: SpectroClient) async throws {}
 
@@ -258,7 +267,7 @@ extension RoostApp {
             print("Roost running on \(config.tls == nil ? "http" : "https")://\(config.host):\(config.port)")
         }
 
-        let adapter = NexusHummingbirdAdapter(plug: pipeline.plug)
+        let adapter = NexusHummingbirdAdapter(plug: pipeline.plug, maxRequestBodySize: app.maxRequestBodySize)
         let sockets = roost_channelSockets(
             app, spectro: spectro, store: store.store, channels: channelRegistry, jobs: jobQueueAdapter,
             pubSub: pipeline.pubSub

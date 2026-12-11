@@ -12,6 +12,9 @@ import Nexus
 ///   entirely (e.g., webhook endpoints).
 /// - **Form rendering** — `conn.render(...)` supplies the token to Roost's
 ///   `<.form>` component automatically, without page-level token properties.
+/// - **Multipart forms** — Reads the token from a `multipart/form-data` form
+///   that `bodyParser()` parsed, such as a form with a file input. Nexus reads
+///   a form's token from a URL-encoded body only.
 /// - **Low-level assigns** — Injects `csrfToken` (the raw token string) and
 ///   `csrfTag` (a ready-to-use `<input type="hidden">` element) into
 ///   `Connection.assigns` for use in templates.
@@ -24,7 +27,7 @@ import Nexus
 /// var plugs: [Plug] {
 ///     [
 ///         bodyParser(),
-///         methodOverride(),
+///         roost_methodOverride(),
 ///         roost_csrfProtection(except: ["/webhooks/stripe"]),
 ///         // ...
 ///     ]
@@ -66,8 +69,19 @@ public func roost_csrfProtection(
             return conn
         }
 
+        // Nexus reads a form's token from a URL-encoded body only. Give it the
+        // token of a multipart form as the header it reads next, for the check alone.
+        var checked = conn
+        var multipart = false
+        if conn.formParams[config.formParam] == nil,
+           let token = conn.bodyParams[config.formParam], !token.isEmpty,
+           let header = HTTPField.Name(config.headerName) {
+            checked.request.headerFields[header] = token
+            multipart = true
+        }
+
         // Run Nexus CSRF validation
-        let result = try await nexusCSRF(conn)
+        let result = try await nexusCSRF(checked)
 
         // If halted (e.g. 403 Forbidden), return as-is
         guard !result.isHalted else {
@@ -75,7 +89,8 @@ public func roost_csrfProtection(
         }
 
         // Inject csrfToken and csrfTag into assigns for templates
-        return injectCSRFAssigns(conn: result, config: config)
+        // A passed check returns the connection it checked: keep the request as it came.
+        return injectCSRFAssigns(conn: multipart ? conn : result, config: config)
     }
 }
 

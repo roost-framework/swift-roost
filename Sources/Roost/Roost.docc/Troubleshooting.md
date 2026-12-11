@@ -31,7 +31,7 @@ they select an older source checkout. File templates also require
 
 ### A form returns a CSRF or rendering error
 
-Configure one session store, include ``browserPlugs()``, and render the typed
+Configure one session store, include ``browserPlugs(maxBodySize:maxBodySizes:)``, and render the typed
 view through `conn.render`. Direct `view.render()` does not establish the request
 scope required by mutating local forms. Check that the next request carries
 the session cookie and the token from that session.

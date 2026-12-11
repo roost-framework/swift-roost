@@ -27,6 +27,7 @@ for the current implementation boundaries.
 - <doc:RoutingAndMiddleware>
 - <doc:RequestLifecycle>
 - <doc:ViewsAndForms>
+- <doc:UploadingFiles>
 - <doc:DataAndMigrations>
 - <doc:KeyValueStores>
 - <doc:BackgroundJobs>
@@ -69,7 +70,8 @@ for the current implementation boundaries.
 
 ### Browser requests and validation
 
-- ``browserPlugs()``
+- ``browserPlugs(maxBodySize:maxBodySizes:)``
+- ``Upload``
 - ``Form``
 - ``FormValues``
 - ``ViewRenderingError``

@@ -5,6 +5,8 @@ import Foundation
 /// Render through `conn.render(...)` to supply the request's CSRF context.
 /// GET/external forms never receive a session token. PUT/PATCH/DELETE use POST
 /// with `_method`. Content is already-rendered HTML; all attributes are escaped.
+/// A form whose content holds a file input sends `multipart/form-data`, as
+/// `multipart: true` asks.
 public struct Form: ESWComponent {
     public static func render(
         action: String,
@@ -73,7 +75,8 @@ public struct Form: ESWComponent {
         var attrs = " action=\"\(ESW.escape(action))\" method=\"\(method == "get" ? "get" : "post")\""
         if let id { attrs += " id=\"\(ESW.escape(id))\"" }
         if let `class` { attrs += " class=\"\(ESW.escape(`class`))\"" }
-        if multipart { attrs += " enctype=\"multipart/form-data\"" }
+        // Without it a browser sends the file's name instead of the file. Escaped text can't hold the quotes.
+        if multipart || content.contains(#" type="file""#) { attrs += " enctype=\"multipart/form-data\"" }
         for (name, value) in attributes.sorted(by: { $0.key < $1.key }) {
             attrs += " \(name)=\"\(ESW.escape(value))\""
         }
