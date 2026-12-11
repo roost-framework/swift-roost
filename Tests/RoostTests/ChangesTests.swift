@@ -44,6 +44,26 @@ struct ArchivedNote {
     @SoftDelete var deletedAt: Date?
 }
 
+/// A column of each type a generated form edits.
+@Schema("gadgets")
+struct Gadget {
+    @ID var id: UUID
+    @Column var name: String
+    @Column var note: String?
+    @Column var active: Bool
+    @Column var count: Int
+    @Column var price: Double
+    @Column var releasedAt: Date
+    @Column var serial: UUID
+    @Column var tags: [String]
+    @Column var blob: Data
+}
+
+extension Gadget {
+    static let editable = Permitted<Gadget>(
+        \.name, \.note, \.active, \.count, \.price, \.releasedAt, \.serial, \.tags, \.blob)
+}
+
 private func isNotFound(_ error: any Error) -> Bool {
     if case SpectroError.notFound(schema: _, id: _) = error { return true }
     return false
@@ -190,6 +210,52 @@ struct PermittedTests {
         #expect(form[\Note.updatedAt].name == "updatedAt")
         // A property that isn't a column has the name Permitted gives it.
         #expect(form[\Note.shoutedTitle].name == Changes<Note>.name(of: \Note.shoutedTitle))
+    }
+
+    @Test("A record's permitted fields fill a form that decodes back to the record")
+    func formFromRecord() throws {
+        var gadget = Gadget()
+        gadget.name = "Lamp \"Pro\" / 2"
+        gadget.note = nil
+        gadget.active = true
+        gadget.count = 3
+        gadget.price = 12.5
+        gadget.releasedAt = Date(timeIntervalSince1970: 1_767_225_600)
+        gadget.serial = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
+        gadget.tags = ["desk", "light"]
+        gadget.blob = Data("Hi".utf8)
+
+        let form = FormValues(gadget, Gadget.editable)
+        #expect(form.values == [
+            "name": "Lamp \"Pro\" / 2", "note": "", "active": "true", "count": "3", "price": "12.5",
+            "releasedAt": "2026-01-01T00:00:00Z", "serial": "00000000-0000-0000-0000-000000000001",
+            "tags": #"["desk","light"]"#, "blob": "SGk=",
+        ])
+        #expect(form[\Gadget.name].value == gadget.name)
+
+        let changes = try form.decode(Gadget.editable)
+        var decoded = Gadget()
+        changes.apply(to: &decoded)
+        #expect(decoded.name == gadget.name)
+        #expect(decoded.note == nil)
+        #expect(decoded.active && decoded.count == 3 && decoded.price == 12.5)
+        #expect(decoded.releasedAt == gadget.releasedAt)
+        #expect(decoded.serial == gadget.serial)
+        #expect(decoded.tags == gadget.tags)
+        #expect(decoded.blob == gadget.blob)
+    }
+
+    @Test("A form filled from a record keeps the errors it is given, and leaves out fields it doesn't permit")
+    func formFromRecordWithErrors() {
+        var note = Note()
+        note.title = "Plan"
+        note.body = "Soon"
+        var errors = ValidationErrors()
+        errors.add(field: "title", "is taken")
+        let form = FormValues(note, Note.editable, errors: errors)
+        #expect(form.values == ["title": "Plan", "body": "Soon", "pinned": "false", "rating": "0"])
+        #expect(form[\Note.title].errors == ["is taken"])
+        #expect(form.values["ownerId"] == nil)
     }
 
     @Test("conn.permit reads query, form, and path parameters")

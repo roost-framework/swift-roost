@@ -160,6 +160,31 @@ model, because nothing in the template can infer it:
 The key path gives the same name as ``Permitted`` and the validation errors
 use for that field: the property's name.
 
+### Fill an edit form from the record
+
+An edit page shows the stored values the first time, then the submitted text
+after a failed save. Build the first from the record with the controller's
+``Permitted`` list, like Phoenix's `to_form` on a changeset:
+
+```swift
+@ESWTemplate("edit.esw")
+struct BookmarkEditView {
+    let bookmark: Bookmark
+    let form: FormValues
+
+    init(bookmark: Bookmark, values: [String: String]? = nil, errors: ValidationErrors = ValidationErrors()) {
+        self.bookmark = bookmark
+        form = values.map { FormValues($0, errors: errors) } ?? FormValues(bookmark, Bookmark.editable)
+    }
+}
+```
+
+``FormValues/init(_:_:errors:)`` writes each permitted field as the form
+decodes it back: an empty `nil`, `true` or `false`, an ISO 8601 date, base64
+`Data`, and JSON numbers and arrays. A field added to the list then appears on
+the edit page with its value. With a hand-written dictionary, a forgotten field
+shows empty, and saving the form clears it without an error.
+
 The field's raw value is escaped, including after a failed submission. Password
 inputs are always empty. A checkbox submits `true` when checked and is omitted
 when unchecked, as ``FormValues`` expects; no duplicate hidden value is added.

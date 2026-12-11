@@ -30,9 +30,14 @@ import Spectro
 /// A missing optional field is `nil` in a form, which sends every field it
 /// shows. In a JSON body it's left out of the changes, so a partial update
 /// keeps the stored value; send `null` to clear it.
+///
+/// An edit page fills its form from the record with the same list,
+/// ``FormValues/init(_:_:errors:)``, so a field added here can't be
+/// forgotten on that page.
 public struct Permitted<Model: Schema>: Sendable {
     fileprivate struct Field: Sendable {
         let name: String
+        let text: @Sendable (Model) -> String
         let form: @Sendable (FormValues, inout Changes<Model>) throws -> Void
         let json: @Sendable (KeyedDecodingContainer<FieldKey>, inout Changes<Model>) throws -> Void
     }
@@ -85,6 +90,7 @@ extension Permitted.Field {
     init<Value: Decodable & Sendable>(_ keyPath: WritableKeyPath<Model, Value> & Sendable) {
         let name = Changes<Model>.name(of: keyPath)
         self.name = name
+        text = { record in FormValues.text(of: record[keyPath: keyPath]) }
         form = { values, changes in
             changes.set(keyPath, to: try values.decode(name, as: Value.self))
         }
@@ -144,6 +150,41 @@ extension Connection {
 }
 
 extension FormValues {
+    /// The text a form shows for each field of `record` that `permitted`
+    /// lists, like Phoenix's `to_form` on a record's changeset.
+    ///
+    /// ```swift
+    /// let form = FormValues(bookmark, Bookmark.editable)
+    /// form[\Bookmark.title].value  // "Pie"
+    /// ```
+    ///
+    /// An edit page built this way shows every permitted field, so a field
+    /// added to `permitted` can't be left out of it: a field missing from a
+    /// hand-written list would show empty, and saving the form would clear
+    /// it. Each value is written as ``decode(_:as:)`` reads it back: a `nil`
+    /// optional is empty, a `Bool` is `true` or `false`, a date is ISO 8601,
+    /// `Data` is base64, and numbers and arrays are JSON.
+    public init<Model: Schema>(_ record: Model, _ permitted: Permitted<Model>, errors: ValidationErrors = ValidationErrors()) {
+        var values: [String: String] = [:]
+        for field in permitted.fields {
+            values[field.name] = field.text(record)
+        }
+        self.init(values, errors: errors)
+    }
+
+    /// `value` as the form text ``decode(_:as:)`` reads back.
+    static func text<Value>(of value: Value) -> String {
+        if let optional = value as? any OptionalValue, optional.isNone { return "" }
+        guard let encodable = value as? any Encodable else { return String(describing: value) }
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        guard let data = try? encoder.encode(encodable) else { return String(describing: value) }
+        // Strings, UUIDs, dates and Data are JSON strings; the form shows their text.
+        if let string = try? JSONDecoder().decode(String.self, from: data) { return string }
+        return String(decoding: data, as: UTF8.self)
+    }
+
     /// Decodes the fields `permitted` lists into ``Changes``, with the same
     /// conversions as ``decode(_:as:)``.
     ///
@@ -239,6 +280,10 @@ extension DecodingError {
     }
 }
 
-private protocol OptionalValue {}
+private protocol OptionalValue {
+    var isNone: Bool { get }
+}
 
-extension Optional: OptionalValue {}
+extension Optional: OptionalValue {
+    fileprivate var isNone: Bool { self == nil }
+}

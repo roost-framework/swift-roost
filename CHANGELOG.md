@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `FormValues(record, permitted)` fills a form from a record's permitted
+  fields, like Phoenix's `to_form` on a changeset, for an edit page's first
+  render. Each value is written as the form decodes it back. An edit view that
+  listed its values by hand showed a field it forgot as empty, and saving the
+  page cleared that field without an error.
 - Live pages can keep state in the URL, like Phoenix's `handle_params`:
   `LivePage.handleParams(_:state:conn:)` receives the page's `LiveLocation`
   after each mount, when a link with `esw-patch` changes the URL without
