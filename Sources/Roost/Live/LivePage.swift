@@ -21,6 +21,15 @@ public protocol LivePage: Interactive {
     /// broadcasts would stop arriving.
     func handleEvent(_ event: LiveEvent, state: State, conn: Connection) async throws -> State
 
+    /// Updates the state for the page's URL, like Phoenix's `handle_params`: after
+    /// the page mounts, when a link with `esw-patch` or back and forward change
+    /// the URL, and after a handler calls `LiveNavigation.patch(to:replace:)`.
+    /// Default: the state, unchanged.
+    ///
+    /// The address bar already shows the URL, so fall back to a default for a
+    /// value you can't use rather than throwing.
+    func handleParams(_ location: LiveLocation, state: State, conn: Connection) async throws -> State
+
     /// The topics this page listens to, decided when it's rendered. Default: none.
     func topics(_ conn: Connection, context: LiveContext) throws -> [String]
 
@@ -37,6 +46,13 @@ extension LivePage {
 
     public func handleEvent(_ event: LiveEvent, state: State, conn: Connection) async throws -> State {
         throw LiveError.invalidEvent
+    }
+
+    public func handleParams(_ location: LiveLocation, state: State, conn: Connection) async throws -> State { state }
+
+    public func handleParams(_ location: LiveLocation, state: State) async throws -> State {
+        guard let conn = LiveRequest.connection else { throw LiveError.unauthorized }
+        return try await handleParams(location, state: state, conn: conn)
     }
 
     public func mount(_ context: LiveContext) async throws -> State {

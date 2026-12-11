@@ -45,7 +45,7 @@ Each table gives a status:
 
 | Phoenix | Roost | Status |
 | --- | --- | --- |
-| LiveView | ``LivePage`` served by `live(path, page)`, over ESW's SSE stream and POST events, with keyed render diffs and `handleInfo` for broadcasts. Page state stays in the process that rendered it; there's no live navigation, no live uploads, and no Phoenix wire compatibility. See <doc:LivePages>. | Partial |
+| LiveView | ``LivePage`` served by `live(path, page)`, over ESW's SSE stream and POST events, with keyed render diffs and `handleInfo` for broadcasts. Page state stays in the process that rendered it; `handleParams` and `esw-patch` keep state in the URL, but moving to another live page loads it; there are no live uploads and no Phoenix wire compatibility. See <doc:LivePages>. | Partial |
 | Channels | ``Channel`` and ``ChannelRouter`` speak Phoenix's V2 protocol over WebSocket, so `phoenix.js` connects to them. See <doc:Channels>. | Works |
 | `Phoenix.PubSub` | ``InMemoryPubSub`` within one process, ``ValkeyPubSub`` between servers. | Works |
 | Presence | ``Presence`` sends `presence_state` and `presence_diff` in phoenix.js's format, but covers only each server's own sockets. | Partial |

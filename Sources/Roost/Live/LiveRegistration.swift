@@ -17,7 +17,9 @@ import ServiceLifecycle
 /// The page's URLs come from the request's own path, so a `scope` prefix
 /// applies to all four routes and the scope's plugs run on every request.
 /// The page's `LiveContext` holds the query parameters and the path
-/// parameters, which win. `authorize` runs on all four routes.
+/// parameters, which win, and the request's URL, which
+/// ``LivePage/handleParams(_:state:conn:)`` receives after the page mounts.
+/// `authorize` runs on all four routes.
 ///
 /// The app runs the page's host and stops it with the server, `TestApp`
 /// stops it in `shutdown()`, and broadcasts sent with
@@ -38,7 +40,8 @@ public func live<Page: LivePage>(
     return [GET(path) { conn in
         // The request's path carries the scope's prefix and the page's parameters.
         let own = "/" + conn.pathInfo.joined(separator: "/")
-        let context = LiveContext(parameters: conn.queryParams.merging(conn.params) { $1 })
+        let context = LiveContext(parameters: conn.queryParams.merging(conn.params) { $1 },
+                                  location: LiveLocation(url: conn.request.path ?? "/"))
         return try await route.render(conn, title: title, context: context,
                                       transport: (own == "/" ? "" : own) + "/_live")
     }] + route.transportRoutes(at: base, id: "live_id", asset: "live_asset", authorizingAssets: true)

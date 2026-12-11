@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- Live pages can keep state in the URL, like Phoenix's `handle_params`:
+  `LivePage.handleParams(_:state:conn:)` receives the page's `LiveLocation`
+  after each mount, when a link with `esw-patch` changes the URL without
+  loading a page, on back and forward, and after a handler calls
+  `LiveNavigation.patch(to:)`. A handler can also send the browser to another
+  page with `LiveNavigation.redirect(to:)`. The page's `LiveContext` now
+  carries the request's URL. A page that leaves the method out behaves as
+  before.
+- Roost requires ESW 1.13.0, whose live client also brings key, focus and
+  window bindings, `esw-throttle`, loading classes, `esw-disable-with`, and
+  JavaScript hooks (`registerHooks`, `esw-hook`).
+
 ## 3.4.0 — 2026-12-11
 
 - `@Resource` writes `path(_:)`, which builds the path of each page the

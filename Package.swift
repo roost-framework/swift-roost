@@ -41,8 +41,8 @@ let package = Package(
         ecosystem("Spectro", from: "4.1.0", traits: ["Migrations"]),
         // Roost doesn't use Nexus's Vapor adapter.
         ecosystem("Nexus", from: "2.1.0", traits: []),
-        // From 1.9.0 the live client reloads a page whose instance expired.
-        ecosystem("ESW", from: "1.9.0"),
+        // From 1.13.0 a live view keeps its state in the page's URL (`handleParams`).
+        ecosystem("ESW", from: "1.13.0"),
         .package(url: "https://github.com/swift-server/swift-service-lifecycle", from: "2.12.1"),
         .package(
             url: "https://github.com/hummingbird-project/hummingbird.git",

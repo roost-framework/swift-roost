@@ -99,8 +99,10 @@ use event handlers for mutations. Validate the parameters in `context` as any
 other input. Reconnection to an existing instance reuses
 its state and sends a complete snapshot, without calling mount again.
 
-Session changes, redirects, and response headers belong in ordinary controller
-responses. Live handlers return new page state, not a modified connection.
+Session changes and response headers belong in ordinary controller responses.
+Live handlers return new page state, not a modified connection. A handler can
+send the browser to another page with `try LiveNavigation.redirect(to:)`, which
+accepts a path on this site.
 
 ## Update open pages from the server
 
@@ -172,6 +174,36 @@ A ``LiveRoute`` created by hand doesn't receive these broadcasts. Its own
 ``LiveRoute/broadcast(_:to:)`` delivers within this process, or to every
 server when the route was created with a `pubSub`.
 
+## Keep state in the URL
+
+A page can keep part of its state in the URL, such as a filter or a page
+number, so that a reload, a bookmark, or back and forward restore it, like
+Phoenix's `handle_params`. Read the URL in
+``LivePage/handleParams(_:state:conn:)``:
+
+```swift
+func handleParams(_ location: LiveLocation, state: State, conn: Connection) async throws -> State {
+    var next = state
+    next.page = max(1, Int(location.value("page") ?? "1") ?? 1)
+    return next
+}
+```
+
+It runs after each mount, with the request's URL; when a link with `esw-patch`
+changes the URL without loading a page; when the reader goes back or forward;
+and after a handler calls `try LiveNavigation.patch(to:)`, or
+`patch(to:replace: true)` to replace the history entry:
+
+```html
+<a href="/bookmarks?page={page + 1}" esw-patch>Next</a>
+```
+
+`conn` is the request that brought the URL: the page's, its stream's, or the
+event's. The address bar already shows the URL when the method runs, so fall
+back to a default for a value you can't use rather than throwing. A page that
+leaves the method out keeps its state, and reads its initial query from
+`context.parameters` in mount.
+
 ## Templates and browser behavior
 
 A `.live.hesw` template returns `ESWLiveRender`. It supports typed views,
@@ -188,8 +220,10 @@ Use both a stable `:key` for render diffs and a stable HTML `id` for DOM identit
 all event renders. For native form fallback, give the form a normal action and
 add `attributes={["esw-submit": "save"]}`. ESW intercepts it when connected;
 without JavaScript it submits through the normal controller. Include any IDs the
-handler needs as hidden fields. `esw-click`, `esw-value-*`, and `esw-change` are
-also available; live file uploads and live navigation are not implemented.
+handler needs as hidden fields. `esw-click`, `esw-value-*`, `esw-change`, key,
+focus and window bindings, `esw-throttle`, `esw-disable-with` and JavaScript
+hooks are also available; see ESW's browser integration guide. Live file
+uploads are not implemented, and moving to another live page loads it.
 
 The client exposes `data-esw-state` and `aria-busy` on the live root. Listen on
 that root for `esw:status`, `esw:update`, and `esw:error` to present loading,

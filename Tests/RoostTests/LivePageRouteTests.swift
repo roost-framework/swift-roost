@@ -41,6 +41,32 @@ private struct Board: LivePage {
     }
 }
 
+/// A page that keeps its page number in the URL, like a paginated list.
+private struct Pager: LivePage {
+    struct State: Sendable { var page = 0; var reader = "" }
+    func mount(_ conn: Connection, context: LiveContext) async throws -> State { State() }
+    func handleParams(_ location: LiveLocation, state: State, conn: Connection) async throws -> State {
+        var next = state
+        next.page = Int(location.value("page") ?? "1") ?? 1
+        next.reader = conn.getReqHeader("X-Reader") ?? ""
+        return next
+    }
+    func handleEvent(_ event: LiveEvent, state: State, conn: Connection) async throws -> State {
+        try LiveNavigation.patch(to: "/items?page=\(state.page + 1)")
+        return state
+    }
+    func render(_ state: State) -> ESWLiveRender {
+        #live("<p>page {state.page} for {state.reader}</p>")
+    }
+}
+
+private struct PagerApp: RoostApp {
+    let sessionStore: (any SessionStore)? = KeyValueSessionStore()
+    @RouteBuilder var routes: [Route] {
+        live("/items", Pager())
+    }
+}
+
 /// Lets a request through only with `X-Allowed: yes`, as `requireAuth()` lets a signed-in reader through.
 private let gate: Plug = { conn in
     conn.getReqHeader("X-Allowed") == "yes" ? conn : conn.redirect(to: "/login")
@@ -233,6 +259,57 @@ struct LivePageRouteTests {
         await app.shutdown()
         try await streaming.value
         #expect(try await app.get("/admin/rooms/lobby", headers: allowed).status != .ok)
+    }
+
+    private func post<App: RoostApp>(_ app: TestApp<App>, _ page: Page, _ event: LiveEvent,
+                                     headers: [String: String] = [:]) async throws -> TestResponse {
+        var headers = headers
+        headers["Cookie"] = page.cookie
+        headers["X-CSRF-Token"] = page.csrf
+        headers["Content-Type"] = "application/json"
+        return try await app.request(method: .post, path: page.event, body: try JSONEncoder().encode(event), headers: headers)
+    }
+
+    private func dynamics(_ reply: TestResponse) throws -> [String: String]? {
+        let update = try JSONSerialization.jsonObject(with: Data(reply.text.utf8)) as? [String: Any]
+        return (update?["render"] as? [String: Any])?["dynamics"] as? [String: String]
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aPageReadsItsURLInHandleParams() async throws {
+        let app = try await TestApp(PagerApp.self, database: .some(nil))
+        let response = try await app.get("/items?page=3", headers: ["X-Reader": "ada"])
+        #expect(response.text.contains("page 3 for ada"))
+        let page = try Page(response)
+        let (_, streaming) = try await open(app, page)
+
+        // A link with esw-patch, or back and forward, sends the new URL.
+        let params = LiveEvent(name: LiveLocation.paramsEvent, values: ["url": ["/items?page=5"]], baseRevision: 1)
+        let moved = try await post(app, page, params, headers: ["X-Reader": "grace"])
+        #expect(moved.status == .ok)
+        // A reply carries the values that changed: the page number and the reader.
+        #expect(try dynamics(moved) == ["0": "5", "1": "grace"])
+        await app.shutdown()
+        try await streaming.value
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aHandlerPatchReachesTheBrowserInTheReplyAndTheStream() async throws {
+        let app = try await TestApp(PagerApp.self, database: .some(nil))
+        let page = try Page(try await app.get("/items?page=2"))
+        var (packets, streaming) = try await open(app, page)
+
+        let reply = try await post(app, page, LiveEvent(name: "next", baseRevision: 1))
+        let update = try JSONSerialization.jsonObject(with: Data(reply.text.utf8)) as? [String: Any]
+        let navigation = update?["navigation"] as? [String: String]
+        #expect(navigation == ["kind": "patch", "url": "/items?page=3"])
+        #expect(try dynamics(reply) == ["0": "3"])
+
+        var packet = ""
+        while !packet.contains("navigation"), let next = await packets.next() { packet = next }
+        #expect(packet.contains(#""url":"\/items?page=3""#) || packet.contains(#""url":"/items?page=3""#))
+        await app.shutdown()
+        try await streaming.value
     }
 
     @Test(.timeLimit(.minutes(1)))
