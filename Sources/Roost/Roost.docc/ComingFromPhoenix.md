@@ -54,7 +54,7 @@ Each table gives a status:
 | Phoenix | Roost | Status |
 | --- | --- | --- |
 | Oban | ``PostgresJobQueue``: jobs kept in PostgreSQL, retries with backoff, timeouts, and cron schedules. No queues with separate limits, priorities, or unique jobs. See <doc:BackgroundJobs>. | Partial |
-| Swoosh | `conn.mailer` and ``RoostApp/mailer``: ``SMTPDelivery`` to any SMTP relay, a logger in development, and `TestApp.mailbox` in tests. No provider API adapters, though you can implement `MailDelivery`, and no attachments. See <doc:SendingEmail>. | Partial |
+| Swoosh | `conn.mailer` and ``RoostApp/mailer``: ``SMTPDelivery`` to any SMTP relay, a logger in development, and `TestApp.mailbox` in tests. Attachments, but no provider API adapters, though you can implement `MailDelivery`. See <doc:SendingEmail>. | Partial |
 
 ### Tooling
 

@@ -18,19 +18,44 @@ public struct Email: Sendable {
     public let body: String
     /// Whether the body is HTML content.
     public let isHTML: Bool
+    /// Files sent with the email, after its body.
+    public let attachments: [EmailAttachment]
 
     public init(
         to: String,
         from: String,
         subject: String,
         body: String,
-        isHTML: Bool = false
+        isHTML: Bool = false,
+        attachments: [EmailAttachment] = []
     ) {
         self.to = to
         self.from = from
         self.subject = subject
         self.body = body
         self.isHTML = isHTML
+        self.attachments = attachments
+    }
+}
+
+/// A file sent with an ``Email``.
+///
+/// ```swift
+/// let invoice = EmailAttachment(filename: "invoice.pdf", contentType: "application/pdf", data: pdf)
+/// try await conn.mailer.deliver(Email(to: customer.email, from: "billing@example.com",
+///                                     subject: "Your invoice", body: "Attached.", attachments: [invoice]))
+/// ```
+public struct EmailAttachment: Sendable, Equatable {
+    /// The name the recipient sees, in any script.
+    public let filename: String
+    /// The file's media type, such as `application/pdf`.
+    public let contentType: String
+    public let data: Data
+
+    public init(filename: String, contentType: String = "application/octet-stream", data: Data) {
+        self.filename = filename
+        self.contentType = contentType
+        self.data = data
     }
 }
 
@@ -67,14 +92,20 @@ public struct LoggerDelivery: MailDelivery {
         logger.info("Email (dev mode — not sent)", metadata: metadata)
     }
 
-    /// Everything but the body.
+    /// Everything but the body, with the attachments by name.
     static func metadata(_ email: Email) -> Logger.Metadata {
-        [
+        var metadata: Logger.Metadata = [
             "to": .string(email.to),
             "from": .string(email.from),
             "subject": .string(email.subject),
             "isHTML": .string(String(email.isHTML)),
         ]
+        if !email.attachments.isEmpty {
+            metadata["attachments"] = .array(email.attachments.map {
+                .string("\($0.filename) (\($0.contentType), \($0.data.count) bytes)")
+            })
+        }
+        return metadata
     }
 }
 
@@ -160,7 +191,9 @@ public enum MailError: Error, Equatable, Sendable {
     /// The recipient, the sender or the subject, named by the associated value
     /// (`"to"`, `"from"` or `"subject"`), contains a CR or LF, which would let it
     /// add headers of its own, or the recipient's or sender's address can't be
-    /// sent as it is.
+    /// sent as it is. `"attachment"` names an attachment whose filename holds a
+    /// control character, or whose content type isn't a media type such as
+    /// `application/pdf`.
     case invalidHeader(String)
     /// An SMTP URL that can't be read. The associated value says what an SMTP
     /// URL needs; it never holds the URL, whose user info is a credential.
@@ -299,6 +332,12 @@ public struct SMTPDelivery: MailDelivery {
         for (field, value) in [("to", email.to), ("from", email.from), ("subject", email.subject)]
         where value.unicodeScalars.contains(where: { $0 == "\r" || $0 == "\n" }) {
             throw MailError.invalidHeader(field)
+        }
+        // Both go into the attachment's headers.
+        for attachment in email.attachments
+        where attachment.filename.unicodeScalars.contains(where: { $0.properties.generalCategory == .control })
+            || attachment.contentType.wholeMatch(of: #/[A-Za-z0-9!#$&^_.+-]+\/[A-Za-z0-9!#$&^_.+-]+/#) == nil {
+            throw MailError.invalidHeader("attachment")
         }
         // `MAIL FROM:<…>` and `RCPT TO:<…>` interpolate the address: an angle bracket or a
         // space would let it close the path and add an SMTP parameter. Without SMTPUTF8,

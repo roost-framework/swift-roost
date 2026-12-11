@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- An `Email` takes `attachments`, `EmailAttachment` values with a filename,
+  a media type and their data. `SMTPDelivery` sends them after the body as a
+  multipart message, with a filename in any script; the development logger
+  names them; `TestApp`'s mailbox keeps them. A filename with a control
+  character, or a content type that isn't a media type, is refused before
+  anything is sent, like a header that would add headers of its own.
 - `push(_:parameters:options:)` takes `JobOptions`: a priority, from
   `.lowest` to `.highest`, and a delay before the job may run, like Oban's
   `priority` and `scheduled_at`. `PostgresJobQueue` stores both, and a

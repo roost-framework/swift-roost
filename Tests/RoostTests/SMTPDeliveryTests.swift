@@ -148,6 +148,49 @@ struct SMTPDeliveryTests {
         }
     }
 
+    @Test func sendsAttachmentsAfterTheBody() async throws {
+        try await withFakeSMTPServer(.init()) { port, transcript in
+            let pdf = Data((0..<200).map { UInt8($0) })
+            let email = Email(
+                to: "a@example.com", from: "b@example.com", subject: "Invoice", body: "Attached.",
+                attachments: [
+                    EmailAttachment(filename: "invoice.pdf", contentType: "application/pdf", data: pdf),
+                    EmailAttachment(filename: "café.txt", contentType: "text/plain", data: Data("menu".utf8)),
+                ])
+            try await delivery(port: port, security: .none).deliver(email)
+            let data = await transcript.data
+            let multipart = try #require(data.first { $0.hasPrefix("Content-Type: multipart/mixed; boundary=") })
+            let boundary = String(multipart.split(separator: "\"")[1])
+            #expect(data.filter { $0 == "--\(boundary)" }.count == 3)
+            #expect(data.last == "--\(boundary)--")
+            #expect(data.contains("Attached."))
+            #expect(data.contains("Content-Disposition: attachment; filename=\"invoice.pdf\""))
+            #expect(data.contains("Content-Type: application/pdf; name=\"invoice.pdf\""))
+            #expect(data.contains("Content-Disposition: attachment; filename*=UTF-8''caf%C3%A9.txt"))
+            #expect(data.contains(Data("menu".utf8).base64EncodedString()))
+            let encoded = pdf.base64EncodedString(options: .lineLength76Characters).components(separatedBy: "\r\n")
+            #expect(encoded.allSatisfy { data.contains($0) })
+        }
+    }
+
+    @Test(arguments: [
+        EmailAttachment(filename: "a\r\nBcc: victim@example.com", data: Data()),
+        EmailAttachment(filename: "a.txt", contentType: "text/plain\r\nX-Injected: 1", data: Data()),
+        EmailAttachment(filename: "a.txt", contentType: "pdf", data: Data()),
+    ])
+    func refusesAnAttachmentThatWouldAddHeaders(attachment: EmailAttachment) async throws {
+        let email = Email(to: "a@example.com", from: "b@example.com", subject: "S", body: "B", attachments: [attachment])
+        await #expect(throws: MailError.invalidHeader("attachment")) {
+            try await delivery(port: 1, security: .none).deliver(email)
+        }
+    }
+
+    @Test func theLoggerNamesAttachmentsWithoutTheirContent() {
+        let email = Email(to: "a@example.com", from: "b@example.com", subject: "S", body: "B",
+                          attachments: [EmailAttachment(filename: "invoice.pdf", contentType: "application/pdf", data: Data(count: 10))])
+        #expect(LoggerDelivery.metadata(email)["attachments"] == .array([.string("invoice.pdf (application/pdf, 10 bytes)")]))
+    }
+
     @Test func parsesURLs() throws {
         let starttls = try SMTPDelivery(url: "smtp://apikey:p%40ss@smtp.example.com")
         #expect(starttls.host == "smtp.example.com")

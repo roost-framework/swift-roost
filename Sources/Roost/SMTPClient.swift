@@ -163,19 +163,52 @@ func roost_smtpMessage(_ email: Email, date: Date = Date()) -> String {
     let body = plain
         ? lines
         : [Data(lines.joined(separator: "\r\n").utf8).base64EncodedString(options: .lineLength76Characters)]
+    let text = [
+        "Content-Type: text/\(email.isHTML ? "html" : "plain"); charset=utf-8",
+        "Content-Transfer-Encoding: \(plain ? "7bit" : "base64")",
+    ]
 
-    let headers = [
+    var headers = [
         "From: \(addressHeader(email.from))",
         "To: \(addressHeader(email.to))",
         "Subject: \(encodedHeader(email.subject))",
         "Date: \(formatter.string(from: date))",
         "Message-ID: <\(UUID().uuidString)@\(domain)>",
         "MIME-Version: 1.0",
-        "Content-Type: text/\(email.isHTML ? "html" : "plain"); charset=utf-8",
-        "Content-Transfer-Encoding: \(plain ? "7bit" : "base64")",
     ]
-    // Base64 lines never start with a dot, so the encoded body needs no stuffing.
-    return (headers + [""] + body).map { $0.hasPrefix(".") ? "." + $0 : $0 }.joined(separator: "\r\n")
+    var parts: [String]
+    if email.attachments.isEmpty {
+        headers += text
+        parts = body
+    } else {
+        // Base64 has no hyphen, and the UUID keeps the boundary out of a plain body.
+        let boundary = "roost-\(UUID().uuidString)"
+        headers.append("Content-Type: multipart/mixed; boundary=\"\(boundary)\"")
+        parts = ["--\(boundary)"] + text + [""] + body
+        for attachment in email.attachments {
+            parts += [
+                "--\(boundary)",
+                "Content-Type: \(attachment.contentType); \(parameter("name", attachment.filename))",
+                "Content-Disposition: attachment; \(parameter("filename", attachment.filename))",
+                "Content-Transfer-Encoding: base64",
+                "",
+                attachment.data.base64EncodedString(options: .lineLength76Characters),
+            ]
+        }
+        parts.append("--\(boundary)--")
+    }
+    // Base64 lines never start with a dot, so the encoded parts need no stuffing.
+    return (headers + [""] + parts).map { $0.hasPrefix(".") ? "." + $0 : $0 }.joined(separator: "\r\n")
+}
+
+/// `name="value"` for a printable ASCII value without quotes or backslashes;
+/// otherwise RFC 2231's `name*=UTF-8''value`, percent-encoded.
+private func parameter(_ name: String, _ value: String) -> String {
+    let quotable = value.unicodeScalars.allSatisfy { $0.isASCII && $0.value >= 0x20 && $0 != "\"" && $0 != "\\" }
+    if quotable { return "\(name)=\"\(value)\"" }
+    let safe = CharacterSet.alphanumerics.intersection(CharacterSet(charactersIn: Unicode.Scalar(0)...Unicode.Scalar(127)))
+        .union(CharacterSet(charactersIn: "!#$&+-.^_`|~"))
+    return "\(name)*=UTF-8''\(value.addingPercentEncoding(withAllowedCharacters: safe) ?? "")"
 }
 
 /// `Name <address>` with the name encoded as `encodedHeader(_:)` encodes it when

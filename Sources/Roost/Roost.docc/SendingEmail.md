@@ -86,6 +86,24 @@ ROOST_URL=https://reading.example.com
 Outside production, an unset `ROOST_URL` falls back to
 `http://ROOST_HOST:ROOST_PORT`. In production, it throws.
 
+### Attach files
+
+Pass ``EmailAttachment`` values to an ``Email``; ``SMTPDelivery`` sends them
+after the body, as a multipart message:
+
+```swift
+let invoice = EmailAttachment(filename: "invoice.pdf", contentType: "application/pdf", data: pdf)
+try await conn.mailer.deliver(Email(
+    to: customer.email, from: "billing@example.com", subject: "Your invoice",
+    body: "Your invoice is attached.", attachments: [invoice]))
+```
+
+A filename may use any script. The development logger names each attachment
+with its type and size, and `TestApp`'s mailbox keeps them on the emails it
+collects. An attachment whose filename holds a control character, or whose
+content type isn't a media type such as `application/pdf`, fails with
+``MailError/invalidHeader(_:)`` before anything is sent.
+
 ### Keep headers safe
 
 ``SMTPDelivery`` throws ``MailError/invalidHeader(_:)`` before it connects
@@ -119,6 +137,7 @@ to ``Mailer/delivery`` instead.
 ## Topics
 
 - ``Email``
+- ``EmailAttachment``
 - ``MailDelivery``
 - ``SMTPDelivery``
 - ``LoggerDelivery``
