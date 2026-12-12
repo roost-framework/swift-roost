@@ -10,9 +10,10 @@ Configure a database on ``RoostApp``:
 let database: Database? = Database.postgres(database: "reading_room")
 ```
 
-With no `DB_NAME` override, that becomes `reading_room_dev` in development,
+By default, that becomes `reading_room_dev` in development,
 `reading_room_test` in tests, and `reading_room` in production. Set `DB_NAME`
-explicitly for deployment. See <doc:ConfigurationAndDeployment> for the full
+explicitly for deployment. Tests accept overrides through `ROOST_TEST_DB_NAME`
+or `ROOST_TEST_DATABASE_URL`. See <doc:ConfigurationAndDeployment> for the full
 configuration precedence.
 
 ### Give contexts a repository

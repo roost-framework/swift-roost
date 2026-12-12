@@ -47,8 +47,8 @@ which Roost uses only when asked: add `?sslmode=require` to `DATABASE_URL`, or
 pass `tls: .require` to `Database.postgres(...)`. See
 <doc:ConfigurationAndDeployment>.
 
-Otherwise, check the server, role, password, and selected database. An explicit `DB_NAME`
-overrides environment suffixes, including in tests. Create the database before
+Otherwise, check the server, role, password, and selected database. Use `ROOST_TEST_DB_NAME` or `ROOST_TEST_DATABASE_URL`
+to override the test target. Development and production use `DB_NAME` or `DATABASE_URL`. Create the database before
 running migrations, then inspect `roost migrate status`. Without a
 ``RoostApp/migrations`` registry, migration files are resolved from
 `Sources/Migrations/` relative to the app's working directory. With one, they

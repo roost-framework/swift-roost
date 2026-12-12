@@ -56,8 +56,10 @@ public struct Database: Sendable {
     ///
     /// `database` is a base name. In `.dev` and `.test` it gets a `_dev` or
     /// `_test` suffix, and `.prod` uses it unchanged. A name in `DATABASE_URL`
-    /// or `DB_NAME` replaces it, unchanged, in every environment. Production
-    /// stops at launch without any of the three.
+    /// or `DB_NAME` replaces it in development and production. Tests read
+    /// `ROOST_TEST_DATABASE_URL` and `ROOST_TEST_DB_NAME` instead, so a
+    /// development or deployment URL cannot redirect test migrations.
+    /// Production stops at launch without an explicit name.
     public static func postgres(
         hostname: String? = nil,
         port: Int? = nil,
@@ -80,13 +82,14 @@ public struct Database: Sendable {
         tls: TLS? = nil,
         environment env: [String: String]
     ) -> Database {
-        let url = env["DATABASE_URL"].map { value in
+        let testing = Roost.env == .test
+        let url = env[testing ? "ROOST_TEST_DATABASE_URL" : "DATABASE_URL"].map { value in
             guard let url = DatabaseURL(value) else { fatalError(DatabaseURL.requirements) }
             return url
         }
 
         let resolvedDatabase: String = {
-            if let explicit = url?.database ?? env["DB_NAME"] {
+            if let explicit = url?.database ?? env[testing ? "ROOST_TEST_DB_NAME" : "DB_NAME"] {
                 return explicit
             }
             guard let base = database else {

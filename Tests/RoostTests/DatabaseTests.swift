@@ -55,6 +55,21 @@ struct DatabaseTests {
         #expect(db.tls == .require)
     }
 
+    @Test func testsUseOnlyTheirOwnDatabaseOverrides() {
+        Roost.$environmentOverride.withValue(.test) {
+            var env = ["DATABASE_URL": "postgres://remote/dev", "DB_NAME": "production"]
+            let db = Database.postgres(database: "app", environment: env)
+            #expect(db.database == "app_test")
+            #expect(db.hostname == "localhost")
+            env["ROOST_TEST_DB_NAME"] = "scratch"
+            #expect(Database.postgres(database: "app", environment: env).database == "scratch")
+            env["ROOST_TEST_DATABASE_URL"] = "postgres://testhost/dedicated"
+            let dedicated = Database.postgres(database: "app", environment: env)
+            #expect(dedicated.database == "dedicated")
+            #expect(dedicated.hostname == "testhost")
+        }
+    }
+
     @Test func otherVariablesSupplyWhatTheURLLeavesOut() {
         let db = Database.postgres(
             database: "app",

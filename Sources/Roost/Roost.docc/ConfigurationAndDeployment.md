@@ -23,7 +23,8 @@ without mutating global process variables.
 | `DB_PORT` | Default `5432`. |
 | `DB_USER` | Default `postgres`. Set your actual database role. |
 | `DB_PASSWORD` | Default `postgres`. Set your actual database password. |
-| `DB_NAME` | Explicit database name; bypasses environment suffixes. |
+| `DB_NAME` | Explicit database name for development and production. |
+| `ROOST_TEST_DATABASE_URL`, `ROOST_TEST_DB_NAME` | URL or database name for tests, including `ROOST_ENV=test roost db setup`. The test URL takes precedence. |
 | `ROOST_SECRET_KEY_BASE` | At least 32 random bytes, such as the output of `openssl rand -base64 48`, from which ``CookieSessionStore`` derives its key. Production requires it when the app uses that store; give every server the same value. |
 | `ROOST_STORE_URL` | The key-value store, such as `valkey://cache.internal:6379`. Unset, the store is in memory. Needs the `Valkey` trait; see <doc:KeyValueStores>. |
 | `ROOST_SMTP_URL` | The SMTP relay for the default ``RoostApp/mailer``: `smtps://user:password@host:465` or `smtp://user:password@host:587` (STARTTLS), or `smtp://localhost:1025?tls=none` for a local relay without TLS. Unset, emails are logged, with a warning in production. See <doc:SendingEmail>. |
@@ -31,7 +32,8 @@ without mutating global process variables.
 Explicit host, port, username, password, and `tls` arguments to
 `Database.postgres(...)` take precedence over `DATABASE_URL` and the
 corresponding variables. A database name in `DATABASE_URL`, or else `DB_NAME`,
-takes precedence over the supplied base database name. Without either, a
+takes precedence over the supplied base database name in development and production.
+Tests read only the dedicated test variables for these overrides. Without an override, a
 supplied base receives `_dev` or `_test` in those environments and remains
 unchanged in production. With no name at all, development and tests use
 `roost_dev` and `roost_test`; production fails.

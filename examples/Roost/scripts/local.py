@@ -42,6 +42,9 @@ def main(mode):
     env.update(PGHOST=env["DB_HOST"], PGPORT=env["DB_PORT"], PGUSER=env["DB_USER"], PGPASSWORD=env["DB_PASSWORD"])
     env["ROOST_ENV"] = "test" if mode == "test" else "dev"
     env["DB_NAME"] = "roost_check_" + uuid.uuid4().hex[:16] if mode == "test" else env.get("DB_NAME", "roost_dev")
+    if mode == "test":
+        env.pop("ROOST_TEST_DATABASE_URL", None)
+        env["ROOST_TEST_DB_NAME"] = env["DB_NAME"]
     env["ROOST_DEMO"] = "0" if mode == "test" else env.get("ROOST_DEMO", "1")
     env["ROOST_HOST"] = "127.0.0.1"
     env.setdefault("ROOST_PORT", "4000")

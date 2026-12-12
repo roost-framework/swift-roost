@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Upgrade
+
+- Apps using `Database.postgres` and a custom database for tests must set
+  `ROOST_TEST_DATABASE_URL` or `ROOST_TEST_DB_NAME`. These variables also apply
+  to `ROOST_ENV=test roost db setup`. The default remains the app's test
+  database. Development and production continue to use `DATABASE_URL` and `DB_NAME`.
+
 ## 3.6.0 — 2026-12-12
 
 Every live page loads ESW's client from one path, so one script registers the

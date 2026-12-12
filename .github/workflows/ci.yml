@@ -127,6 +127,7 @@ jobs:
       DB_USER: postgres
       DB_PASSWORD: postgres
       DB_NAME: roost_example
+      ROOST_TEST_DB_NAME: roost_example
     defaults:
       run:
         working-directory: examples/Roost

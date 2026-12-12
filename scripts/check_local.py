@@ -121,7 +121,7 @@ def example(env, log):
     app = ROOT / "examples/Roost"
     browser_tests = app / "BrowserTests"
     with database(env, log) as name:
-        env = dict(env, ROOST_FRAMEWORK_PATH=str(ROOT), DB_NAME=name)
+        env = dict(env, ROOST_FRAMEWORK_PATH=str(ROOT), DB_NAME=name, ROOST_TEST_DB_NAME=name)
         run(["swift", "build", "--product", "RoostExample"], log, cwd=app, env=env)
         bin_path = subprocess.run(["swift", "build", "--show-bin-path"], cwd=app, env=env, capture_output=True,
                                   text=True, check=True).stdout.strip().splitlines()[-1]
