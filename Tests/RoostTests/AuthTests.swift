@@ -1,6 +1,6 @@
 import Foundation
 import HTTPTypes
-import Nexus
+import class Roost.MemorySessionStore
 import NexusTest
 import Testing
 

@@ -48,6 +48,14 @@ struct ViewRenderingTests {
         #expect(!Page().render().contains("<form"))
     }
 
+    @Test func rotatingTheSessionTokenRequiresFreshFormContext() async throws {
+        let conn = try await roost_csrfProtection()(TestConnection.build())
+        let rotated = conn.putSession(key: "_csrf_token", value: "different-session-token")
+        #expect(throws: ViewRenderingError.self) { try rotated.render(Page()) }
+        let fresh = try await roost_csrfProtection()(rotated)
+        #expect(body(try fresh.render(Page())).contains(fresh.csrfToken))
+    }
+
     @Test(arguments: ["/search", "https://outside.test/submit", "//outside.test/submit"])
     func getFormsNeverIncludeTokens(action: String) async throws {
         let conn = try await roost_csrfProtection()(TestConnection.build())
@@ -139,7 +147,8 @@ struct ViewRenderingTests {
                     let conn = TestConnection.build().assign(key: Connection.sessionKey, value: ["_csrf_token": token])
                     let prepared = try await roost_csrfProtection()(conn)
                     let html = body(try prepared.render(Page()))
-                    #expect(html.contains("value=\"\(token)\""))
+                    #expect(prepared.getSession("_csrf_token") == token)
+                    #expect(html.contains("value=\"\(prepared.csrfToken)\""))
                     #expect(html.components(separatedBy: "name=\"_csrf_token\"").count == 2)
                 }
             }

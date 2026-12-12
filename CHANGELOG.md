@@ -15,6 +15,8 @@
   preserves an existing file, and schema comparisons read unquoted dump columns.
   `TestApp` builds the full request pipeline in its test environment.
 
+- When developing against local Nexus 3, browser and live forms use its masked CSRF tokens.
+
 ### Upgrade
 
 - Apps using `Database.postgres` and a custom database for tests must set

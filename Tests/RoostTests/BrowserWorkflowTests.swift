@@ -24,7 +24,6 @@ private struct BrowserWorkflowApp: RoostApp {
         GET("/session") { conn in
             try conn.json(value: [
                 "token": conn.authSessionToken ?? "", "user": conn.authUserID ?? "",
-                "csrf": conn.getSession("_csrf_token") ?? "",
             ])
         }
     }
@@ -84,7 +83,7 @@ struct BrowserWorkflowTests {
         await browser.signIn(token: "a-session-token")
         let signedIn = try await browser.get("/session")
         #expect(signedIn.json["token"] as? String == "a-session-token")
-        #expect(signedIn.json["csrf"] as? String == csrf)
+        #expect(try await browser.post("/form", form: ["_csrf_token": csrf]).status == .seeOther)
         #expect(try await browser.get("/session").json["token"] as? String == "a-session-token")
         #expect(try await app.browser().get("/session").json["token"] as? String == "")
 

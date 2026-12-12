@@ -1,7 +1,7 @@
 import Foundation
 import Hummingbird
 import Logging
-import Nexus
+import protocol Roost.SessionStore
 import NexusRouter
 import NexusTest
 import ServiceLifecycle

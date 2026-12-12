@@ -1,6 +1,7 @@
 import Foundation
 import HTTPTypes
-import Nexus
+import protocol Roost.SessionStore
+import class Roost.MemorySessionStore
 import NexusRouter
 import NexusTest
 import RoostTest

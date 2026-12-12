@@ -2,6 +2,11 @@ import Foundation
 import HTTPTypes
 import Nexus
 
+// Nexus can mask the browser token. Remember which session issued it for this render.
+enum FormCSRFKey: AssignKey {
+    typealias Value = (session: String, token: String)
+}
+
 /// Roost's CSRF protection plug wrapping Nexus's `csrfProtection(_:)`.
 ///
 /// Adds Roost-specific features on top of Nexus's core CSRF validation:
@@ -15,7 +20,7 @@ import Nexus
 /// - **Multipart forms** — Reads the token from a `multipart/form-data` form
 ///   that `bodyParser()` parsed, such as a form with a file input. Nexus reads
 ///   a form's token from a URL-encoded body only.
-/// - **Low-level assigns** — Injects `csrfToken` (the raw token string) and
+/// - **Low-level assigns** — Injects `csrfToken` (the browser token) and
 ///   `csrfTag` (a ready-to-use `<input type="hidden">` element) into
 ///   `Connection.assigns` for use in templates.
 ///
@@ -104,7 +109,9 @@ private func injectCSRFAssigns(
     let tag = """
         <input type="hidden" name="\(config.formParam)" value="\(token)">
         """
+    guard let session = updated.getSession(config.sessionKey), !session.isEmpty else { return updated }
     return updated
+        .assign(FormCSRFKey.self, value: (session: session, token: token))
         .assign(key: "csrfToken", value: token)
         .assign(key: "csrfTag", value: tag)
 }

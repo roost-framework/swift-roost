@@ -63,11 +63,11 @@ public struct Form: ESWComponent {
 
         var hidden = ""
         if method != "get" && localAction {
-            guard let conn = context?.connection, !conn.csrfToken.isEmpty,
-                  conn.csrfToken == conn.getSession("_csrf_token") else {
+            guard let conn = context?.connection, let issued = conn[FormCSRFKey.self],
+                  issued.session == conn.getSession("_csrf_token") else {
                 return fail(.missingCSRFContext)
             }
-            hidden += "<input type=\"hidden\" name=\"_csrf_token\" value=\"\(ESW.escape(conn.csrfToken))\">"
+            hidden += "<input type=\"hidden\" name=\"_csrf_token\" value=\"\(ESW.escape(issued.token))\">"
         }
         if method != "get" && method != "post" {
             hidden += "<input type=\"hidden\" name=\"_method\" value=\"\(method.uppercased())\">"

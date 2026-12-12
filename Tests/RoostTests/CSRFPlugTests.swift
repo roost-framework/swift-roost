@@ -57,10 +57,9 @@ struct CSRFPlugTests {
         let conn = makeConn(method: .get)
         let result = try await plug(conn)
 
-        let sessionToken = result.getSession("_csrf_token")
-        let assignToken = result.assigns["csrfToken"] as? String
-        #expect(sessionToken != nil)
-        #expect(sessionToken == assignToken)
+        let sessionToken = try #require(result.getSession("_csrf_token"))
+        let post = makeFormPost(form: "_csrf_token=\(result.csrfToken)", session: ["_csrf_token": sessionToken])
+        #expect(try await !plug(post).isHalted)
     }
 
     @Test("HEAD request skips CSRF validation")
@@ -366,8 +365,9 @@ struct CSRFPlugTests {
 
         let result = try await plug(conn)
 
-        let token = result.assigns["csrfToken"] as? String
-        #expect(token == existingToken)
+        #expect(result.getSession("_csrf_token") == existingToken)
+        let post = makeFormPost(form: "_csrf_token=\(result.csrfToken)", session: ["_csrf_token": existingToken])
+        #expect(try await !plug(post).isHalted)
     }
 
     @Test("Valid POST with form token injects assigns on success")
@@ -382,11 +382,9 @@ struct CSRFPlugTests {
         let result = try await plug(conn)
 
         #expect(!result.isHalted)
-        let assignedToken = result.assigns["csrfToken"] as? String
-        #expect(assignedToken == token)
-
-        let tag = result.assigns["csrfTag"] as? String
-        #expect(tag != nil)
-        #expect(tag!.contains(token))
+        let assignedToken = try #require(result.assigns["csrfToken"] as? String)
+        #expect(!assignedToken.isEmpty)
+        let tag = try #require(result.assigns["csrfTag"] as? String)
+        #expect(tag.contains(assignedToken))
     }
 }
