@@ -37,7 +37,7 @@ public final class PostgresJobQueue: RoostJobQueue, Service, @unchecked Sendable
         let migrations: DatabaseMigrations
         let queue: Jobs.JobQueue<JobsPostgres.PostgresJobQueue>
         let schedule: JobSchedule
-        let names: Set<String>
+        let registered: [String: any RoostJob.Type]
         let logger: Logger
     }
 
@@ -86,6 +86,7 @@ public final class PostgresJobQueue: RoostJobQueue, Service, @unchecked Sendable
         guard let database else {
             throw RoostJobQueueError("PostgresJobQueue keeps jobs in the app's database: return one from RoostApp.database")
         }
+        let registered = try registeredJobs(scheduling: entries)
         let schedule = JobSchedule(try entries.map { entry in
             guard let cron = entry.cron else {
                 throw RoostJobQueueError(
@@ -105,20 +106,23 @@ public final class PostgresJobQueue: RoostJobQueue, Service, @unchecked Sendable
             .postgres(client: client, migrations: migrations, configuration: .init(queueName: queueName), logger: logger),
             logger: logger
         )
-        var names = Set<String>()
-        for type in jobs + entries.compactMap({ $0.jobType as? any RoostJob.Type }) where names.insert(type.name).inserted {
-            register(type, on: queue)
-        }
+        for type in registered.values { register(type, on: queue) }
         lock.withLock {
             prepared = Prepared(client: client, migrations: migrations, queue: queue, schedule: schedule,
-                                names: names, logger: logger)
+                                registered: registered, logger: logger)
         }
     }
 
-    /// The names of the job types a server runs: those the queue lists, and
-    /// those `entries` schedule.
-    package func jobNames(scheduling entries: [ScheduledJobEntry]) -> Set<String> {
-        Set(jobs.map { $0.name } + entries.map(\.jobTypeName))
+    package func registeredJobs(scheduling entries: [ScheduledJobEntry]) throws -> [String: any RoostJob.Type] {
+        var registered: [String: any RoostJob.Type] = [:]
+        for type in jobs + entries.map(\.registeredType) {
+            if let other = registered[type.name], other != type {
+                throw RoostJobQueueError("Jobs \(String(reflecting: other)) and \(String(reflecting: type)) "
+                    + "share the name '\(type.name)'. Give each RoostJob a distinct static name.")
+            }
+            registered[type.name] = type
+        }
+        return registered
     }
 
     /// The error for a push of a job type the queue doesn't run.
@@ -155,7 +159,7 @@ public final class PostgresJobQueue: RoostJobQueue, Service, @unchecked Sendable
         guard let prepared = lock.withLock({ prepared }) else {
             throw RoostJobQueueError("PostgresJobQueue isn't running: return it from RoostApp.jobs")
         }
-        guard prepared.names.contains(J.name) else { throw Self.unlisted(J.name) }
+        guard prepared.registered[J.name] == J.self else { throw Self.unlisted(J.name) }
         try await ready()
         let delay = options.delay.components
         let runAt = Date.now.addingTimeInterval(Double(delay.seconds) + Double(delay.attoseconds) / 1e18)

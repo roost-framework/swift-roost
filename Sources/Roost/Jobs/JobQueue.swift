@@ -43,7 +43,7 @@ public struct DiscardedJob<J: RoostJob>: Sendable {
 
 /// A registered recurring job (cron or interval-based).
 public struct ScheduledJobEntry: @unchecked Sendable {
-    /// The Swift type name of the job, used for identity matching.
+    /// The persisted name of the job.
     public let jobTypeName: String
     /// Cron expression, e.g. `"0 8 * * 1-5"`.
     public let cron: String?
@@ -55,21 +55,21 @@ public struct ScheduledJobEntry: @unchecked Sendable {
     let element: @Sendable (Schedule) -> JobSchedule.Element
 
     /// A type-erased reference to the job's type, for test comparison.
-    public var jobType: Any.Type { _jobType }
-    private let _jobType: Any.Type
+    public var jobType: Any.Type { registeredType }
+    let registeredType: any RoostJob.Type
 
     /// Returns `true` when this entry corresponds to `type`.
     public func isJob<J: RoostJob>(_ type: J.Type) -> Bool {
-        jobTypeName == String(describing: J.self)
+        registeredType == type
     }
 
     init<J: RoostJob>(_ type: J.Type, parameters: J.Parameters, cron: String?, interval: Duration?) {
-        self.jobTypeName = String(describing: J.self)
+        self.jobTypeName = J.name
         self.cron = cron
         self.interval = interval
         self.execute = { ctx in try await J().execute(parameters: parameters, context: ctx) }
         self.element = { JobSchedule.Element(JobName(J.name, parameters: J.Parameters.self), parameters: parameters, schedule: $0) }
-        self._jobType = J.self
+        self.registeredType = J.self
     }
 }
 
@@ -95,7 +95,7 @@ extension RoostJobQueue {
 // MARK: - Internal type-erased storage
 
 private struct AnyJobRecord: Sendable {
-    let jobTypeName: String
+    let typeID: ObjectIdentifier
     let parametersData: Data
     let options: JobOptions
 }
@@ -127,14 +127,22 @@ public final class InMemoryJobQueue: RoostJobQueue, @unchecked Sendable {
     /// `TestApp` sets it when ``RoostApp/jobs`` is a ``PostgresJobQueue``, to the
     /// types it lists or ``RoostApp/scheduledJobs`` schedules. Pushing another
     /// type then throws, as on the server.
-    public var acceptedJobs: Set<String>?
+    public var acceptedJobs: Set<String>? {
+        didSet { registeredJobs = nil }
+    }
+    private var registeredJobs: [String: any RoostJob.Type]?
+
+    package func accept(_ types: [String: any RoostJob.Type]) {
+        acceptedJobs = Set(types.keys)
+        registeredJobs = types
+    }
 
     // MARK: - State
 
     private let lock = NSLock()
     private var pendingJobs: [AnyJobRecord] = []
-    private var discardedJobs: [String: [Data]] = [:]
-    private var _failedAttempts: [String: Int] = [:]
+    private var discardedJobs: [ObjectIdentifier: [Data]] = [:]
+    private var _failedAttempts: [ObjectIdentifier: Int] = [:]
     private var _scheduledEntries: [ScheduledJobEntry] = []
 
     // MARK: - Init
@@ -156,10 +164,13 @@ public final class InMemoryJobQueue: RoostJobQueue, @unchecked Sendable {
     ///   including when a job running inline pushes one: that is the app's
     ///   configuration, so the job isn't retried.
     public func push<J: RoostJob>(_ jobType: J.Type, parameters: J.Parameters, options: JobOptions) async throws {
+        if let registeredJobs, registeredJobs[J.name] != J.self {
+            throw PostgresJobQueue.unlisted(J.name)
+        }
         if let acceptedJobs, !acceptedJobs.contains(J.name) {
             throw PostgresJobQueue.unlisted(J.name)
         }
-        let typeName = String(describing: J.self)
+        let typeID = ObjectIdentifier(J.self)
         let data     = try JSONEncoder().encode(parameters)
         let ctx      = makeContext()
 
@@ -174,14 +185,14 @@ public final class InMemoryJobQueue: RoostJobQueue, @unchecked Sendable {
                 } catch let error as RoostJobQueueError {
                     throw error
                 } catch {
-                    lock.withLock { _failedAttempts[typeName, default: 0] += 1 }
+                    lock.withLock { _failedAttempts[typeID, default: 0] += 1 }
                     if attempt == maxAttempts {
-                        lock.withLock { discardedJobs[typeName, default: []].append(data) }
+                        lock.withLock { discardedJobs[typeID, default: []].append(data) }
                     }
                 }
             }
         } else {
-            lock.withLock { pendingJobs.append(AnyJobRecord(jobTypeName: typeName, parametersData: data, options: options)) }
+            lock.withLock { pendingJobs.append(AnyJobRecord(typeID: typeID, parametersData: data, options: options)) }
         }
     }
 
@@ -189,10 +200,10 @@ public final class InMemoryJobQueue: RoostJobQueue, @unchecked Sendable {
 
     /// Returns all pending (not-yet-executed) jobs of the given type.
     public func pending<J: RoostJob>(_ jobType: J.Type) -> [PendingJob<J>] {
-        let typeName = String(describing: J.self)
+        let typeID = ObjectIdentifier(J.self)
         return lock.withLock {
             pendingJobs
-                .filter { $0.jobTypeName == typeName }
+                .filter { $0.typeID == typeID }
                 .compactMap { record in
                     guard let params = try? JSONDecoder().decode(J.Parameters.self, from: record.parametersData)
                     else { return nil }
@@ -203,9 +214,9 @@ public final class InMemoryJobQueue: RoostJobQueue, @unchecked Sendable {
 
     /// Returns all discarded jobs (exhausted retries) of the given type.
     public func discarded<J: RoostJob>(_ jobType: J.Type) -> [DiscardedJob<J>] {
-        let typeName = String(describing: J.self)
+        let typeID = ObjectIdentifier(J.self)
         return lock.withLock {
-            (discardedJobs[typeName] ?? []).compactMap { data in
+            (discardedJobs[typeID] ?? []).compactMap { data in
                 guard let params = try? JSONDecoder().decode(J.Parameters.self, from: data)
                 else { return nil }
                 return DiscardedJob(parameters: params)
@@ -215,8 +226,8 @@ public final class InMemoryJobQueue: RoostJobQueue, @unchecked Sendable {
 
     /// Total number of failed (retried) execution attempts for the given type.
     public func failedAttempts<J: RoostJob>(_ jobType: J.Type) -> Int {
-        let typeName = String(describing: J.self)
-        return lock.withLock { _failedAttempts[typeName] ?? 0 }
+        let typeID = ObjectIdentifier(J.self)
+        return lock.withLock { _failedAttempts[typeID] ?? 0 }
     }
 
     // MARK: - Scheduled jobs
@@ -228,8 +239,7 @@ public final class InMemoryJobQueue: RoostJobQueue, @unchecked Sendable {
 
     /// Immediately executes the scheduled job of the given type.
     public func triggerScheduled<J: RoostJob>(_ jobType: J.Type) async throws {
-        let typeName = String(describing: J.self)
-        let entry    = lock.withLock { _scheduledEntries.first { $0.jobTypeName == typeName } }
+        let entry = lock.withLock { _scheduledEntries.first { $0.isJob(jobType) } }
         guard let entry else { return }
         try await entry.execute(makeContext())
     }

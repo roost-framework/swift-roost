@@ -97,6 +97,10 @@ public protocol RoostJob: Sendable {
 
     init()
 
+    /// The persisted worker name. Defaults to the unqualified Swift type name.
+    /// Keep it stable while jobs are queued. Give distinct types distinct names.
+    static var name: String { get }
+
     /// How many times the job is retried before being discarded. Default: `.none`.
     static var retryStrategy: RetryStrategy { get }
 

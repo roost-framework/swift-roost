@@ -150,10 +150,11 @@ public struct TestApp<App: RoostApp>: Sendable {
 
         // Job queue setup — always use an in-memory queue in tests
         let jobQueue = InMemoryJobQueue(runInline: runJobsInline)
-        jobQueue.registerSchedule(app.scheduledJobs)
+        let schedule = app.scheduledJobs
+        jobQueue.registerSchedule(schedule)
         // As on the server, a job the app's PostgreSQL queue doesn't list can't be pushed.
         if let queue = app.jobs as? PostgresJobQueue {
-            jobQueue.acceptedJobs = queue.jobNames(scheduling: app.scheduledJobs)
+            try jobQueue.accept(queue.registeredJobs(scheduling: schedule))
         }
         self.jobs = jobQueue
 

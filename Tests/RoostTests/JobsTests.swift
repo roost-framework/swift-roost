@@ -145,6 +145,28 @@ private struct ChainingJob: RoostJob {
     }
 }
 
+private enum Billing {
+    struct Refresh: RoostJob {
+        func execute(parameters: Int, context: JobContext) async throws {}
+    }
+}
+
+private enum Inventory {
+    struct Refresh: RoostJob {
+        func execute(parameters: Int, context: JobContext) async throws {}
+    }
+}
+
+private struct RenamedRefresh: RoostJob {
+    static let name = "inventory.refresh"
+    func execute(parameters: Int, context: JobContext) async throws {}
+}
+
+private struct JobNameApp: RoostApp {
+    var jobs: (any RoostJobQueue)? { JobQueue.postgres(Billing.Refresh.self, RenamedRefresh.self) }
+    var routes: [Route] { [] }
+}
+
 /// An app whose PostgreSQL queue lists two jobs and schedules a third.
 /// `TestApp` never connects it.
 private struct ListingApp: RoostApp {
@@ -281,6 +303,31 @@ struct JobsTests {
 
     @Suite("Listed jobs")
     struct ListedJobTests {
+
+        @Test func jobsWithTheSameShortNameHaveDistinctTypes() async throws {
+            let memory = JobQueue.inMemory(runInline: false)
+            try await memory.push(Billing.Refresh.self, parameters: 5)
+            #expect(memory.pending(Inventory.Refresh.self).isEmpty)
+            let entry = schedule(Inventory.Refresh.self, parameters: 1, cron: "0 0 * * *")
+            #expect(!entry.isJob(Billing.Refresh.self))
+            let database = Database(hostname: "localhost", port: 1, username: "test", password: "", database: "test")
+            let queue = JobQueue.postgres(Billing.Refresh.self)
+            await #expect(throws: RoostJobQueueError.self) {
+                try await queue.prepare(database: database, schedule: [entry])
+            }
+            try await queue.prepare(database: database, schedule: [])
+            await #expect(throws: RoostJobQueueError.self) {
+                try await queue.push(Inventory.Refresh.self, parameters: 1)
+            }
+            let app = try await TestApp(JobNameApp.self, runJobsInline: false)
+            #expect(app.jobs.acceptedJobs == ["Refresh", "inventory.refresh"])
+            try await app.jobs.push(RenamedRefresh.self, parameters: 7)
+            #expect(app.jobs.pending(RenamedRefresh.self).map(\.parameters) == [7])
+            await #expect(throws: RoostJobQueueError.self) {
+                try await app.jobs.push(Inventory.Refresh.self, parameters: 1)
+            }
+            await app.shutdown()
+        }
 
         @Test("A test pushes only the jobs the app's PostgreSQL queue lists or schedules, as the server does")
         func unlistedJobs() async throws {
