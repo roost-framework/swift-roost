@@ -304,11 +304,11 @@ extension RoostApp {
 
 extension RoostApp {
     /// What `App routes` prints, like `mix phx.routes`: each route's method and
-    /// path, one per line, in the order the app declares them. Tools read it: keep
-    /// its format.
+    /// path, one per line, in the order the app declares them, then the live
+    /// client's route if the app has a live page. Tools read it: keep its format.
     /// `App routes --format json` prints `roost_routeListing` instead.
     package var roost_routeTable: String {
-        let routes = self.routes
+        let routes = roost_routes
         let width = routes.map(\.method.rawValue.count).max() ?? 0
         return routes.map { $0.method.rawValue.padding(toLength: width, withPad: " ", startingAt: 0) + "  " + $0.path }
             .joined(separator: "\n")

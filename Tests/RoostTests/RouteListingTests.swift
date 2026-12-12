@@ -50,13 +50,13 @@ struct RouteListingTests {
             GET   /
             GET   /health
             GET   /notes/live
-            GET   /notes/live/_live/assets/:live_asset
             GET   /notes/live/_live/:live_id/stream
             POST  /notes/live/_live/:live_id/event
             GET   /notes
             GET   /notes/:id
             POST  /notes/:id/archive
             GET   /ping
+            GET   /_live/assets/:live_asset
             """)
     }
 
@@ -68,18 +68,19 @@ struct RouteListingTests {
         #expect(lines.last == .summary(count: 10))
         let routes = lines.dropFirst().dropLast()
         #expect(routes.map(\.path) == [
-            "/", "/health", "/notes/live", "/notes/live/_live/assets/:live_asset", "/notes/live/_live/:live_id/stream",
-            "/notes/live/_live/:live_id/event", "/notes", "/notes/:id", "/notes/:id/archive", "/ping",
+            "/", "/health", "/notes/live", "/notes/live/_live/:live_id/stream", "/notes/live/_live/:live_id/event",
+            "/notes", "/notes/:id", "/notes/:id/archive", "/ping", "/_live/assets/:live_asset",
         ])
-        #expect(routes.map(\.method) == ["GET", "GET", "GET", "GET", "GET", "POST", "GET", "GET", "POST", "GET"])
+        #expect(routes.map(\.method) == ["GET", "GET", "GET", "GET", "POST", "GET", "GET", "POST", "GET", "GET"])
         #expect(routes.map(\.handler) == [
-            "controller", "closure", "live", "live", "live", "live", "controller", "controller", "controller", "closure",
+            "controller", "closure", "live", "live", "live", "controller", "controller", "controller", "closure", "live",
         ])
-        #expect(routes.map(\.controller) == ["PageController", nil, nil, nil, nil, nil, "NoteController", "NoteController", "NoteController", nil])
-        #expect(routes.map(\.action) == ["home", nil, nil, nil, nil, nil, "index", "show", "archive", nil])
-        #expect(routes.map(\.page) == [nil, nil, "NotesLive", "NotesLive", "NotesLive", "NotesLive", nil, nil, nil, nil])
-        #expect(routes.map(\.internal) == [false, false, false, true, true, true, false, false, false, false])
-        #expect(routes.map(\.endpoint) == [nil, nil, nil, "assets", "stream", "event", nil, nil, nil, nil])
+        #expect(routes.map(\.controller) == ["PageController", nil, nil, nil, nil, "NoteController", "NoteController", "NoteController", nil, nil])
+        #expect(routes.map(\.action) == ["home", nil, nil, nil, nil, "index", "show", "archive", nil, nil])
+        // The client belongs to no page: every live page loads it.
+        #expect(routes.map(\.page) == [nil, nil, "NotesLive", "NotesLive", "NotesLive", nil, nil, nil, nil, nil])
+        #expect(routes.map(\.internal) == [false, false, false, true, true, false, false, false, false, true])
+        #expect(routes.map(\.endpoint) == [nil, nil, nil, "stream", "event", nil, nil, nil, nil, "assets"])
     }
 
     @Test("JSON lines hold only known fields, and paths keep their slashes")

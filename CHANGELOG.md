@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- Every live page loads ESW's client from one path for the whole app,
+  `/_live/assets/esw-live.js`, instead of from `<page>/_live/assets/`. Pages
+  then share one instance of the module, so an app's script can
+  `import { registerHooks } from "/_live/assets/esw-live.js"`, as ESW's guide
+  shows, and register the hooks of every page. Each page loaded its own copy, and
+  a hook registered in one copy never ran on a page that had loaded another. The
+  app serves the client once it declares a live page; like any public script, no
+  scope plug or `authorize` runs for it. `App routes` lists
+  `GET /_live/assets/:live_asset` once, last, with no page, instead of an
+  assets route under each page. A `LiveRoute` built by hand keeps serving its
+  client under its own path.
+
 ## 3.5.0 — 2026-12-11
 
 Live pages that keep their state in the URL and set their title from it,

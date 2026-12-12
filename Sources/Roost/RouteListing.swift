@@ -11,9 +11,11 @@ package enum RouteHandler: Sendable, Equatable {
     case controller(String, action: String)
     /// The page that `live(_:_:title:)` serves.
     case live(page: String)
-    /// A live page's client script, stream, or event endpoint under `<path>/_live/`,
-    /// which the page's own JavaScript requests.
+    /// A live page's stream or event endpoint under `<path>/_live/`, or the client
+    /// script of a `LiveRoute`, which the page's own JavaScript requests.
     case liveTransport(page: String, endpoint: String)
+    /// The ESW client that every page `live(_:_:title:)` serves loads, at `/_live/assets/`.
+    case liveClient
 }
 
 /// Records the handlers of the routes Roost's helpers build, bound only while
@@ -65,7 +67,8 @@ func roost_described(_ route: Route, _ handler: @autoclosure () -> RouteHandler)
 /// One line of the JSON Lines that `App routes --format json` writes (protocol 1).
 ///
 /// The first line is `{"command":"routes","protocol":1,"type":"begin"}`, then one
-/// `route` line per route in the order the app declares them, then a `summary` line with their count.
+/// `route` line per route in the order the app declares them (then the live client's route, if
+/// the app has a live page), then a `summary` line with their count.
 /// Readers skip a type they don't know and fields they don't read; a later protocol
 /// adds fields and types without changing these.
 package struct RouteListingLine: Codable, Equatable {
@@ -81,7 +84,8 @@ package struct RouteListingLine: Codable, Equatable {
     package var handler: String?
     package var controller: String?
     package var action: String?
-    /// The live page's type, for its page route and its `_live/` endpoints.
+    /// The live page's type, for its page route and its `_live/` endpoints. The
+    /// client every page loads from `/_live/assets/` belongs to no page.
     package var page: String?
     /// Whether only the live page's own JavaScript requests this route.
     package var `internal`: Bool?
@@ -111,6 +115,10 @@ package struct RouteListingLine: Codable, Equatable {
             line.page = page
             line.internal = true
             line.endpoint = endpoint
+        case .liveClient?:
+            line.handler = "live"
+            line.internal = true
+            line.endpoint = "assets"
         case nil:
             break
         }
@@ -123,7 +131,7 @@ extension RoostApp {
     /// with what is known of its handler, and a `summary` line.
     package var roost_routeListing: String {
         let describer = RouteDescriber()
-        let routes = RouteDescriber.$current.withValue(describer) { self.routes }
+        let routes = RouteDescriber.$current.withValue(describer) { self.roost_routes }
         let lines = [RouteListingLine.begin()]
             + routes.map { route in
                 let (path, handler) = describer.untagged(route.path)

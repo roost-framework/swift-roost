@@ -42,12 +42,12 @@ through which Roost passes events to `handleEvent(_:state:conn:)` and
 broadcasts to `handleInfo(_:state:conn:)`: a page's own replaces it, and the
 page stops receiving broadcasts.
 
-``live(_:_:title:capacity:lifetime:authorize:)`` returns four routes: the page
-at its path, and the page's client, stream and events under `path/_live/`. The
-page applies the application's normal layout, creates a session-owned instance,
-and serves the ESW client from local bundled assets. It builds the client's
-URLs from the request's own path, so a `scope` prefix applies to all four
-routes, and the scope's plugs run on every request:
+``live(_:_:title:capacity:lifetime:authorize:)`` returns three routes: the page
+at its path, and the page's stream and events under `path/_live/`. The page
+applies the application's normal layout and creates a session-owned instance.
+It builds the stream's and the events' URLs from the request's own path, so a
+`scope` prefix applies to all three routes, and the scope's plugs run on every
+request:
 
 ```swift
 scope("/", through: [requireAuth()]) {
@@ -239,6 +239,24 @@ handler needs as hidden fields. `esw-click`, `esw-value-*`, `esw-change`, key,
 focus and window bindings, `esw-throttle`, `esw-disable-with` and JavaScript
 hooks are also available; see ESW's browser integration guide. Live file
 uploads are not implemented, and moving to another live page loads it.
+
+Every live page loads ESW's client, from the app's bundled copy, at one path:
+`/_live/assets/esw-live.js`. The app serves it once it declares a live page,
+to every visitor, as Phoenix serves `phoenix_live_view.js`: no scope plug or
+`authorize` runs for it. All pages share one instance of the module, so one
+script registers the hooks of every page, like the `hooks` a Phoenix app passes
+to `LiveSocket`:
+
+```javascript
+// A module the layout loads: <script type="module" src="/js/hooks.js"></script>
+import { registerHooks } from "/_live/assets/esw-live.js";
+
+registerHooks({
+  Chart: {
+    mounted() { /* this.el is the element with esw-hook="Chart" */ },
+  },
+});
+```
 
 The client exposes `data-esw-state` and `aria-busy` on the live root. Listen on
 that root for `esw:status`, `esw:update`, and `esw:error` to present loading,

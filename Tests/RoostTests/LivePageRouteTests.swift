@@ -104,6 +104,22 @@ private struct BoardApp: RoostApp {
     }
 }
 
+private struct TwoPagesApp: RoostApp {
+    let sessionStore: (any SessionStore)? = KeyValueSessionStore()
+    @RouteBuilder var routes: [Route] {
+        live("/items", Pager())
+        scope("/admin", through: [gate]) {
+            live("/rooms/:room", Counter())
+        }
+    }
+}
+
+private struct PlainApp: RoostApp {
+    @RouteBuilder var routes: [Route] {
+        GET("/") { $0.respond(status: .ok) }
+    }
+}
+
 @Suite("Live pages in one line")
 struct LivePageRouteTests {
     private struct ForwardingWriter: ResponseBodyWriter {
@@ -183,7 +199,8 @@ struct LivePageRouteTests {
         let id = try #require(page.stream.firstMatch(of: #/_live/([^/]+)/stream/#)).output.1
         #expect(page.stream == "/admin/rooms/lobby/_live/\(id)/stream")
         #expect(page.event == "/admin/rooms/lobby/_live/\(id)/event")
-        #expect(page.script == "/admin/rooms/lobby/_live/assets/esw-live.js")
+        // Every page loads one client, so the app's scripts can import it.
+        #expect(page.script == "/_live/assets/esw-live.js")
 
         let script = try await app.get(page.script, headers: allowed)
         #expect(script.status == .ok && script.text.contains("LiveClient"))
@@ -198,11 +215,32 @@ struct LivePageRouteTests {
     @Test func theRouteTableListsThePageAndItsTransport() {
         #expect(AdminApp().roost_routeTable == """
             GET   /admin/rooms/:room
-            GET   /admin/rooms/:room/_live/assets/:live_asset
             GET   /admin/rooms/:room/_live/:live_id/stream
             POST  /admin/rooms/:room/_live/:live_id/event
             POST  /logout
+            GET   /_live/assets/:live_asset
             """)
+    }
+
+    @Test func everyPageLoadsTheOneClientTheAppServes() async throws {
+        #expect(TwoPagesApp().roost_routeTable.components(separatedBy: "/_live/assets/").count == 2)
+        #expect(!PlainApp().roost_routeTable.contains("/_live/"))
+        let app = try await TestApp(TwoPagesApp.self, database: .some(nil))
+        let items = try Page(try await app.get("/items"))
+        let room = try Page(try await app.get("/admin/rooms/lobby", headers: allowed))
+        #expect(items.script == "/_live/assets/esw-live.js" && room.script == items.script)
+        // An app's hooks script imports the module the pages run, from the same URL.
+        let script = try await app.get("/_live/assets/esw-live.js")
+        #expect(script.status == .ok && script.text.contains("registerHooks"))
+        #expect(script.headers[.contentType] == "text/javascript; charset=utf-8")
+        #expect(try await app.get("/_live/assets/unknown.js").status == .notFound)
+        await app.shutdown()
+    }
+
+    @Test func anAppWithoutLivePagesServesNoClient() async throws {
+        let app = try await TestApp(PlainApp.self, database: .some(nil))
+        #expect(try await app.get("/_live/assets/esw-live.js").status == .notFound)
+        await app.shutdown()
     }
 
     @Test func aScopePlugThatHaltsATransportRequestKeepsTheEventFromRunning() async throws {
@@ -227,18 +265,18 @@ struct LivePageRouteTests {
         await app.shutdown()
     }
 
-    @Test func authorizeRunsOnThePageAndItsThreeTransportRoutes() async throws {
+    @Test func authorizeRunsOnThePageAndItsTwoTransportRoutes() async throws {
         let app = try await TestApp(AdminApp.self, database: .some(nil))
         let page = try Page(try await app.get("/admin/rooms/authorized", headers: allowed))
         var refused = allowed
         refused["X-Authorized"] = "no"
         #expect(try await app.get("/admin/rooms/authorized", headers: refused).status != .ok)
-        #expect(try await app.get(page.script, headers: refused).status == .forbidden)
         #expect(try await send(app, page.stream, cookie: page.cookie, headers: refused).response.status == .forbidden)
         #expect(try await event(app, page, revision: 1, headers: refused).status == .forbidden)
         let paths = await AdminApp.calls.paths.filter { $0.hasPrefix("/admin/rooms/authorized") }
-        #expect(Set(paths) == ["/admin/rooms/authorized", page.script,
-                               String(page.stream.split(separator: "?")[0]), page.event])
+        #expect(Set(paths) == ["/admin/rooms/authorized", String(page.stream.split(separator: "?")[0]), page.event])
+        // The client is the same public script for every page: no scope plug or `authorize` runs for it.
+        #expect(try await app.get(page.script).status == .ok)
         await app.shutdown()
     }
 

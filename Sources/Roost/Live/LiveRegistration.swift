@@ -5,7 +5,7 @@ import Nexus
 import NexusRouter
 import ServiceLifecycle
 
-/// Serves a live page at `path`, with its client, stream and events under
+/// Serves a live page at `path`, with its stream and events under
 /// `path/_live/`, like Phoenix's `live "/path", Module`.
 ///
 /// ```swift
@@ -15,11 +15,18 @@ import ServiceLifecycle
 /// ```
 ///
 /// The page's URLs come from the request's own path, so a `scope` prefix
-/// applies to all four routes and the scope's plugs run on every request.
+/// applies to all three routes and the scope's plugs run on every request.
 /// The page's `LiveContext` holds the query parameters and the path
 /// parameters, which win, and the request's URL, which
 /// ``LivePage/handleParams(_:state:conn:)`` receives after the page mounts.
-/// `authorize` runs on all four routes.
+/// `authorize` runs on all three routes.
+///
+/// Every live page loads ESW's client from one path for the whole app,
+/// `/_live/assets/esw-live.js`, which the app serves once it has a live page.
+/// Pages then share one instance of the module, so an app's script can
+/// `import { registerHooks } from "/_live/assets/esw-live.js"` for all of them.
+/// The client is the same public file for everyone: no scope plug or
+/// `authorize` runs for it.
 ///
 /// `title` names every page the route serves. A page whose title depends on
 /// its state, such as the record it shows, returns it from `title(_:)` instead,
@@ -41,15 +48,57 @@ public func live<Page: LivePage>(
     let base = (path.hasSuffix("/") ? String(path.dropLast()) : path) + "/_live"
     let route = LiveRoute(page, path: base, capacity: capacity, lifetime: lifetime, relay: nil, authorize: authorize)
     LiveRegistry.current?.register(route)
+    LiveClientDemand.current?.record()
     let page = GET(path) { conn in
         // The request's path carries the scope's prefix and the page's parameters.
         let own = "/" + conn.pathInfo.joined(separator: "/")
         let context = LiveContext(parameters: conn.queryParams.merging(conn.params) { $1 },
                                   location: LiveLocation(url: conn.request.path ?? "/"))
         return try await route.render(conn, title: title, context: context,
-                                      transport: (own == "/" ? "" : own) + "/_live")
+                                      transport: (own == "/" ? "" : own) + "/_live", client: liveClientPath)
     }
-    return [roost_described(page, .live(page: String(describing: Page.self)))] + route.transportRoutes(at: base, id: "live_id", asset: "live_asset", authorizingAssets: true)
+    return [roost_described(page, .live(page: String(describing: Page.self)))] + route.transportRoutes(at: base, id: "live_id")
+}
+
+/// Where every page that ``live(_:_:title:capacity:lifetime:authorize:)`` serves loads ESW's client.
+let liveClientPath = "/_live/assets/esw-live.js"
+
+/// `GET <base>/assets/:<asset>`, which serves ESW's client scripts, whatever
+/// the request's session.
+func roost_liveClient(at base: String, asset: String) -> Route {
+    GET("\(base)/assets/:\(asset)") { conn in
+        guard let name = conn.params[asset], let source = LiveAssets.javascript(named: name) else {
+            return conn.respond(status: .notFound, body: .empty)
+        }
+        return conn.respond(status: .ok, body: .string(source))
+            .putRespHeader(.contentType, "text/javascript; charset=utf-8")
+            .putRespHeader(.cacheControl, "no-cache")
+    }
+}
+
+/// Records whether the app's routes declare a live page, while
+/// ``RoostApp/roost_routes`` evaluates them.
+final class LiveClientDemand: @unchecked Sendable {
+    @TaskLocal static var current: LiveClientDemand?
+
+    // `lock` guards `recorded`: a builder may build routes from several tasks.
+    private let lock = NSLock()
+    private var recorded = false
+
+    func record() { lock.withLock { recorded = true } }
+    var isRecorded: Bool { lock.withLock { recorded } }
+}
+
+extension RoostApp {
+    /// The app's `routes`, then, once they declare a live page, the route that
+    /// serves ESW's client at `/_live/assets/`. The server, `TestApp`, and
+    /// `App routes` all read the routes from here.
+    package var roost_routes: [Route] {
+        let demand = LiveClientDemand()
+        let routes = LiveClientDemand.$current.withValue(demand) { self.routes }
+        guard demand.isRecorded else { return routes }
+        return routes + [roost_described(roost_liveClient(at: "/_live", asset: "live_asset"), .liveClient)]
+    }
 }
 
 extension Connection {

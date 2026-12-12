@@ -45,11 +45,13 @@ public struct LiveRoute<View: Interactive>: Sendable, Service {
     }
 
     public func render(_ connection: Connection, title: String = "", context: LiveContext = .init()) async throws -> Connection {
-        try await render(connection, title: title, context: context, transport: path)
+        try await render(connection, title: title, context: context, transport: path, client: path + "/assets/esw-live.js")
     }
 
-    /// Renders the page with its stream, events and client at `transport`, a request path.
-    func render(_ connection: Connection, title: String, context: LiveContext, transport: String) async throws -> Connection {
+    /// Renders the page with its stream and events at `transport`, a request path,
+    /// and its script from `client`.
+    func render(_ connection: Connection, title: String, context: LiveContext, transport: String,
+                client: String) async throws -> Connection {
         try await authorize(connection)
         guard connection[RoostSessionKey.self] != nil else { throw LiveError.unauthorized }
         var conn = try await roost_csrfProtection()(connection)
@@ -70,7 +72,7 @@ public struct LiveRoute<View: Interactive>: Sendable, Service {
             }
             let fragment = """
             <div id="esw-live-\(mount.id)" data-esw-live data-esw-id="\(mount.id)" data-esw-state="connecting" data-esw-stream="\(ESW.escape(transport))/\(mount.id)/stream" data-esw-event="\(ESW.escape(transport))/\(mount.id)/event" data-esw-csrf="\(ESW.escape(conn.csrfToken))">\(mount.render.html)</div>
-            <script type="module" src="\(ESW.escape(transport))/assets/esw-live.js"></script>
+            <script type="module" src="\(ESW.escape(client))"></script>
             """
             // A page's own title for its state wins over the route's.
             return try conn.render(LiveHTML(html: fragment), title: mount.title ?? title)
@@ -81,30 +83,21 @@ public struct LiveRoute<View: Interactive>: Sendable, Service {
         }
     }
 
-    public var routes: [Route] { transportRoutes(at: path, id: "id", asset: "name", authorizingAssets: false) }
-
-    /// The client, stream and event routes under `base`, whose instance and
-    /// asset parameters are named `id` and `asset`.
-    func transportRoutes(at base: String, id idParameter: String, asset: String, authorizingAssets: Bool) -> [Route] {
+    public var routes: [Route] {
         let page = String(describing: View.self)
-        let routes = transportEndpoints(at: base, id: idParameter, asset: asset, authorizingAssets: authorizingAssets)
-        return zip(routes, ["assets", "stream", "event"]).map { roost_described($0, .liveTransport(page: page, endpoint: $1)) }
+        let client = roost_described(roost_liveClient(at: path, asset: "name"), .liveTransport(page: page, endpoint: "assets"))
+        return [client] + transportRoutes(at: path, id: "id")
     }
 
-    /// The routes of `transportRoutes(at:id:asset:authorizingAssets:)`, in this order: assets, stream, event.
-    @RouteBuilder private func transportEndpoints(at base: String, id idParameter: String, asset: String,
-                                                  authorizingAssets: Bool) -> [Route] {
-        GET("\(base)/assets/:\(asset)") { conn in
-            if authorizingAssets {
-                do { try await authorize(conn) } catch { return failure(error, conn: conn) }
-            }
-            guard let name = conn.params[asset], let source = LiveAssets.javascript(named: name) else {
-                return conn.respond(status: .notFound, body: .empty)
-            }
-            return conn.respond(status: .ok, body: .string(source))
-                .putRespHeader(.contentType, "text/javascript; charset=utf-8")
-                .putRespHeader(.cacheControl, "no-cache")
-        }
+    /// The stream and event routes under `base`, whose instance parameter is named `id`.
+    func transportRoutes(at base: String, id idParameter: String) -> [Route] {
+        let page = String(describing: View.self)
+        let routes = transportEndpoints(at: base, id: idParameter)
+        return zip(routes, ["stream", "event"]).map { roost_described($0, .liveTransport(page: page, endpoint: $1)) }
+    }
+
+    /// The routes of `transportRoutes(at:id:)`, in this order: stream, event.
+    @RouteBuilder private func transportEndpoints(at base: String, id idParameter: String) -> [Route] {
         GET("\(base)/:\(idParameter)/stream") { conn in
             do {
                 try await authorize(conn)
