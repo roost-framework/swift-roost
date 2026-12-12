@@ -58,7 +58,7 @@ python3 scripts/check_local.py               # every ci.yml job on this machine,
 ## Conventions
 
 - Tests use Swift Testing (`@Suite`, `@Test`, `#expect`), not XCTest.
-- Auth state lives under typed `AssignKey`s (`_roost_current_user`, …). Nexus stores a typed assign under `String(describing:)` of its key type, so their names are the string keys of the `AuthAssign` enum that 3.0 removed.
+- Auth state lives under typed `AssignKey`s (`_roost_current_user`, …). Nexus 2 stores them under their short names, matching the old `AuthAssign` keys. Nexus 3 qualifies the type name. Read and set them through the typed API.
 - A `roost_` prefix marks Roost's versions of things Nexus also provides, such as `roost_requestLogger` and `roost_csrfProtection`. It also marks internal helpers on Nexus types (`roost_recordingMatchedRoute`). Cross-module internals shared with `RoostTest` use `package` access.
 - Commits follow Conventional Commits (`feat:`, `fix:`, `docs:`, `ci:`, `refactor:`).
 - Work directly on `main`, without feature branches or pull requests, and commit each finished step locally. Before committing, fetch `origin/main` and rebase local commits onto it, because another session may have moved it. Ask before pushing, once `scripts/check_local.py` passes. Leave other git worktrees and their branches alone.

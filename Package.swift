@@ -12,7 +12,9 @@ func ecosystem(_ name: String, from version: Version,
         return .package(name: "esw", path: path)
     }
     if let root = ProcessInfo.processInfo.environment["ROOST_ECOSYSTEM_PATH"] {
-        return .package(name: name.lowercased(), path: "\(root)/\(name == "ESW" ? "esw" : name)", traits: traits)
+        // Nexus 3 provides Hummingbird through its default trait. Nexus 2 provides it unconditionally.
+        let localTraits: Set<Package.Dependency.Trait> = name == "Nexus" ? [.defaults] : traits
+        return .package(name: name.lowercased(), path: "\(root)/\(name == "ESW" ? "esw" : name)", traits: localTraits)
     }
     return .package(url: "https://github.com/roost-framework/\(name).git", from: version, traits: traits)
 }

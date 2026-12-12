@@ -399,8 +399,7 @@ struct AuthPlugTests {
         }
 
         // Simulate a connection with user ID in session data
-        var conn = TestConnection.build()
-        conn = conn.assign(key: SessionDataKey.storageKey, value: ["_roost_user_id": "user-42"] as [String: any Sendable])
+        let conn = TestConnection.build().assign(SessionDataKey.self, value: ["_roost_user_id": "user-42"])
 
         let result = try await plug(conn)
         #expect(result.currentUser(TestUser.self)?.id == "user-42")
@@ -496,9 +495,4 @@ private func connWithSessionCookie(
     var conn = TestConnection.build()
     conn = conn.putReqHeader(HTTPField.Name("Cookie")!, "\(cookieName)=\(sessionID)")
     return conn
-}
-
-/// Extension to access the internal storage key for SessionDataKey in tests.
-extension SessionDataKey {
-    static var storageKey: String { String(describing: SessionDataKey.self) }
 }

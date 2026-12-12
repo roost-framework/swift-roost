@@ -71,12 +71,8 @@ public func roost_rescueErrors(
     _ plug: @escaping Plug,
     customErrorPage: ErrorPageRenderer? = nil
 ) -> Plug {
-    { conn in
-        do {
-            return try await plug(conn)
-        } catch {
-            return roost_errorResponse(error, conn: conn, customErrorPage: customErrorPage)
-        }
+    onError(plug) { conn, error in
+        roost_errorResponse(error, conn: conn, customErrorPage: customErrorPage)
     }
 }
 

@@ -10,8 +10,7 @@ public enum AuthContext: String, Sendable {
 
 // MARK: - Typed keys
 
-// Nexus stores a typed assign under `String(describing:)` of its key type, so
-// these names are the assign keys apps saw before Roost 3.0.
+// Nexus 2 uses these short names for the assign keys apps saw before Roost 3.0.
 
 // swiftlint:disable type_name
 enum _roost_current_user: AssignKey { typealias Value = any Authenticatable }
@@ -38,7 +37,9 @@ extension Connection {
     func roost_clearAuthentication() -> Connection {
         var conn = self
         for key: any AssignKey.Type in [CurrentUserKey.self, CurrentUserIDKey.self, AuthContextKey.self, CurrentScopeKey.self] {
+            // Nexus 2 uses the short type name, Nexus 3 the qualified name.
             conn.assigns.removeValue(forKey: String(describing: key))
+            conn.assigns.removeValue(forKey: String(reflecting: key))
         }
         return conn
     }
