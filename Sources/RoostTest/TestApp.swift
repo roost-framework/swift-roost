@@ -125,12 +125,16 @@ public struct TestApp<App: RoostApp>: Sendable {
     ///   - repository: A caller-owned repository, usually from `withTestDatabase`. Skips creating a database client: requests get it from `conn.repo()` and jobs from `context.repo()`, and `JobContext.spectro` is `nil`.
     ///   - store: The store behind `conn.store`. Defaults to a new `MemoryKeyValueStore`.
     public init(_ type: App.Type, database: Database?? = nil, assigns: SocketAssigns = [:], runJobsInline: Bool = true, repository: (any Repo)? = nil, store: (any KeyValueStore)? = nil) async throws {
-        let app = Roost.$environmentOverride.withValue(.test) {
+        self = try await Roost.$environmentOverride.withValue(.test) {
             let app = App()
             app.configure(for: .test)
-            return app
+            return try await Self(configured: app, database: database, assigns: assigns,
+                                  runJobsInline: runJobsInline, repository: repository, store: store)
         }
+    }
 
+    private init(configured app: App, database: Database??, assigns: SocketAssigns, runJobsInline: Bool,
+                 repository: (any Repo)?, store: (any KeyValueStore)?) async throws {
         // PubSub setup (call once to get a stable shared instance)
         let pubSubAdapter = app.pubSub
 
@@ -165,7 +169,7 @@ public struct TestApp<App: RoostApp>: Sendable {
 
         // Database setup
         var spectro: SpectroClient?
-        let dbConfig = Roost.$environmentOverride.withValue(.test) { database ?? app.database }
+        let dbConfig = database ?? app.database
         if let dbConfig, repository == nil {
             let client = try SpectroClient(configuration: dbConfig.spectroConfiguration())
             spectro = client
@@ -181,10 +185,8 @@ public struct TestApp<App: RoostApp>: Sendable {
         let store = store ?? MemoryKeyValueStore()
         self.store = store
         self.ownedClient = spectro
-        let pipeline = Roost.$environmentOverride.withValue(.test) {
-            roost_applicationPipeline(app, spectro: spectro, repository: repository, store: store,
-                mailer: mailbox, channels: registry, jobs: jobQueue, pubSub: pubSub)
-        }
+        let pipeline = roost_applicationPipeline(app, spectro: spectro, repository: repository, store: store,
+            mailer: mailbox, channels: registry, jobs: jobQueue, pubSub: pubSub)
         self.plug = pipeline.plug
         self.routes = pipeline.routes
         self.pubSub = pipeline.pubSub

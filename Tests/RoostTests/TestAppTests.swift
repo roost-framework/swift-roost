@@ -161,3 +161,19 @@ struct TestAppTests {
         #expect(!response.body.isEmpty)
     }
 }
+
+
+private struct EnvironmentLimitedApp: RoostApp {
+    var maxRequestBodySize: Int { Roost.env == .test ? 20 : 2 }
+    @RouteBuilder var routes: [Route] {
+        POST("/echo") { $0.text(Roost.env.rawValue) }
+    }
+}
+
+@Test func testAppReadsTheBodyLimitInItsRequestEnvironment() async throws {
+    let app = try await TestApp(EnvironmentLimitedApp.self)
+    let reply = try await app.request(method: .post, path: "/echo", body: Data("abc".utf8))
+    #expect(reply.status == .ok)
+    #expect(reply.text == "test")
+    await app.shutdown()
+}
