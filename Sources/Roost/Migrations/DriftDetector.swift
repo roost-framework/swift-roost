@@ -221,7 +221,8 @@ public enum DriftDetector {
 
             let columnDefs = table.columns.map { column in
                 let nullability = column.nullable ? "" : " NOT NULL"
-                return "    \"\(column.name)\" \(column.type)\(nullability)"
+                let name = column.name.replacingOccurrences(of: "\"", with: "\"\"")
+                return "    \"\(name)\" \(column.type)\(nullability)"
             }
 
             lines.append(columnDefs.joined(separator: ",\n"))
@@ -263,27 +264,20 @@ public enum DriftDetector {
     static func parseColumnDefinition(_ line: String) -> ColumnInfo? {
         let trimmed = line.trimmingCharacters(in: .whitespaces)
 
-        // Must start with a quoted column name
-        guard trimmed.hasPrefix("\"") else { return nil }
-
-        // Skip constraint lines (PRIMARY KEY, FOREIGN KEY, UNIQUE, CHECK, CONSTRAINT)
-        let upper = trimmed.uppercased()
-        let constraintPrefixes = ["CONSTRAINT", "PRIMARY KEY", "FOREIGN KEY", "UNIQUE", "CHECK"]
-        for prefix in constraintPrefixes {
-            if upper.hasPrefix(prefix) { return nil }
-        }
-
-        // Extract column name (between first pair of quotes)
-        guard let firstQuoteEnd = trimmed.index(of: "\"", after: trimmed.index(after: trimmed.startIndex)) else {
+        guard let match = trimmed.wholeMatch(of: /^("(?:[^"]|"")+"|[\p{L}_][\p{L}\p{N}_$]*)\s+(.+)$/) else {
             return nil
         }
-
-        let columnName = String(trimmed[trimmed.index(after: trimmed.startIndex)..<firstQuoteEnd])
-        guard !columnName.isEmpty else { return nil }
-
-        // Everything after the closing quote and space is the type + modifiers
-        let afterName = trimmed[trimmed.index(after: firstQuoteEnd)...]
-            .trimmingCharacters(in: .whitespaces)
+        let identifier = match.1
+        let columnName: String
+        if identifier.first == "\"" {
+            columnName = identifier.dropFirst().dropLast().replacingOccurrences(of: "\"\"", with: "\"")
+        } else {
+            switch identifier.uppercased() {
+            case "PRIMARY", "FOREIGN", "UNIQUE", "CHECK", "CONSTRAINT", "EXCLUDE", "LIKE": return nil
+            default: columnName = identifier.lowercased()
+            }
+        }
+        let afterName = match.2
 
         // Remove trailing comma
         let typeSection = afterName.hasSuffix(",")
@@ -340,19 +334,5 @@ public enum DriftDetector {
     /// "timestamptz" and "TIMESTAMPTZ" should match.
     static func normalizeType(_ type: String) -> String {
         type.uppercased().trimmingCharacters(in: .whitespaces)
-    }
-}
-
-// MARK: - String Index Helpers
-
-private extension String {
-    /// Find the index of a character after a given start index.
-    func index(of char: Character, after start: String.Index) -> String.Index? {
-        var idx = start
-        while idx < endIndex {
-            if self[idx] == char { return idx }
-            idx = self.index(after: idx)
-        }
-        return nil
     }
 }

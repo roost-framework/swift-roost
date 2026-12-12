@@ -34,6 +34,33 @@ struct SQLMigrationCommandTests {
     }
 
     @Test(.timeLimit(.minutes(1)), .enabled(if: PostgresTestDatabase.database != nil))
+    func redoReplaysOnlyTheLastAppliedMigration() async throws {
+        try await withMigrations { app, directory in
+            let database = try #require(app.database)
+            let client = try SpectroClient(configuration: database.spectroConfiguration())
+            do {
+                let migrator = RoostMigrator(database: client, migrationsPath: directory)
+                try await migrator.redo()
+                #expect(try await migrator.pending().count == 2)
+                try await migrator.migrate()
+                try await migrator.rollback()
+                let repo = client.repository()
+                try await repo.executeRawSQL("INSERT INTO widgets DEFAULT VALUES")
+                try await migrator.redo()
+                let rows = try await repo.executeRawQuery(sql: "SELECT id FROM widgets")
+                #expect(rows.isEmpty)
+                #expect(try await migrator.pending().map(\.name) == ["add_widget_size"])
+                try FileManager.default.removeItem(at: directory.appendingPathComponent("1700000000_create_widgets.sql"))
+                await #expect(throws: MigrationError.self) { try await migrator.redo() }
+            } catch {
+                await client.shutdown()
+                throw error
+            }
+            await client.shutdown()
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)), .enabled(if: PostgresTestDatabase.database != nil))
     func textOutput() async throws {
         try await withMigrations { app, directory in
             let up = try await run(app, ["up"], directory)

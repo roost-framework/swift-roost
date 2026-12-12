@@ -113,6 +113,16 @@ struct MigrationGeneratorTests {
         #expect(FileManager.default.fileExists(atPath: url.path))
     }
 
+    @Test func aNormalizedNameCollisionPreservesEditedSQL() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let now = Date()
+        let url = try MigrationGenerator.create(named: "Add Notes", in: directory, now: now)
+        try "edited".write(to: url, atomically: true, encoding: .utf8)
+        #expect(throws: (any Error).self) { try MigrationGenerator.create(named: "Add-Notes", in: directory, now: now) }
+        #expect(try String(contentsOf: url, encoding: .utf8) == "edited")
+    }
+
     @Test("consecutive creates produce different filenames")
     func consecutiveCreatesUnique() throws {
         let tmpDir = FileManager.default.temporaryDirectory
@@ -133,6 +143,25 @@ struct MigrationGeneratorTests {
 
 @Suite("Migrations — DriftDetector Parsing")
 struct DriftDetectorParsingTests {
+
+    @Test func pgDumpColumnRenameIsVisible() throws {
+        let sql = """
+            CREATE TABLE public.invoices (
+                id integer NOT NULL,
+                total integer,
+                "account ID" uuid,
+                unique_code text,
+                CONSTRAINT positive_total CHECK ((total > 0))
+            );
+            """
+        let before = DriftDetector.parseSnapshot(sql)
+        let columns = try #require(before.tables["public.invoices"]).columns
+        #expect(columns.map(\.name) == ["id", "total", "account ID", "unique_code"])
+        let after = DriftDetector.parseSnapshot(sql.replacingOccurrences(of: "total", with: "amount"))
+        let report = DriftDetector.compare(expected: before, actual: after)
+        #expect(report.missingColumns.map(\.column) == ["total"])
+        #expect(report.unexpectedColumns.map(\.column) == ["amount"])
+    }
 
     @Test("parseSnapshot extracts table and columns from CREATE TABLE")
     func parseBasicCreateTable() {

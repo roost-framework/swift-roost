@@ -92,8 +92,20 @@ public struct RoostMigrator: Sendable {
     ///
     /// Useful during development when iterating on a migration.
     public func redo() async throws {
-        try await rollback(steps: 1)
-        try await migrate()
+        let manager = database.migrationManager(migrationsPath: migrationsPath)
+        guard let latest = try await manager.getMigrationStatus().last(where: { $0.status == .completed }) else { return }
+        guard let file = try manager.discoverMigrations().first(where: { $0.version == latest.version }) else {
+            throw MigrationError.invalidMigrationFile(latest.version)
+        }
+
+        // Give both directions the same SQL file, even if a pending migration is added or edited during redo.
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.copyItem(at: file.filePath, to: directory.appendingPathComponent(file.filePath.lastPathComponent))
+        let replay = database.migrationManager(migrationsPath: directory)
+        try await replay.runRollback(steps: 1)
+        try await replay.runMigrations()
     }
 
     /// Get a rich migration status report.

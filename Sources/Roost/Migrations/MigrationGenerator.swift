@@ -52,7 +52,7 @@ public enum MigrationGenerator {
             withIntermediateDirectories: true
         )
 
-        try template.write(to: filepath, atomically: true, encoding: .utf8)
+        try Data(template.utf8).write(to: filepath, options: .withoutOverwriting)
 
         return filepath
     }
