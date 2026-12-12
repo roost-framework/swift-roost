@@ -89,13 +89,14 @@ public struct Permitted<Model: Schema>: Sendable {
 extension Permitted.Field {
     init<Value: Decodable & Sendable>(_ keyPath: WritableKeyPath<Model, Value> & Sendable) {
         let name = Changes<Model>.name(of: keyPath)
+        let column = Model.column(for: keyPath)
         self.name = name
         text = { record in FormValues.text(of: record[keyPath: keyPath]) }
         form = { values, changes in
             changes.set(keyPath, to: try values.decode(name, as: Value.self))
         }
         json = { container, changes in
-            guard let key = FieldKey.matching(name, in: container) else {
+            guard let key = FieldKey.matching(name, column: column, in: container) else {
                 // A missing optional keeps the stored value; a missing required field throws.
                 if Value.self is any OptionalValue.Type { return }
                 changes.set(keyPath, to: try container.decode(Value.self, forKey: FieldKey(name)))
@@ -177,7 +178,10 @@ extension FormValues {
         if let optional = value as? any OptionalValue, optional.isNone { return "" }
         guard let encodable = value as? any Encodable else { return String(describing: value) }
         let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
+        encoder.dateEncodingStrategy = .custom { date, encoder in
+            var container = encoder.singleValueContainer()
+            try container.encode(FormValues.dateText(date))
+        }
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         guard let data = try? encoder.encode(encodable) else { return String(describing: value) }
         // Strings, UUIDs, dates and Data are JSON strings; the form shows their text.
@@ -226,11 +230,9 @@ private struct FieldKey: CodingKey {
     init?(stringValue: String) { self.stringValue = stringValue }
     init?(intValue: Int) { nil }
 
-    /// The key a JSON body uses for the property `name`: the name itself, or
-    /// the snake_case form `@Schema` encodes (`user_i_d` for `userID`) or the
-    /// usual one (`user_id`).
-    static func matching(_ name: String, in container: KeyedDecodingContainer<FieldKey>) -> FieldKey? {
-        for candidate in [name, schemaSnakeCase(name), acronymSnakeCase(name)] {
+    /// Accept the property name, its mapped column, and the historical snake_case spellings.
+    static func matching(_ name: String, column: String, in container: KeyedDecodingContainer<FieldKey>) -> FieldKey? {
+        for candidate in [name, column, schemaSnakeCase(name), acronymSnakeCase(name)] {
             let key = FieldKey(candidate)
             if container.contains(key) { return key }
         }

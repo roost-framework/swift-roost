@@ -106,8 +106,8 @@ let bookmark = try await context.createBookmark(conn.permit(Bookmark.editable))
 
 Each field decodes as its property's type. Fields the list leaves out, such as
 `userId`, are ignored. A JSON body may also name a field the way `@Schema`
-encodes it, such as `read_at` for `readAt`, so a client can send back what it
-read. A JSON body that leaves out an optional field leaves it unchanged, so a
+encodes it, including an explicit alias such as `@Column("display_name") var name`.
+A client can therefore send back the same field names it read. A JSON body that leaves out an optional field leaves it unchanged, so a
 partial update keeps the stored value; `null` clears it. A form, which sends
 every field it shows, sets a missing optional field to `nil`. The key path rules of ``ValidatorRule`` name each field
 after the schema property, and ``ValidationErrors`` uses that name, which is
@@ -126,6 +126,12 @@ var changeset = Changeset(data: credentials)
 await changeset.validate(using: [.email("email") { $0.email }])
 let valid = try changeset.requireValid()
 ```
+
+When working directly with Spectro, its own `Changeset<Model>` casts a parameter
+dictionary and can turn declared database constraints into field errors when the
+repository writes the record. A generated Roost controller already has typed
+``Changes`` from ``Permitted``. Pass those to its context and keep validation there.
+A separate credentials struct can use Roost's ``Changeset`` without a schema.
 
 Normalize input deliberately before validation. Never accept an ownership field
 from the submitted body in place of the authenticated identity.

@@ -36,6 +36,12 @@ struct Reminder {
     @Column var contactID: String
 }
 
+@Schema("display_profiles")
+private struct DisplayProfile {
+    @ID var id: UUID
+    @Column("display_name") var name: String = ""
+}
+
 @Schema("archived_notes")
 struct ArchivedNote {
     @ID var id: UUID
@@ -256,6 +262,25 @@ struct PermittedTests {
         #expect(form.values == ["title": "Plan", "body": "Soon", "pinned": "false", "rating": "0"])
         #expect(form[\Note.title].errors == ["is taken"])
         #expect(form.values["ownerId"] == nil)
+    }
+
+    @Test func jsonRoundTripsAnExplicitColumnName() throws {
+        var record = DisplayProfile()
+        record.name = "Ada"
+        let body = String(decoding: try JSONEncoder().encode(record), as: UTF8.self)
+        let permitted = Permitted<DisplayProfile>(\.name)
+        let changes = try TestConnection.buildJSON(json: body).permit(permitted)
+        #expect(changes[\.name] == "Ada")
+    }
+
+    @Test func formPreservesFractionalSeconds() throws {
+        for seconds in [1_767_225_600.375, 1_767_225_600.123456, -0.75] {
+            var gadget = Gadget()
+            gadget.releasedAt = Date(timeIntervalSince1970: seconds)
+            let permitted = Permitted<Gadget>(\.releasedAt)
+            let changes = try FormValues(gadget, permitted).decode(permitted)
+            #expect(changes[\.releasedAt] == gadget.releasedAt)
+        }
     }
 
     @Test("conn.permit reads query, form, and path parameters")
