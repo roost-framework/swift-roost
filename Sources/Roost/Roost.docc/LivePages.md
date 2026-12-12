@@ -287,6 +287,44 @@ text. Invalid events do not run handlers. Expired or removed streams return 204,
 which stops EventSource; the ESW client then reloads the page, with the
 exceptions listed under "Run several servers" below.
 
+### Reuse an expensive fragment
+
+With an ESW checkout that provides `CachedInteractive`, a ``LivePage`` can
+skip evaluating part of its template. In this example the chart depends on
+`samples`. Updating the counter reuses the chart and still renders the new count.
+
+```swift
+struct Dashboard: LivePage, CachedInteractive {
+    struct State: Sendable {
+        var count = 0
+        var samples = [4, 8, 15]
+    }
+
+    func mount(_ conn: Connection, context: LiveContext) async throws -> State { State() }
+
+    func handleEvent(_ event: LiveEvent, state: State, conn: Connection) async throws -> State {
+        var next = state
+        next.count += 1
+        return next
+    }
+
+    func render(_ state: State, cache: inout LiveRenderCache) -> ESWLiveRender {
+        let chart = cache.fragment("chart", input: state.samples) { samples in
+            let points = samples.map(String.init).joined(separator: ", ")
+            return #live("<p>{points}</p>")
+        }
+        return #live(#"<section>{chart}<button esw-click="increment">{state.count}</button></section>"#)
+    }
+}
+```
+
+A fragment ID identifies one computation within the page. Put every input that
+affects its HTML in the equatable value, including locale or permissions if
+they shape its output. Render request-dependent elements such as a CSRF-bearing
+form outside the fragment unless their context is part of that input. Each
+connected mount starts fresh. A fragment that disappears is computed again
+when it returns. The browser receives the usual ESW patches.
+
 ### Plugs in a live page's scope
 
 The scope's plugs run on the stream and event requests too. A plug such as
