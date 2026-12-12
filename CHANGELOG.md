@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 3.6.0 — 2026-12-12
+
+Every live page loads ESW's client from one path, so one script registers the
+hooks of every page. roost-cli 3.9.0 generates apps on it.
 
 - Every live page loads ESW's client from one path for the whole app,
   `/_live/assets/esw-live.js`, instead of from `<page>/_live/assets/`. Pages
@@ -13,6 +16,14 @@
   `GET /_live/assets/:live_asset` once, last, with no page, instead of an
   assets route under each page. A `LiveRoute` built by hand keeps serving its
   client under its own path.
+
+### Upgrade
+
+Nothing to change in the app. A script that found the client through the
+page's `<script>` element, such as `import(script.src)`, keeps working, and can
+now import `/_live/assets/esw-live.js` directly. A tool that reads
+`App routes --format json` finds the client's route, with `"endpoint":"assets"`,
+`"internal":true` and no `page`, once at the end.
 
 ## 3.5.0 — 2026-12-11
 
