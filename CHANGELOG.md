@@ -19,9 +19,13 @@ hooks of every page. roost-cli 3.9.0 generates apps on it.
 
 ### Upgrade
 
-Nothing to change in the app. A script that found the client through the
-page's `<script>` element, such as `import(script.src)`, keeps working, and can
-now import `/_live/assets/esw-live.js` directly. A tool that reads
+A script that imports the client from its page's own path, such as
+`import('/bookmarks/_live/assets/esw-live.js')`, must import
+`/_live/assets/esw-live.js` instead: the old path answers 404. Importing the
+path the page loads returns the module the page runs, so `connectLiveViews()`
+and `registerHooks` reach its live roots. A script that found the client
+through the page's `<script>` element, such as `import(script.src)`, keeps
+working. A tool that reads
 `App routes --format json` finds the client's route, with `"endpoint":"assets"`,
 `"internal":true` and no `page`, once at the end.
 

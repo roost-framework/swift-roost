@@ -104,7 +104,7 @@ try {
 
     // A rejected handler is visible; resynchronizing does not silently erase the error.
     await page.evaluate(async () => {
-        const { connectLiveViews } = await import('/bookmarks/_live/assets/esw-live.js');
+        const { connectLiveViews } = await import('/_live/assets/esw-live.js');
         connectLiveViews()[0].push('unknown');
     });
     await page.locator('.live-error').waitFor({ state: 'visible' });

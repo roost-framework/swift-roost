@@ -1,7 +1,8 @@
 // Small UI hooks; ESW owns event ordering, DOM updates, and reconnects.
-// The client is served with the reading queue, behind requireAuth(), so only a page with a live root loads it.
+// Every live page loads the client from /_live/assets/esw-live.js; importing that URL returns
+// the module the page already runs. Only a page with a live root loads it.
 const { connectLiveViews } = document.querySelector('[data-esw-live]')
-    ? await import('/bookmarks/_live/assets/esw-live.js')
+    ? await import('/_live/assets/esw-live.js')
     : { connectLiveViews: () => [] };
 
 for (const client of connectLiveViews()) {
