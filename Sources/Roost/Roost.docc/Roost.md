@@ -77,6 +77,7 @@ for the current implementation boundaries.
 - ``ViewRenderingError``
 - ``Flash``
 - ``FlashLevel``
+- ``InputValidation``
 - ``Changeset``
 - ``ChangesetAction``
 - ``ValidationErrors``
@@ -87,6 +88,7 @@ for the current implementation boundaries.
 ### Data and ownership
 
 - ``Changes``
+- ``ModelChangeset``
 - ``Permitted``
 - ``ScopedRepo``
 

@@ -23,6 +23,10 @@ struct LiveRouteTests {
             await calls.record(probe)
             if event.name == "hold" { await pause?.wait() }
             if event.name == "fail" { throw NexusHTTPError(.unprocessableContent, message: "secret diagnostic") }
+            if event.name == "duplicate" {
+                throw SpectroError.changesetFailed(errors: ChangesetErrors(errors: ["name": ["already taken"]]),
+                                                  underlying: SpectroError.constraintViolation("private detail"))
+            }
             if event.name == "missing" { throw SpectroError.notFound(schema: "notes", id: "7") }
             // Suspension exercises inheritance across ESW's queued task.
             await Task.yield()
@@ -335,6 +339,11 @@ struct LiveRouteTests {
         #expect(failure.response.status == .unprocessableContent)
         #expect(!text(failure).contains("secret diagnostic"))
         #expect(text(failure).contains("eventFailed"))
+        let invalid = try await router(request("/_live/\(id)/event", method: .post, session: page.session,
+            headers: ["Content-Type": "application/json", "X-CSRF-Token": page.csrfToken],
+            body: try JSONEncoder().encode(LiveEvent(name: "duplicate", baseRevision: 2))))
+        #expect(invalid.response.status == .unprocessableContent)
+        #expect(try JSONDecoder().decode(ValidationErrors.self, from: Data(text(invalid).utf8))["name"] == ["already taken"])
         await live.shutdown()
     }
 

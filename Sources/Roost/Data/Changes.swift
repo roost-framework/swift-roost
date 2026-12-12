@@ -104,9 +104,19 @@ public struct Changes<Model: Schema>: Sendable {
         using rules: [ValidatorRule<Changes>],
         strategy: ValidationStrategy = .sequential
     ) async throws -> Changes {
-        var changeset = Changeset(data: self)
+        var changeset = InputValidation(data: self)
         await changeset.validate(using: rules, strategy: strategy)
         return try changeset.requireValid()
+    }
+
+    /// Builds a Spectro changeset from the values this request supplied.
+    /// Pass the loaded record to update it. An explicit optional nil clears a
+    /// column, while an omitted field keeps its database value. On an update,
+    /// a nonempty edit touches the model's `updatedAt` timestamp.
+    public func changeset(for record: Model? = nil) throws -> ModelChangeset<Model> {
+        let values = try columnValues()
+        return ModelChangeset(data: record, changes: Dictionary(uniqueKeysWithValues: values),
+                              permitted: Set(fields), action: record == nil ? .insert : .update)
     }
 
     /// The property name a key path refers to. A key path `@Schema` didn't
@@ -145,7 +155,25 @@ public struct Changes<Model: Schema>: Sendable {
     }
 }
 
+/// Spectro's writable changeset, with key-path validators, named constraints and transaction hooks.
+public typealias ModelChangeset<Model: Schema> = Spectro::Changeset<Model>
+
 extension Repo {
+    /// Writes a model changeset, preserving its declared constraints and transaction hooks.
+    /// Local validation and declared database constraints both throw field-level ``ValidationErrors``.
+    public func save<T: Schema>(_ changeset: ModelChangeset<T>) async throws -> T {
+        guard changeset.isValid else { throw ValidationErrors(changeset.errorPayload) }
+        do {
+            switch changeset.action ?? (changeset.data == nil ? .insert : .update) {
+            case .insert: return try await insert(changeset)
+            case .update: return try await update(changeset)
+            }
+        } catch {
+            if let errors = ValidationErrors(writeError: error) { throw errors }
+            throw error
+        }
+    }
+
     /// Updates the record with primary key `id`, writing only the fields in `changes`.
     ///
     /// ```swift

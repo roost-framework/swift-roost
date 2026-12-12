@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Convert typed request edits into a native Spectro changeset with
+  `changes.changeset(for:)`. Use `repo.save` to report validation and named
+  database constraints through the same form errors. `InputValidation` names
+  the validator for a standalone input struct. Its original name `Changeset`
+  is also available.
+- Distinct background jobs sharing a persisted name now fail registration.
+  Implement `static var name: String` for one of the types and keep that name
+  stable while jobs are queued. Existing default names are unchanged.
+- Form edits preserve fractional seconds and accept mapped JSON column names.
+  Migration redo replays only the last applied file, migration generation
+  preserves an existing file, and schema comparisons read unquoted dump columns.
+  `TestApp` builds the full request pipeline in its test environment.
+
 ### Upgrade
 
 - Apps using `Database.postgres` and a custom database for tests must set

@@ -86,7 +86,7 @@ func roost_errorResponse(
     conn: Connection,
     customErrorPage: ErrorPageRenderer?
 ) -> Connection {
-    if let errors = error as? ValidationErrors {
+    if let errors = ValidationErrors(writeError: error) {
         return validationErrorResponse(errors, conn: conn, customErrorPage: customErrorPage)
     }
     if let error = roost_httpError(for: error) {

@@ -25,18 +25,14 @@ public enum ValidationStrategy: Sendable {
 
 // MARK: - Changeset
 
-/// A changeset wraps data being validated before persistence.
-///
-/// Inspired by Phoenix/Ecto changesets but adapted for Swift's type system.
-/// Instead of untyped `[String: Any]` dicts, validators use typed accessors.
-///
+/// Validates a decoded input value, such as a login form, with typed rules.
 /// ```swift
 /// struct CreatePostInput: Sendable {
 ///     let title: String
 ///     let body: String
 /// }
 ///
-/// var changeset = Changeset(data: input, action: .create)
+/// var changeset = InputValidation(data: input, action: .create)
 /// await changeset.validate(using: [
 ///     .required("title") { $0.title },
 ///     .length("body", { $0.body }, min: 10),
@@ -47,7 +43,7 @@ public enum ValidationStrategy: Sendable {
 ///     // save to database...
 /// }
 /// ```
-public struct Changeset<T: Sendable>: Sendable {
+public struct InputValidation<T: Sendable>: Sendable {
     /// The data being validated.
     public let data: T
 
@@ -150,3 +146,7 @@ public struct Changeset<T: Sendable>: Sendable {
         return data
     }
 }
+
+
+/// The original name for the validation of a non-persistent input value.
+public typealias Changeset<T: Sendable> = InputValidation<T>

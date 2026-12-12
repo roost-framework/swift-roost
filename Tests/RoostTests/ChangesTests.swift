@@ -80,6 +80,48 @@ private func isNotFound(_ error: any Error) -> Bool {
 @Suite("Changes")
 struct ChangesTests {
 
+    @Test func modelChangesetKeepsOmittedFieldsAndExplicitNullDistinct() throws {
+        let changes = Changes<Note>().setting(\.body, to: nil)
+        let insert = try changes.changeset()
+        #expect(insert.action == .insert)
+        #expect(Set(insert.changes.keys) == ["body"])
+        let update = try changes.changeset(for: Note())
+        #expect(update.action == .update)
+        #expect(update.data != nil)
+        #expect(throws: SpectroError.self) { try Changes<Note>().setting(\.shoutedTitle, to: "x").changeset() }
+    }
+
+    @Test(.enabled(if: PostgresTestDatabase.database != nil))
+    func modelChangesetsCarryConstraintsAndHooksThroughTheWrite() async throws {
+        let database = try #require(PostgresTestDatabase.database)
+        let client = try SpectroClient(configuration: database.spectroConfiguration())
+        do {
+            try await client.sandbox { repo in
+                try await repo.executeRawSQL("""
+                    CREATE TEMP TABLE display_profiles (
+                        id uuid PRIMARY KEY DEFAULT gen_random_uuid(), display_name text UNIQUE)
+                    """)
+                let changes = Changes<DisplayProfile>().setting(\.name, to: "One")
+                let create = try changes.changeset().uniqueConstraint(\.name, name: "display_profiles_display_name_key")
+                let first = try await repo.save(create)
+                #expect(first.name == "One")
+                let error = await #expect(throws: ValidationErrors.self) { try await repo.save(create) }
+                #expect(error?["name"] == ["has already been taken"])
+                let edit = try Changes<DisplayProfile>().changeset(for: first).prepareChanges { changeset, _ in
+                    changeset.putChange(\.name, "Two")
+                }
+                #expect(try await repo.save(edit).name == "Two")
+                let invalid = create.addError(\.name, message: "reserved")
+                let invalidError = await #expect(throws: ValidationErrors.self) { try await repo.save(invalid) }
+                #expect(invalidError?["name"] == ["reserved"])
+            }
+        } catch {
+            await client.shutdown()
+            throw error
+        }
+        await client.shutdown()
+    }
+
     @Test("Fields are set and read by key path, in the order first set")
     func setAndRead() {
         var changes = Changes<Note>()

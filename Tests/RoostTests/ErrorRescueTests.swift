@@ -153,6 +153,20 @@ struct ErrorRescueTests {
         return errors
     }
 
+    @Test func declaredConstraintErrorsReachTheHTTPFormThroughTransactions() throws {
+        let fields = ChangesetErrors(errors: ["name": ["already taken"]])
+        let error = SpectroError.changesetFailed(errors: fields, underlying: SpectroError.constraintViolation("private detail"))
+        for wrapped in [SpectroError.transactionFailed(underlying: error),
+                        SpectroError.transactionFailed(underlying: ValidationErrors(fields))] {
+            let response = roost_errorResponse(wrapped, conn: makeConn(accept: "application/json"), customErrorPage: nil)
+            #expect(response.response.status == .unprocessableContent)
+            if case .buffered(let data) = response.responseBody {
+                #expect(try JSONDecoder().decode(ValidationErrors.self, from: data)["name"] == ["already taken"])
+            } else { Issue.record("Expected a JSON body") }
+        }
+        #expect(ValidationErrors(writeError: SpectroError.constraintViolation("undeclared")) == nil)
+    }
+
     @Test func validationErrorsRespond422WithTheFieldErrorsToJSON() async throws {
         let errors = titleErrors
         let plug = roost_rescueErrors { _ in throw errors }

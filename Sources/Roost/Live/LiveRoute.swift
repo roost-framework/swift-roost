@@ -166,6 +166,10 @@ public struct LiveRoute<View: Interactive>: Sendable, Service {
     }
 
     private func failure(_ error: any Error, conn: Connection) -> Connection {
+        if let errors = ValidationErrors(writeError: error),
+           let response = try? conn.json(status: .unprocessableContent, value: errors) {
+            return response.putRespHeader(.cacheControl, "no-store")
+        }
         let code = (error as? LiveError)?.rawValue ?? "eventFailed"
         let status: HTTPResponse.Status
         switch error as? LiveError {

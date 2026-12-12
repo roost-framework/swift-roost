@@ -117,21 +117,35 @@ a blank string, as Ecto casts `""` to `nil`, so a field left empty shows only
 "can't be blank", not a format error under it as well. Adding a column then
 means changing the schema, the permitted list, and any rule for the field.
 
-For input that isn't a model, such as a login form, decode a struct with
-``Nexus/Connection/permit(_:decoder:)-(T.Type,_)``, and check it with a
-``Changeset`` whose rules name fields with strings:
+When the database enforces a business rule, turn the decoded edits into a
+``ModelChangeset``. It is Spectro's writable changeset, so key-path validators,
+named constraints and transaction hooks travel with the write. For example, a
+registration context can declare the unique index that owns the email rule:
 
 ```swift
-var changeset = Changeset(data: credentials)
-await changeset.validate(using: [.email("email") { $0.email }])
-let valid = try changeset.requireValid()
+let write = try changes.changeset()
+    .validateRequired(\.email)
+    .uniqueConstraint(\.email, name: "users_email_key", message: "Email is already taken")
+let user = try await repo.save(write)
 ```
 
-When working directly with Spectro, its own `Changeset<Model>` casts a parameter
-dictionary and can turn declared database constraints into field errors when the
-repository writes the record. A generated Roost controller already has typed
-``Changes`` from ``Permitted``. Pass those to its context and keep validation there.
-A separate credentials struct can use Roost's ``Changeset`` without a schema.
+Pass a loaded record to `changes.changeset(for: user)` for an update. A missing
+optional JSON key leaves its column alone. An explicit `null` clears it.
+`repo.save` reports local validation failures and violations of declared
+constraints as ``ValidationErrors``. The resource controller can then redisplay
+the submitted fields or return a 422 to a JSON client. PostgreSQL errors for
+unrelated constraints propagate. Keep owner-scoped writes on ``ScopedRepo``
+so the database still matches both the owner and the ID in the write.
+
+For a separate input such as login credentials, decode its struct with
+``Nexus/Connection/permit(_:decoder:)-(T.Type,_)`` and check its fields with
+``InputValidation``. Existing code can use its original name, ``Changeset``.
+
+```swift
+var input = InputValidation(data: credentials)
+await input.validate(using: [.email("email") { $0.email }])
+let valid = try input.requireValid()
+```
 
 Normalize input deliberately before validation. Never accept an ownership field
 from the submitted body in place of the authenticated identity.

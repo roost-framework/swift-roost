@@ -294,7 +294,8 @@ extension ResourceController {
         do {
             let record = try await Context(conn).create(conn.permit(Context.permitted))
             return conn.putFlash(.info, flash.created).redirect(to: path(segments(conn) + segment(record[keyPath: id])))
-        } catch let errors as ValidationErrors {
+        } catch {
+            guard let errors = ValidationErrors(writeError: error) else { throw error }
             return try render(conn, view(conn.bodyParams, errors), title: title, status: .unprocessableContent)
         }
     }
@@ -321,7 +322,8 @@ extension ResourceController {
         do {
             _ = try await context.update(id, with: conn.permit(Context.permitted))
             return conn.putFlash(.info, flash.updated).redirect(to: path(recordSegments(conn)))
-        } catch let errors as ValidationErrors {
+        } catch {
+            guard let errors = ValidationErrors(writeError: error) else { throw error }
             // Loading the record keeps another owner's record a 404 when the update is invalid.
             let record = try await context.get(id)
             return try render(conn, view(record, conn.bodyParams, errors), title: title, status: .unprocessableContent)

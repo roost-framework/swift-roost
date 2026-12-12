@@ -1,4 +1,5 @@
 import Foundation
+import Spectro
 
 // MARK: - Validation Errors
 
@@ -22,6 +23,23 @@ public struct ValidationErrors: Error, Sendable, Equatable, Codable {
     public private(set) var modelErrors: [String] = []
 
     public init() {}
+
+    /// Field messages from a Spectro model changeset or a declared database constraint.
+    public init(_ errors: ChangesetErrors) { fieldErrors = errors.errors }
+
+    /// Recognizes input errors and named database constraints, including those wrapped in a transaction.
+    public init?(writeError: any Error) {
+        if let errors = writeError as? Self {
+            self = errors
+            return
+        }
+        guard let error = writeError as? SpectroError else { return nil }
+        switch error {
+        case .changesetFailed(let errors, _): self.init(errors)
+        case .transactionFailed(let underlying): self.init(writeError: underlying)
+        default: return nil
+        }
+    }
 
     /// `true` when there are no errors at all.
     public var isValid: Bool { fieldErrors.isEmpty && modelErrors.isEmpty }
