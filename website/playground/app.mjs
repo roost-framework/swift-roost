@@ -90,7 +90,7 @@ function renderPreview(example, values) {
   const brand = node("div", undefined, "brand");
   brand.setAttribute("aria-hidden", "true");
   const mark = node("img");
-  mark.src = "assets/roost-mark.png";
+  mark.src = "assets/falcon.png";
   mark.alt = "";
   mark.width = 32;
   mark.height = 32;
@@ -299,3 +299,49 @@ selectExample(
     examples.findIndex((example) => example.id === requested),
   ),
 );
+
+// Simulate the two fixed controller responses locally. Visitor text stays literal.
+const formats = document.querySelector("#formats");
+const message = document.querySelector("#greeting");
+const input = document.createElement("input");
+input.setAttribute("aria-label", "Response message");
+input.value = message.textContent;
+input.maxLength = 32;
+message.replaceChildren(input);
+formats.hidden = false;
+document.querySelector("#sample-hint").hidden = false;
+
+const typo = document.querySelector("#break-route");
+typo.parentElement.hidden = false;
+typo.addEventListener("click", () => {
+  const broken = typo.getAttribute("aria-pressed") !== "true";
+  typo.setAttribute("aria-pressed", String(broken));
+  typo.textContent = broken ? "Fix route" : "Try a typo";
+  document.querySelector(".sample").classList.toggle("broken", broken);
+  document.querySelector("#action-name").textContent = broken ? ".hme" : ".home";
+  document.querySelector("#http-status").hidden = broken;
+  document.querySelector("#route-note").textContent = broken
+    ? "The controller declares home(). Change .hme to .home."
+    : "What if the route names an action that doesn’t exist?";
+  previewResponse(!document.querySelector("#json-call").hidden);
+});
+
+function previewResponse(json) {
+  input.style.width = Math.max(3, input.value.length + 1) + "ch";
+  document.querySelector("#throws").textContent = json ? " throws" : "";
+  document.querySelector("#text-call").hidden = json;
+  document.querySelector("#json-call").hidden = !json;
+  document.querySelector("#json-end").hidden = !json;
+  document.querySelector("#mime").textContent = json ? "application/json" : "text/plain";
+  const response = json ? JSON.stringify({ message: input.value }) : input.value;
+  document.querySelector("#payload").textContent = typo.getAttribute("aria-pressed") === "true"
+    ? "Build failed. PageController.Action has no member ‘hme’."
+    : response;
+  formats.children[0].setAttribute("aria-pressed", String(!json));
+  formats.children[1].setAttribute("aria-pressed", String(json));
+}
+
+formats.children[0].addEventListener("click", () => previewResponse(false));
+formats.children[1].addEventListener("click", () => previewResponse(true));
+input.addEventListener("input", () => previewResponse(!document.querySelector("#json-call").hidden));
+previewResponse(false);

@@ -3,17 +3,50 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#f0f4fa" />
-    <meta
-      name="description"
-      content="A little Swift, live. Explore Roost's one-file examples in an interactive editor and preview."
-    />
-    <title>Playground — Roost.</title>
-    <link
-      rel="canonical"
-      href="https://roost-framework.github.io/swift-roost/playground.html"
-    />
-    <link rel="icon" type="image/png" href="assets/roost-mark.png" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#0c0d10" />
+    <title>Roost Playground — Interactive Swift web examples</title>
+    <meta name="description" content="Edit guided Swift examples and preview a counter, a greeting, a toggle and a controller in your browser. The simulation runs locally without a Swift compiler." />
+    <link rel="canonical" href="https://roost-framework.github.io/swift-roost/playground.html" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Roost" />
+    <meta property="og:title" content="Roost Playground — Interactive Swift web examples" />
+    <meta property="og:description" content="Edit guided Swift examples and preview a counter, a greeting, a toggle and a controller in your browser. The simulation runs locally without a Swift compiler." />
+    <meta property="og:url" content="https://roost-framework.github.io/swift-roost/playground.html" />
+    <meta property="og:image" content="https://roost-framework.github.io/swift-roost/assets/playground-social.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Roost Playground — Swift editor and live counter preview" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Roost Playground — Interactive Swift web examples" />
+    <meta name="twitter:description" content="Edit guided Swift examples and preview a counter, a greeting, a toggle and a controller in your browser. The simulation runs locally without a Swift compiler." />
+    <meta name="twitter:image" content="https://roost-framework.github.io/swift-roost/assets/playground-social.png" />
+    <meta name="twitter:image:alt" content="Roost Playground — Swift editor and live counter preview" />
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebPage",
+      "name": "Roost Playground — Interactive Swift web examples",
+      "url": "https://roost-framework.github.io/swift-roost/playground.html",
+      "description": "Edit guided Swift examples and preview a counter, a greeting, a toggle and a controller in your browser. The simulation runs locally without a Swift compiler.",
+      "inLanguage": "en",
+      "image": "https://roost-framework.github.io/swift-roost/assets/playground-social.png",
+      "isPartOf": {
+        "@type": "WebSite",
+        "name": "Roost",
+        "url": "https://roost-framework.github.io/swift-roost/"
+      },
+      "about": {
+        "@type": "SoftwareSourceCode",
+        "name": "Roost",
+        "codeRepository": "https://github.com/roost-framework/swift-roost",
+        "programmingLanguage": "Swift",
+        "url": "https://roost-framework.github.io/swift-roost/"
+      }
+    }
+    </script>
+    <script src="assets/theme.js"></script>
+    <link rel="icon" type="image/png" href="assets/falcon.png" />
     <link
       rel="preload"
       href="assets/fonts/manrope.ttf"
@@ -31,7 +64,7 @@
       <div class="playground-identity">
         <a class="brand" href="./" aria-label="Roost home"
           ><img
-            src="assets/roost-mark.png"
+            src="assets/falcon.png"
             width="42"
             height="42"
             alt=""
@@ -44,14 +77,25 @@
         <a class="back-to-site" href="./"
           >The framework <span aria-hidden="true">↗</span></a
         >
+        <label class="theme-picker" hidden>
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+            <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g>
+            <path class="moon" d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/>
+          </svg>
+          <select aria-label="Color theme" title="Color theme">
+            <option value="system">System</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </label>
       </nav>
     </header>
     <main class="playground-wrap">
       <div class="playground-heading">
         <div>
           <p class="eyebrow">ROOST PLAYGROUND / BROWSER EDITION</p>
-          <h1>A little Swift, live<span class="orange">.</span></h1>
-          <p>Edit an example. Run it. Make it yours.</p>
+          <h1>Swift web playground<span class="orange">.</span></h1>
+          <p>Explore Roost live pages or try the <a href="#hello-world">Hello World controller ↓</a>.</p>
         </div>
         <a class="playground-about-link" href="#about-playground"
           >How this playground works <span aria-hidden="true">↓</span></a
@@ -209,6 +253,36 @@
           <p id="diagnostic-detail"></p>
         </div>
       </section>
+      <section id="hello-world" aria-label="Hello World controller">
+          <div class="sample">
+            <div class="sample-head">
+              <span><img src="assets/falcon.png" width="21" height="21" alt="" />Hello World · HTTP</span>
+              <div role="group" aria-label="Response format" id="formats" hidden>
+                <button aria-pressed="true">Text</button>
+                <button aria-pressed="false">JSON</button>
+              </div>
+            </div>
+            <pre tabindex="0" aria-label="Swift route and controller excerpts"><code><span class="syn-call">GET</span>(<span class="syn-string">"/"</span>, <span class="syn-type">PageController</span>.<span class="syn-key">self</span>, <span id="action-name">.home</span>)
+
+<span class="syn-attribute">@Controller</span>
+<span class="syn-key">struct</span> <span class="syn-type">PageController</span> {
+    <span class="syn-key">func</span> <span class="syn-call">home</span>()<span class="syn-key" id="throws"></span> -&gt; <span class="syn-type">Connection</span> {
+        <span id="text-call">conn.<span class="syn-call">text</span>(</span><span id="json-call" hidden><span class="syn-key">try</span> conn.<span class="syn-call">json</span>(value: [
+            <span class="syn-string">"message"</span>: </span><span class="syn-string">"<span id="greeting">Hello, world!</span>"</span><span id="json-end" hidden>
+        ]</span>)
+    }
+}</code></pre>
+            <div class="sample-result">
+              <div id="http-status"><span>GET /</span><span class="ok">200 OK</span><span id="mime">text/plain</span></div>
+              <output id="payload">Hello, world!</output>
+              <div class="route-test" hidden>
+                <p id="route-note">What if the route names an action that doesn’t exist?</p>
+                <button id="break-route" aria-pressed="false">Try a typo</button>
+              </div>
+            </div>
+            <p id="sample-hint" hidden>Edit the orange text or try a typo. This preview simulates Swift and HTTP in your browser.</p>
+          </div>
+      </section>
       <section
         id="about-playground"
         class="playground-about"
@@ -269,7 +343,7 @@
       <p>Swift on the server. Alive in the browser.</p>
       <div>
         <a href="./#workflow">Explore the framework ↗</a
-        ><a href="./#status">Project status</a>
+        ><a href="https://github.com/roost-framework/swift-roost/blob/main/Sources/Roost/Roost.docc/ProjectStatus.md">Project status</a>
       </div>
     </footer>
     <p

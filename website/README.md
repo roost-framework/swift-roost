@@ -11,9 +11,14 @@ From the repository root:
 python3 -m http.server 4077 --bind 127.0.0.1 --directory website
 ```
 
-Open http://127.0.0.1:4077. The interactive reading-list preview runs entirely in
+Open http://127.0.0.1:4077. The interactive Perch board runs entirely in
 the browser and resets on reload. It does not connect to the Swift app or store
 visitor input. The framework copy and code remain readable without JavaScript.
+
+Create an issue in the quickstart preview, move it on the board and check the updated list.
+In the playground’s Hello World controller, edit the message and switch between Text and JSON.
+Use “Try a typo” to see how a missing action affects the route, then “Fix route” to restore the response.
+The browser simulates both the diagnostic and the response without compiling Swift.
 
 Open `/playground.html` for the browser playground. Counter, Greeting, and Toggle
 are guided Swift examples with a JavaScript preview. Only the named numeric,
@@ -29,6 +34,7 @@ whose unpublished status and setup requirements are explained on the page.
 ## Check
 
 ```sh
+node --check website/assets/theme.js
 node --check website/script.js
 node --check website/playground/app.mjs
 node --check website/playground/examples.mjs
@@ -38,8 +44,8 @@ git diff --check
 ```
 
 Before publishing visual changes, review desktop, 390px and 320px layouts in a
-browser. Exercise code tabs with arrow keys, copy buttons, save-link validation,
-reading filters, mark-as-finished, reset, and the project-status disclosures.
+browser. Exercise code tabs with arrow keys, copy buttons, issue title validation,
+drag and drop, status changes from both panes, reset, the ZIP download, and the project structure disclosure.
 Check reduced motion, keyboard focus, and the dialog's Escape/close behavior.
 For the playground, exercise all three lessons, supported edits, invalid edits
 with preview retention, draft switching, jump shortcuts, copy/download, and
@@ -59,15 +65,19 @@ For a custom domain, update the canonical URL, social metadata, sitemap,
 ## Content and identity
 
 - Preserve the original falcon artwork; the wordmark is `roost.` with an orange dot.
-- `index.html` contains the overview, code samples, preview, and project status.
-- `style.css` defines the pale blue, ink, blue, and orange palette and responsive layouts.
+- `index.html` contains the overview, code samples, preview, and links to the ecosystem.
+- `assets/Perch.zip` contains the Swift sample and setup instructions. It starts from
+  `roost new Perch`, `roost gen auth` and `roost gen live Issue title:string status:string --scope user_id`
+  with CLI 3.10.0. Preserve the custom IssuesLive handler, index.live.hesw board and dark layout
+  when refreshing the generated files. Keep the seven source excerpts in sync with the archive.
+- `style.css` defines the charcoal and falcon orange palette and responsive layouts.
 - `script.js` adds code copying, accessible code tabs, and the disposable preview.
 - `playground.html` and `playground.css` contain the browser playground.
 - `playground/examples.mjs` defines the Swift samples and validates supported edits;
   `playground/app.mjs` manages the editor and safe DOM previews. The focused Node
   tests cover the boundary between editable values and fixed program structure.
-- Keep the status copy aligned with releases. The site describes Roost 4.0.0,
-  Spectro 4.x (from 4.2.0), Nexus 3.x (from 3.5.1), and ESW 1.x (from 1.16.0). The separate local Playground
+- Keep the release link and install command aligned with Roost 4.0.0 and CLI 3.10.0.
+  The status link opens the DocC article. The separate local Playground
   has its own setup and release status.
 - Manrope and IBM Plex Mono are self-hosted from the [Google Fonts source repository](https://github.com/google/fonts).
   Their SIL Open Font License files are included in `assets/fonts/`.

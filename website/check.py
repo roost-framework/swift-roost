@@ -5,8 +5,12 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlsplit
 import re
+import json
+import struct
+from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parent
+BASE = "https://roost-framework.github.io/swift-roost/"
 
 
 class Page(HTMLParser):
@@ -16,10 +20,16 @@ class Page(HTMLParser):
         self.urls = []
         self.targets = []
         self.images = []
+        self.meta = {}
+        self.canonicals = []
         self.feed(text)
 
     def handle_starttag(self, tag, attributes):
         attrs = dict(attributes)
+        if tag == "meta":
+            self.meta[attrs.get("name") or attrs.get("property")] = attrs.get("content")
+        if tag == "link" and attrs.get("rel") == "canonical":
+            self.canonicals.append(attrs.get("href"))
         if "id" in attrs:
             self.ids.append(attrs["id"])
         self.urls.extend(attrs[key] for key in ("href", "src") if key in attrs)
@@ -31,8 +41,25 @@ class Page(HTMLParser):
 
 
 errors = []
+sitemap = {loc.text for loc in ElementTree.parse(ROOT / "sitemap.xml").iterfind(".//{*}loc")}
 for path in ROOT.glob("*.html"):
-    page = Page(path.read_text())
+    source = path.read_text()
+    page = Page(source)
+    if path.name != "404.html":
+        canonical = BASE + ("" if path.name == "index.html" else path.name)
+        if canonical not in sitemap or page.canonicals != [canonical] or page.meta.get("og:url") != canonical:
+            errors.append(f"{path.name}: inconsistent sitemap or canonical URL")
+        if not page.meta.get("description") or not re.search(r"<title>[^<]+</title>", source):
+            errors.append(f"{path.name}: missing description or title")
+        data = re.search(r'<script type="application/ld\+json">(.*?)</script>', source, re.S)
+        if not data or json.loads(data.group(1)).get("url") != canonical:
+            errors.append(f"{path.name}: missing or inconsistent structured data")
+        image = page.meta.get("og:image", "")
+        preview = ROOT / image.removeprefix(BASE)
+        if not image.startswith(BASE) or image != page.meta.get("twitter:image") or not preview.is_file():
+            errors.append(f"{path.name}: missing or inconsistent sharing image")
+        elif preview.read_bytes()[16:24] != struct.pack(">II", 1200, 630):
+            errors.append(f"{path.name}: expected a 1200x630 PNG")
     errors.extend(f"{path.name}: duplicate id {key}" for key, count in Counter(page.ids).items() if count > 1)
     errors.extend(f"{path.name}: missing target #{target}" for target in page.targets if target not in page.ids)
     for image in page.images:
@@ -42,9 +69,7 @@ for path in ROOT.glob("*.html"):
         url = urlsplit(address)
         if url.scheme or url.netloc:
             continue
-        if url.path == "/swift-roost/":  # Project Pages root used by the 404 document.
-            continue
-        target = ROOT / (url.path or path.name)
+        target = ROOT / (url.path or path.name).removeprefix(urlsplit(BASE).path)
         if url.path and not target.exists():
             errors.append(f"{path.name}: missing file {url.path}")
         if url.fragment and target.is_file() and target.suffix == ".html":
@@ -63,4 +88,4 @@ for module in (ROOT / "playground").glob("*.mjs"):
 
 if errors:
     raise SystemExit("\n".join(errors))
-print("Site check passed: local links, fragments, images, fonts, and enhancement targets.")
+print("Site check passed: local links, fragments, assets, enhancement targets and SEO metadata.")

@@ -75,184 +75,154 @@ window.addEventListener("hashchange", () => {
   if (index >= 0) selectTab(index);
 });
 
-const initialLinks = [
-  {
-    title: "A tour of Swift",
-    url: "https://docs.swift.org/swift-book/documentation/the-swift-programming-language/guidedtour/",
-    read: false,
-  },
-  {
-    title: "Designing with contexts",
-    url: "https://hexdocs.pm/phoenix/contexts.html",
-    read: false,
-  },
-  {
-    title: "The ESW template compiler",
-    url: "https://github.com/roost-framework/ESW",
-    read: false,
-  },
-  {
-    title: "Meet Roost",
-    url: "https://github.com/roost-framework/swift-roost",
-    read: true,
-  },
+// Both panes represent the same account. Only the downloaded app uses PubSub.
+const stages = ["Backlog", "In progress", "Done"];
+const initialIssues = [
+  ["Add keyboard shortcuts", 0],
+  ["Preview file uploads", 0],
+  ["Design the sign-in form", 1],
+  ["Ship the first migration", 2],
 ];
-let links = initialLinks.map((link, id) => ({ ...link, id }));
-let currentFilter = "unread";
-let nextID = links.length;
-const list = document.querySelector("#reading-list");
-const queueStatus = document.querySelector("#queue-status");
-const filters = [...document.querySelectorAll("[data-filter]")];
-filters.forEach((button) => {
-  button.disabled = false;
-  button.addEventListener("click", () => {
-    currentFilter = button.dataset.filter;
-    renderQueue();
-  });
-});
+const board = document.querySelector("#board");
+const mirror = document.querySelector("#mirror");
+const reset = document.querySelector("#reset-demo");
+const dialog = document.querySelector("#issue-dialog");
+const issueTitle = document.querySelector("#issue-title");
+const boardStatus = document.querySelector("#board-status");
+let issues;
+let dragged;
 
-function renderQueue(message) {
-  filters.forEach((button) =>
-    button.setAttribute(
-      "aria-pressed",
-      String(button.dataset.filter === currentFilter),
-    ),
-  );
-  const unread = links.filter((link) => !link.read).length;
-  const counts = { unread, read: links.length - unread, all: links.length };
-  document.querySelectorAll("[data-count]").forEach((count) => {
-    count.textContent = counts[count.dataset.count];
-  });
-  const visible = links.filter(
-    (link) =>
-      currentFilter === "all" ||
-      (currentFilter === "read" ? link.read : !link.read),
-  );
-  list.replaceChildren();
-  visible.forEach((link) => {
-    const item = document.createElement("li");
-    const toggle = document.createElement("button");
-    toggle.type = "button";
-    toggle.className = "reading-circle";
-    toggle.dataset.linkId = link.id;
-    toggle.setAttribute("aria-pressed", String(link.read));
-    toggle.setAttribute(
-      "aria-label",
-      `${link.read ? "Mark as unread" : "Mark as finished"}: ${link.title}`,
-    );
-    toggle.textContent = link.read ? "✓" : "";
-    toggle.addEventListener("click", () => {
-      const oldIndex = visible.findIndex((entry) => entry.id === link.id);
-      link.read = !link.read;
-      renderQueue(
-        `${link.title} ${link.read ? "moved to Finished." : "moved to To read."}`,
-      );
-      const remaining = [...list.querySelectorAll("button")];
-      const replacement =
-        remaining.find((button) => Number(button.dataset.linkId) === link.id) ||
-        remaining[Math.min(oldIndex, remaining.length - 1)];
-      (
-        replacement ||
-        filters.find((button) => button.dataset.filter === currentFilter)
-      ).focus({ preventScroll: true });
-    });
-    const info = document.createElement("div");
-    const title = document.createElement("a");
-    title.className = "reading-title";
-    title.textContent = link.title;
-    title.href = link.url;
-    title.target = "_blank";
-    title.rel = "noopener noreferrer";
-    title.setAttribute("aria-label", `${link.title} (opens in a new tab)`);
-    const domain = document.createElement("span");
-    domain.className = "reading-domain";
-    domain.textContent = new URL(link.url).hostname.replace(/^www\./, "");
-    const arrow = document.createElement("span");
-    arrow.className = "reading-arrow";
-    arrow.setAttribute("aria-hidden", "true");
-    arrow.textContent = "↗";
-    info.append(title, domain);
-    item.append(toggle, info, arrow);
-    list.append(item);
-  });
-  if (!visible.length) {
-    const empty = document.createElement("li");
-    empty.className = "empty-queue";
-    empty.textContent =
-      currentFilter === "read"
-        ? "Nothing finished yet. Mark a link as read to move it here."
-        : "All caught up. Save something good for later.";
-    list.append(empty);
-  }
-  queueStatus.textContent =
-    message ||
-    `${visible.length} ${visible.length === 1 ? "link" : "links"} ${currentFilter === "read" ? "finished." : currentFilter === "all" ? "in your collection." : "for later."}`;
+function node(tag, className, text) {
+  const element = document.createElement(tag);
+  element.className = className;
+  if (text !== undefined) element.textContent = text;
+  return element;
 }
-renderQueue();
 
-const dialog = document.querySelector("#link-dialog");
-const form = document.querySelector("#link-form");
-const addLink = document.querySelector("#add-link");
-const titleInput = document.querySelector("#link-title");
-const urlInput = document.querySelector("#link-url");
-const formError = document.querySelector("#form-error");
-addLink.hidden = false;
-addLink.addEventListener("click", () => {
-  form.reset();
-  formError.textContent = "";
-  dialog.showModal();
-  titleInput.focus();
-});
-document
-  .querySelector(".dialog-close")
-  .addEventListener("click", () => dialog.close());
-dialog.addEventListener("click", (event) => {
-  if (event.target !== dialog) return;
-  const rect = dialog.getBoundingClientRect();
-  if (
-    event.clientX < rect.left ||
-    event.clientX > rect.right ||
-    event.clientY < rect.top ||
-    event.clientY > rect.bottom
-  )
-    dialog.close();
-});
-form.addEventListener("submit", (event) => {
+function move(issue, stage, pane) {
+  if (issue.stage === stage) return;
+  issue.stage = stage;
+  renderBoard(issue);
+  boardStatus.textContent = issue.id + " moved to " + stages[stage] + " in both windows.";
+  if (pane) pane.querySelector("#" + pane.id + issue.id).focus({ preventScroll: true });
+}
+
+function ticket(issue, pane, changed) {
+  const card = node("div", "ticket");
+  card.classList.toggle("changed", changed === issue);
+  const title = node("strong", "", issue.title);
+  const select = node("select", "");
+  select.id = pane.id + issue.id;
+  select.setAttribute("aria-label", "Status of " + issue.title);
+  for (const stage of stages) select.add(new Option(stage));
+  select.selectedIndex = issue.stage;
+  select.addEventListener("change", () => move(issue, select.selectedIndex, pane));
+  card.append(node("small", "", issue.id), title, select);
+  if (pane === board) {
+    card.draggable = true;
+    card.addEventListener("dragstart", (event) => {
+      dragged = issue;
+      event.dataTransfer.setData("text/plain", issue.id);
+      event.dataTransfer.effectAllowed = "move";
+    });
+  }
+  return card;
+}
+
+const quickForm = document.querySelector("#quick-form");
+const quickList = document.querySelector("#quick-issues");
+const quickTitle = quickForm.querySelector("input");
+
+function addIssue(title) {
+  const issue = { title, stage: 0, id: "PRC-" + (101 + issues.length) };
+  issues.unshift(issue);
+  renderBoard(issue);
+  boardStatus.textContent = issue.id + " added to both windows.";
+}
+
+quickForm.hidden = false;
+quickTitle.addEventListener("input", () => quickTitle.setCustomValidity(""));
+quickForm.addEventListener("submit", (event) => {
   event.preventDefault();
-  const title = titleInput.value.trim();
+  const title = quickTitle.value.trim();
   if (!title) {
-    formError.textContent = "Give this link a title.";
-    titleInput.focus();
+    quickTitle.setCustomValidity("Enter an issue title.");
+    quickTitle.reportValidity();
     return;
   }
-  let url;
-  try {
-    url = new URL(urlInput.value.trim());
-  } catch {
-    /* handled below */
+  addIssue(title);
+  quickTitle.value = "";
+  quickList.scrollTop = 0;
+  quickTitle.focus();
+});
+
+function renderBoard(changed) {
+  quickList.replaceChildren();
+  for (const issue of issues) {
+    const row = node("li", "");
+    row.append(node("span", "", issue.title), node("small", "", stages[issue.stage]));
+    quickList.append(row);
   }
-  if (
-    !url ||
-    !["http:", "https:"].includes(url.protocol) ||
-    !url.hostname ||
-    url.username ||
-    url.password
-  ) {
-    formError.textContent =
-      "Enter a complete http:// or https:// link without login details.";
-    urlInput.focus();
+  board.replaceChildren();
+  mirror.replaceChildren();
+  stages.forEach((stage, index) => {
+    const column = node("div", "lane");
+    const rows = issues.filter((issue) => issue.stage === index);
+    column.append(node("h3", "", stage + " · " + rows.length));
+    for (const issue of rows) column.append(ticket(issue, board, changed));
+    column.addEventListener("dragover", (event) => {
+      if (!dragged) return;
+      event.preventDefault();
+      column.classList.add("target");
+    });
+    column.addEventListener("dragleave", (event) => {
+      if (!column.contains(event.relatedTarget)) column.classList.remove("target");
+    });
+    column.addEventListener("drop", (event) => {
+      if (!dragged) return;
+      event.preventDefault();
+      column.classList.remove("target");
+      move(dragged, index);
+      dragged = null;
+    });
+    board.append(column);
+  });
+  for (const issue of issues) mirror.append(ticket(issue, mirror, changed));
+}
+
+board.addEventListener("dragend", () => {
+  dragged = null;
+  board.querySelectorAll(".target").forEach((lane) => lane.classList.remove("target"));
+});
+document.querySelector("#new-ticket").addEventListener("click", () => {
+  dialog.showModal();
+  issueTitle.focus();
+});
+dialog.querySelector(".dialog-close").addEventListener("click", () => dialog.close());
+issueTitle.addEventListener("input", () => issueTitle.setCustomValidity(""));
+dialog.querySelector("form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const title = issueTitle.value.trim();
+  if (!title) {
+    issueTitle.setCustomValidity("Enter an issue title.");
+    issueTitle.reportValidity();
     return;
   }
-  links.unshift({ title, url: url.href, read: false, id: nextID++ });
-  currentFilter = "unread";
-  renderQueue(`${title} saved for later.`);
+  addIssue(title);
   dialog.close();
 });
-const reset = document.querySelector("#reset-demo");
-reset.hidden = false;
-reset.addEventListener("click", () => {
-  links = initialLinks.map((link, id) => ({ ...link, id }));
-  nextID = links.length;
-  currentFilter = "unread";
-  renderQueue("Preview reset. Three good things for later.");
+dialog.addEventListener("close", () => {
+  issueTitle.value = "";
+  issueTitle.setCustomValidity("");
 });
+function resetBoard() {
+  issues = initialIssues.map(([title, stage], index) => ({ title, stage, id: "PRC-" + (101 + index) }));
+  renderBoard();
+}
+reset.addEventListener("click", () => {
+  resetBoard();
+  boardStatus.textContent = "Board reset. Drag a ticket or use its status menu.";
+});
+resetBoard();
+document.querySelector(".perch-foot").hidden = false;
+document.querySelector(".perch").hidden = false;
