@@ -64,8 +64,12 @@ func roost_httpError(for error: any Error) -> NexusHTTPError? {
     if let error = error as? NexusHTTPError { return error }
     if let error = error as? any HTTPErrorConvertible { return error.httpError }
     if let error = error as? LiveError { return NexusHTTPError(error.roost_status, message: error.rawValue) }
-    if let error = error as? SpectroError, case .notFound = error {
-        return NexusHTTPError(.notFound, message: error.errorDescription ?? "")
+    if let error = error as? SpectroError {
+        switch error {
+        case .notFound: return NexusHTTPError(.notFound, message: error.errorDescription ?? "")
+        case .connectionPoolExhausted: return NexusHTTPError(.serviceUnavailable, message: "Service Unavailable")
+        default: break
+        }
     }
     return nil
 }
@@ -79,6 +83,7 @@ func roost_httpError(for error: any Error) -> NexusHTTPError? {
 /// - Custom error page support via optional renderer
 /// - Invalid input: an uncaught ``ValidationErrors`` responds 422, with the
 ///   field errors as JSON for JSON requests, and the error page for others
+/// - A timeout waiting for a database connection responds 503
 /// - A missing record: Spectro's `SpectroError.notFound` responds 404
 ///
 /// - Parameters:

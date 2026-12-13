@@ -8,6 +8,16 @@ import Testing
 
 @Suite("Database")
 struct DatabaseTests {
+    @Test func explicitPoolBudgetIsIndependentOfCoreCount() {
+        let db = Database.postgres(pool: .init(maxConnections: 3, acquireTimeout: .milliseconds(200)), environment: [:])
+        let configuration = db.spectroConfiguration()
+        #expect(configuration.maxConnectionsPerEventLoop * configuration.numberOfThreads == 3)
+        #expect(configuration.connectionAcquireTimeout == .milliseconds(200))
+        #expect(db.spectroConfiguration(database: "scratch").connectionAcquireTimeout == .milliseconds(200))
+        #expect(Database.postgres(environment: [:]).pool == nil)
+        #expect(roost_httpError(for: SpectroError.connectionPoolExhausted)?.status == .serviceUnavailable)
+    }
+
     @Test func postgresWithExplicitValues() {
         let db = Database(
             hostname: "db.example.com",

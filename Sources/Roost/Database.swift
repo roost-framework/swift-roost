@@ -17,6 +17,21 @@ public struct Database: Sendable {
         case verifyFull = "verify-full"
     }
 
+    /// Limits for one application's Spectro pool, shared by requests and live pages.
+    public struct Pool: Sendable {
+        public let maxConnections: Int
+        public let acquireTimeout: Duration
+
+        /// The timeout applies only while waiting for a connection.
+        public init(maxConnections: Int, acquireTimeout: Duration = .seconds(10)) {
+            precondition(maxConnections > 0 && acquireTimeout > .zero)
+            self.maxConnections = maxConnections
+            self.acquireTimeout = acquireTimeout
+        }
+    }
+
+    /// When omitted, Spectro uses its own defaults.
+    public let pool: Pool?
     public let hostname: String
     public let port: Int
     public let username: String
@@ -30,13 +45,15 @@ public struct Database: Sendable {
         username: String,
         password: String,
         database: String,
-        tls: TLS = .disable
+        tls: TLS = .disable,
+        pool: Pool? = nil
     ) {
         self.hostname = hostname
         self.port = port
         self.username = username
         self.password = password
         self.database = database
+        self.pool = pool
         self.tls = tls
     }
 
@@ -66,11 +83,12 @@ public struct Database: Sendable {
         username: String? = nil,
         password: String? = nil,
         database: String? = nil,
-        tls: TLS? = nil
+        tls: TLS? = nil,
+        pool: Pool? = nil
     ) -> Database {
         postgres(
             hostname: hostname, port: port, username: username, password: password, database: database, tls: tls,
-            environment: ProcessInfo.processInfo.environment)
+            pool: pool, environment: ProcessInfo.processInfo.environment)
     }
 
     static func postgres(
@@ -80,6 +98,7 @@ public struct Database: Sendable {
         password: String? = nil,
         database: String? = nil,
         tls: TLS? = nil,
+        pool: Pool? = nil,
         environment env: [String: String]
     ) -> Database {
         let testing = Roost.env == .test
@@ -114,7 +133,8 @@ public struct Database: Sendable {
             username: username ?? url?.username ?? env["DB_USER"] ?? "postgres",
             password: password ?? url?.password ?? env["DB_PASSWORD"] ?? "postgres",
             database: resolvedDatabase,
-            tls: tls ?? url?.tls ?? .disable
+            tls: tls ?? url?.tls ?? .disable,
+            pool: pool
         )
     }
 
@@ -132,7 +152,14 @@ public struct Database: Sendable {
 
     /// Spectro's configuration for this database, or for `database` on the same server.
     package func spectroConfiguration(database: String? = nil) -> DatabaseConfiguration {
-        DatabaseConfiguration(
+        if let pool {
+            // Spectro multiplies the two factors to set a single, process-wide limit.
+            return DatabaseConfiguration(
+                hostname: hostname, port: port, username: username, password: password,
+                database: database ?? self.database, maxConnectionsPerEventLoop: pool.maxConnections,
+                numberOfThreads: 1, tlsConfiguration: tlsConfiguration, connectionAcquireTimeout: pool.acquireTimeout)
+        }
+        return DatabaseConfiguration(
             hostname: hostname, port: port, username: username, password: password,
             database: database ?? self.database, tlsConfiguration: tlsConfiguration)
     }
