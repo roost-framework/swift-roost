@@ -309,9 +309,8 @@ private struct CaptureHandler: LogHandler {
         set { metadata[key] = newValue }
     }
 
-    func log(level: Logger.Level, message: Logger.Message, metadata: Logger.Metadata?,
-             source: String, file: String, function: String, line: UInt) {
-        capture.append(message.description, metadata ?? [:])
+    func log(event: LogEvent) {
+        capture.append(event.message.description, event.metadata ?? [:])
     }
 }
 
@@ -330,6 +329,8 @@ private struct LoggedApp: RoostApp {
         resources("/recipes", RecipeController.self)
         GET("/boom", ProbeController.self, .explode)
         GET("/health") { conn in conn.text("ok") }
+        GET("/ping/:token") { conn in conn.text("ok") }
+        GET("/invite/:email", ProbeController.self, .explode)
     }
 }
 
@@ -345,6 +346,22 @@ private struct OverrideApp: RoostApp {
 
 @Suite("Request logging", .serialized)
 struct RequestLoggerTests {
+    @Test("Filtered path parameters stay out of the log line, even on errors")
+    func sensitivePaths() async throws {
+        _ = logs.take()
+        let app = try await TestApp(LoggedApp.self)
+        _ = try await app.get("/ping/secret-value")
+        _ = try await app.get("/invite/private%40example.org")
+        _ = try await app.get("/missing/secret-value?token=hidden")
+        let entries = logs.take()
+        try #require(entries.count == 3)
+        #expect(entries[0].message.hasPrefix("GET /ping/:token → 200"))
+        #expect(entries[0].metadata["params"] == .dictionary(["token": "[FILTERED]"]))
+        #expect(entries[1].message.hasPrefix("GET /invite/:email → ProbeController.explode → 500"))
+        #expect(entries[1].metadata["params"] == .dictionary(["email": "[FILTERED]"]))
+        #expect(entries[2].message.hasPrefix("GET [unmatched] → 404"))
+    }
+
     @Test("one line names the action, route, and parameters, with secrets filtered")
     func actionLine() async throws {
         _ = logs.take()
@@ -431,11 +448,26 @@ private struct TracedApp: RoostApp {
     @RouteBuilder var routes: [Route] {
         resources("/recipes", RecipeController.self)
         GET("/boom", ProbeController.self, .explode)
+        GET("/ping/:resetToken") { conn in conn.text("ok") }
     }
 }
 
 @Suite("Action tracing", .serialized)
 struct ActionTracingTests {
+    @Test("URL attributes are only recorded after the route identifies path parameters")
+    func sensitivePaths() async throws {
+        tracer.clearAll()
+        let app = try await TestApp(TracedApp.self)
+        _ = try await app.get("/ping/secret-value?token=hidden")
+        let server = try #require(tracer.popFinishedSpans().first { $0.kind == .server })
+        #expect(server.attributes.get("http.target") == SpanAttribute.string("/ping/:resetToken"))
+        #expect(server.attributes.get("http.url") == nil)
+        _ = try await app.get("/missing/secret-value")
+        let unknown = try #require(tracer.popFinishedSpans().first { $0.kind == .server })
+        #expect(unknown.attributes.get("http.target") == nil)
+        #expect(unknown.attributes.get("http.url") == nil)
+    }
+
     @Test("the server span is named after the route, with a child span for the action")
     func spans() async throws {
         tracer.clearAll()

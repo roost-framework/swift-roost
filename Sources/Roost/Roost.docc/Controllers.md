@@ -404,17 +404,21 @@ info roost.request : action=show controller=RecipeController duration_ms=3.1
 The details are swift-log metadata, so a JSON log handler receives them as
 fields. Parameters whose names contain `passw`, `secret`, `token`, `_key`,
 `crypt`, `salt`, `certificate`, `otp`, `ssn`, `cvv`, or `cvc` are logged as
-`[FILTERED]`, including inside JSON bodies. Add more names with
-`filterParameters:`. Requests that fail are logged with their action too.
+`[FILTERED]`, including inside JSON bodies. If a path parameter is filtered,
+the request line shows the pattern, such as `/ping/:token`. Add more names
+with `filterParameters:`. Requests that fail are logged with their action too.
+Requests without a matched route appear as `[unmatched]` in logs and dev metrics.
 
 ``tracing(tracer:)`` starts a server span per request. It continues the caller's
 trace when the tracer understands the incoming headers, names the span after
 the matched route (`GET /recipes/:id`, so one endpoint has one name whatever the
 IDs), and wraps each action in a child span named `RecipeController.show`. Spans
 your action starts, such as database queries, nest under the action's span.
-The span records the request's URL with the value of each query parameter in
-the list above replaced by `[FILTERED]`; names you add to the logger with
-`filterParameters:` are not hidden in spans.
+The span records the request's URL with each filtered query value replaced
+by `[FILTERED]`. A filtered path parameter makes the span use the route
+pattern for `http.target` and omit `http.url`. Unmatched requests omit both.
+Spans use the default list above. Extra names supplied to the logger through
+`filterParameters:` apply only to log lines.
 
 ```swift
 var plugs: [Plug] {

@@ -113,6 +113,10 @@ public func sharedMetricsStore() -> DevMetricsStore {
 /// }
 /// ```
 public func metrics() -> Plug {
+    roost_metrics(store: sharedDevStore)
+}
+
+func roost_metrics(store: DevMetricsStore) -> Plug {
     let counter = Counter(
         label: "http_requests_total",
         dimensions: []
@@ -142,8 +146,8 @@ public func metrics() -> Plug {
             inFlightGauge.decrement()
 
             // Record for dev endpoint, grouped by route pattern so IDs don't split one route
-            let path = c.matchedRoute.pattern ?? c.request.path ?? ""
-            sharedDevStore.record(
+            let path = c.matchedRoute.pattern ?? "[unmatched]"
+            store.record(
                 method: method,
                 path: path,
                 status: status,

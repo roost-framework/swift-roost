@@ -18,7 +18,8 @@ import Tracing
 /// - Reuses the ID from `requestId()` when it ran first
 /// - Writes `[FILTERED]` in `http.url` and `http.target` for the value of each
 ///   query parameter that `roost_requestLogger` hides by default, such as
-///   `token` or `api_key`
+///   `token` or `api_key`. For filtered path parameters, records the route
+///   pattern as the target and omits the URL. Unmatched paths are omitted.
 ///
 /// ```swift
 /// var plugs: [Plug] {
@@ -44,12 +45,6 @@ public func tracing(tracer: (any Tracer)? = nil) -> Plug {
         let span = tracer.startSpan(method, context: context, ofKind: .server)
 
         span.attributes["http.method"] = method
-        if let url = conn.request.url {
-            span.attributes["http.url"] = roost_filteringQuery(url.absoluteString)
-        }
-        if let path = conn.request.path {
-            span.attributes["http.target"] = roost_filteringQuery(path)
-        }
         span.attributes["roost.request_id"] = requestId
         initial = initial.assign(RequestTraceKey.self, value: RequestTrace(span: span, tracer: tracer))
 
@@ -66,6 +61,17 @@ public func tracing(tracer: (any Tracer)? = nil) -> Plug {
             if let pattern = route.pattern {
                 span.operationName = "\(method) \(pattern)"
                 span.attributes["http.route"] = pattern
+                // Only routing can tell us whether the original URL contains a secret.
+                if route.canLogPath() {
+                    if let url = c.request.url {
+                        span.attributes["http.url"] = roost_filteringQuery(url.absoluteString)
+                    }
+                    if let path = c.request.path {
+                        span.attributes["http.target"] = roost_filteringQuery(path)
+                    }
+                } else {
+                    span.attributes["http.target"] = pattern
+                }
             }
             if let controller = route.controller, let action = route.action {
                 span.attributes["roost.controller"] = controller
@@ -88,8 +94,8 @@ func roost_filteringQuery(_ url: String) -> String {
     let pairs = url[url.index(after: mark)...].split(separator: "&", omittingEmptySubsequences: false).map { pair in
         guard let equals = pair.firstIndex(of: "=") else { return String(pair) }
         let name = pair[..<equals]
-        let key = (name.removingPercentEncoding ?? String(name)).lowercased()
-        return roost_filteredParameters.contains { key.contains($0) } ? "\(name)=[FILTERED]" : String(pair)
+        let key = name.removingPercentEncoding ?? String(name)
+        return roost_isFilteredParameter(key) ? "\(name)=[FILTERED]" : String(pair)
     }
     return String(url[...mark]) + pairs.joined(separator: "&")
 }

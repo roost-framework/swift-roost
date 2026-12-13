@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Filtered path parameters such as `/ping/:token` now appear as route patterns
+  in request logs and traces. Logs, traces, and dev metrics omit raw paths for
+  unmatched requests.
 - `<.select>` renders a single choice in ESW and live templates. It shares
   field values, labels, hints, and validation errors with the other controls.
 - Generated resources return validation errors as JSON with status 422 for

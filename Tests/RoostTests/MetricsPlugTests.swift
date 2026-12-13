@@ -38,6 +38,14 @@ struct MetricsPlugTests {
         #expect(!result.isHalted)
     }
 
+    @Test("Unmatched requests never put a raw URL into the dev metrics store")
+    func unmatchedPath() async throws {
+        let store = DevMetricsStore()
+        let result = try await roost_metrics(store: store)(buildConn(path: "/missing/private-value?token=hidden"))
+        _ = result.runBeforeSend()
+        #expect(store.snapshot().slowestRoutes.map(\.path) == ["[unmatched]"])
+    }
+
     @Test("metrics plug registers beforeSend handler")
     func metricsPlugRegistersBeforeSend() async throws {
         let plug = metrics()

@@ -9,6 +9,19 @@ let roost_filteredParameters = [
     "passw", "secret", "token", "_key", "crypt", "salt", "certificate", "otp", "ssn", "cvv", "cvc",
 ]
 
+func roost_isFilteredParameter(_ name: String, filters: [String] = roost_filteredParameters) -> Bool {
+    let key = name.lowercased()
+    return filters.contains { key.contains($0) }
+}
+
+extension MatchedRoute {
+    // Until a route matches we don't know the parameter names. Never print
+    // a raw path in that case, including when a plug rejected the request.
+    func canLogPath(filters: [String] = roost_filteredParameters) -> Bool {
+        pattern != nil && !pathParams.keys.contains { roost_isFilteredParameter($0, filters: filters) }
+    }
+}
+
 /// Logs one line per request when the response is ready, naming the
 /// controller action and its parameters, like Phoenix's request logs:
 ///
@@ -24,7 +37,8 @@ let roost_filteredParameters = [
 ///
 /// Parameters whose names contain `passw`, `secret`, `token`, `_key`, `crypt`,
 /// `salt`, `certificate`, `otp`, `ssn`, `cvv` or `cvc` are logged as
-/// `[FILTERED]`, including inside JSON bodies.
+/// `[FILTERED]`, including inside JSON bodies. A filtered path parameter
+/// switches the log line to the route pattern. Unmatched paths are omitted.
 ///
 /// - Parameters:
 ///   - filterParameters: More parameter names to hide, in addition to the defaults.
@@ -40,11 +54,13 @@ public func roost_requestLogger(
         return conn.roost_recordingMatchedRoute().registerBeforeSend { c in
             // Read the request when the response is ready, after `methodOverride()` applied `_method`.
             let method = c.request.method.rawValue
-            let path = (c.request.path ?? "/").split(separator: "?", maxSplits: 1).first.map(String.init) ?? "/"
             let milliseconds = (ContinuousClock.now - start) / .milliseconds(1)
             let duration = String(format: "%.1f", milliseconds)
             let status = c.response.status.code
             let route = c.matchedRoute
+            let path = route.canLogPath(filters: filters)
+                ? String((c.request.path ?? "/").prefix { $0 != "?" })
+                : route.pattern ?? "[unmatched]"
             var metadata: Logger.Metadata = ["status": "\(status)", "duration_ms": "\(duration)"]
             if let id = c.requestId { metadata["request_id"] = "\(id)" }
             if let pattern = route.pattern { metadata["route"] = "\(pattern)" }
@@ -68,8 +84,7 @@ extension Connection {
     /// Query, body, and path parameters with filtered names replaced by `[FILTERED]`.
     func roost_loggedParams(pathParams: [String: String], filters: [String]) -> [String: String] {
         func hidden(_ key: String) -> Bool {
-            let key = key.lowercased()
-            return filters.contains { key.contains($0) }
+            roost_isFilteredParameter(key, filters: filters)
         }
         var params = queryParams
         params.merge(bodyParams) { $1 }
