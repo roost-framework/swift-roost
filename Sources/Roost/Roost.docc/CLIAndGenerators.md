@@ -23,8 +23,9 @@ belong to framework modules.
 The resource command creates a Spectro model, a context that conforms to
 ``ResourceContext``, a migration, ESW views, an HTML `BookmarkController`
 marked ``Resource()`` and a JSON `BookmarkAPIController`, and input tests. The
-migration is a Swift type added to App.swift's ``RoostApp/migrations``
-registry, which `roost new` declares; an app without a registry gets an SQL
+migration is a Swift type in `Sources/<App>/Migrations/`, which the
+`RoostMigrations` plugin lists in ``RoostApp/migrations``; an app that lists
+them by hand gets it added there, and an app without a registry gets an SQL
 file in `Sources/Migrations/`. It also registers the routes in the generated
 application:
 

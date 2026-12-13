@@ -16,7 +16,15 @@ public protocol RoostApp {
     /// The app's migration history, run by `App migrate`. Return `nil` to run the
     /// SQL files in `Sources/Migrations/` instead.
     ///
-    /// A registry lists Swift migrations and bundled SQL directories explicitly:
+    /// With the `RoostMigrations` plugin applied to the app's target, `.discovered`
+    /// lists the SQL files bundled from `Migrations/SQL`, then every Swift migration
+    /// in `Migrations/`, each in a file named after its ID:
+    ///
+    /// ```swift
+    /// var migrations: MigrationRegistry? { .discovered }
+    /// ```
+    ///
+    /// A registry can also list them by hand:
     ///
     /// ```swift
     /// var migrations: MigrationRegistry? {

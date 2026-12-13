@@ -38,6 +38,7 @@ let package = Package(
             resources: [.copy("Migrations/SQL")],
             plugins: [
                 .plugin(name: "ESWBuildPlugin", package: "esw"),
+                .plugin(name: "RoostMigrations", package: "swift-roost"),
             ]
         ),
         .testTarget(

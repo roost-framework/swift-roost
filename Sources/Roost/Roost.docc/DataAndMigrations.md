@@ -178,29 +178,33 @@ Use ``ModelChangeset`` for model writes.
 ``RoostMigrator`` delegates execution, status, and rollback to Spectro's
 migration manager. It is not a separate migration engine.
 
-A new app lists its migrations in ``RoostApp/migrations``, a
-`MigrationRegistry` from Spectro's `SpectroMigrations` module, which
-`import Roost` includes. Each migration is a Swift type in
-`Sources/<App>/Migrations/`, and `roost new` leaves a marker in the registry
-where the generators add theirs:
+An app's migrations are ``RoostApp/migrations``, a `MigrationRegistry` from
+Spectro's `SpectroMigrations` module, which `import Roost` includes. As in
+Rails, the directory is the list. Each migration is a Swift type in
+`Sources/<App>/Migrations/`, in a file named after its ID, and the
+`RoostMigrations` plugin lists those files as `.discovered`:
 
 ```swift
-var migrations: MigrationRegistry? {
-    MigrationRegistry {
-        CreateBookmarks()
-        AddReadAtToBookmarks()
-        // roost:migrations
-    }
-}
+var migrations: MigrationRegistry? { .discovered }
+```
+
+`roost new` applies the plugin to the app's target in `Package.swift`:
+
+```swift
+plugins: [
+    .plugin(name: "ESWBuildPlugin", package: "esw"),
+    .plugin(name: "RoostMigrations", package: "swift-roost"),
+]
 ```
 
 Keep the `?`: a property of type `MigrationRegistry` doesn't implement the
 requirement, and `App migrate` would run `Sources/Migrations/` instead.
 
 `roost gen migration add_read_at_to_bookmarks` writes
-`struct AddReadAtToBookmarks: Migration` with its ID and an empty `change`,
-and adds it to the registry. Spectro refuses to plan an empty migration, so
-`roost migrate` fails until you fill it in:
+`Migrations/1791704720_add_read_at_to_bookmarks.swift`, which declares
+`struct AddReadAtToBookmarks: Migration` with that ID and an empty `change`.
+Nothing else lists it: the next build does. Spectro refuses to plan an empty
+migration, so `roost migrate` fails until you fill it in:
 
 ```swift
 struct AddReadAtToBookmarks: Migration {
@@ -230,6 +234,56 @@ prints the SQL of every migration without connecting to a database;
 newest migration unless you pass `--step`, or `--all` to roll back every one.
 Spectro applies each migration transactionally and tracks its version in
 `schema_migrations`.
+
+### Name migration files after their IDs
+
+Each time the target builds, the `RoostMigrations` plugin reads the files
+directly in `Migrations/`:
+
+- A file is named `<epoch seconds>_<snake_case name>.swift`, and its
+  migration's `id` is that name without `.swift`. Spectro records each
+  migration it applies by ID, so renaming a migration that a database has
+  applied makes it a new one.
+- It declares the type its name spells, in any capitalization:
+  `1791704720_add_url_to_links.swift` declares `AddUrlToLinks` or
+  `AddURLToLinks`.
+- A file that isn't a migration, such as a helper, goes in a subdirectory of
+  `Migrations/`, which the plugin doesn't read.
+- The SQL files that `resources: [.copy("Migrations/SQL")]` bundles come
+  first, as `SQLMigrations(bundle: .module, directory: "SQL")`. A
+  `Migrations/SQL` directory with SQL files that the target doesn't bundle
+  fails the build.
+
+A file that breaks these rules fails the build with an error on its line:
+
+```
+Migrations/1791704723_add_notes.swift:4: error: AddNotes.id must be "1791704723_add_notes", the name of its file. Spectro records each migration it applies by ID, so the two can't differ.
+```
+
+Deleting a migration's file takes it out of the list. Xcode asks once to trust
+the plugin, as it does for ESW's.
+
+### List migrations by hand
+
+An app created by roost-cli 3.10 or earlier lists its migrations in App.swift,
+where the generators add theirs at a marker:
+
+```swift
+var migrations: MigrationRegistry? {
+    MigrationRegistry {
+        CreateBookmarks()
+        AddReadAtToBookmarks()
+        // roost:migrations
+    }
+}
+```
+
+That registry keeps working. To switch to `.discovered`, rename each file in
+`Migrations/` after its migration's `id`, add the `RoostMigrations` plugin to
+the target in `Package.swift`, and replace the registry with
+`var migrations: MigrationRegistry? { .discovered }`. The build names any file
+left to rename. A registry by hand still suits migrations that come from
+another module or depend on a condition.
 
 ### Keep SQL migrations
 
@@ -263,7 +317,8 @@ var migrations: MigrationRegistry? {
 ```
 
 Their IDs stay the same, so a database that already applied them doesn't run
-them again, and the generators then write Swift migrations after them. The
+them again, and the generators then write Swift migrations after them. With
+`.discovered`, the plugin lists the bundled SQL first by itself. The
 reading-list example keeps its SQL history this way.
 
 ### Run against the app's configuration

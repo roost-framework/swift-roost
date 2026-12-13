@@ -136,29 +136,23 @@ with status 422. Client-supplied ownership fields are not part of the input type
 ## Evolve the schema
 
 The generators wrote SQL migrations. The app now bundles them unchanged in
-`Migrations/SQL` and lists them in `App.swift` with the Swift migrations
-written since:
+`Migrations/SQL`, and the Swift migrations written since sit beside them, each
+in a file named after its ID. The `RoostMigrations` plugin lists the SQL, then
+the Swift migrations, so `App.swift` only says:
 
 ```swift
-var migrations: MigrationRegistry? {
-    MigrationRegistry {
-        SQLMigrations(bundle: .module, directory: "SQL")
-        TrackWhenLinksAreRead()
-        IndexReadingQueues()
-        RequireWebLinks()
-    }
-}
+var migrations: MigrationRegistry? { .discovered }
 ```
 
-- [TrackWhenLinksAreRead](Sources/RoostExample/Migrations/TrackWhenLinksAreRead.swift)
+- [TrackWhenLinksAreRead](Sources/RoostExample/Migrations/1791704720_track_when_links_are_read.swift)
   adds `read_at` and backfills it inside `Reversible`, because `AlterTable`
   can't drop a column. A trigger then keeps `read_at` in step with `read`, so
   the read button, the edit form, and the JSON API agree. The details page
   shows the date.
-- [IndexReadingQueues](Sources/RoostExample/Migrations/IndexReadingQueues.swift)
+- [IndexReadingQueues](Sources/RoostExample/Migrations/1791704721_index_reading_queues.swift)
   replaces the index on `user_id` with one on `(user_id, created_at)`, which
   matches the queue's query.
-- [RequireWebLinks](Sources/RoostExample/Migrations/RequireWebLinks.swift)
+- [RequireWebLinks](Sources/RoostExample/Migrations/1791704722_require_web_links.swift)
   makes the database refuse links that aren't http or https, even when the
   context's validation is skipped.
 

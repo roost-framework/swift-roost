@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The `RoostMigrations` build plugin lists an app's migrations from its
+  `Migrations/` directory, as Rails does. Each file is named after its
+  migration's ID, and `var migrations: MigrationRegistry? { .discovered }`
+  replaces the list in App.swift. SQL bundled from `Migrations/SQL` comes
+  first. A misnamed file, or an ID that differs from its file's name, fails
+  the build on that file's line. A registry written by hand keeps working.
 - Set a replica's PostgreSQL connection cap and acquisition deadline with
   `Database.Pool`. An exhausted pool now returns HTTP 503.
 - Live subscriptions are indexed by topic and released with their instance.

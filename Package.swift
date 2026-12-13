@@ -25,6 +25,8 @@ let package = Package(
     products: [
         .library(name: "Roost", targets: ["Roost"]),
         .library(name: "RoostTest", targets: ["RoostTest"]),
+        // Lists an app's migrations from the files in Migrations/: `.discovered`.
+        .plugin(name: "RoostMigrations", targets: ["RoostMigrations"]),
     ],
     traits: [
         // No effect since roost-cli dropped `roost spectro`. Declared so apps that enable
@@ -150,6 +152,17 @@ let package = Package(
                 .product(name: "PostgresNIO", package: "postgres-nio"),
                 .product(name: "Logging", package: "swift-log"),
             ]
+        ),
+        // Foundation only, so an app that uses the plugin doesn't build Roost a second time for the host.
+        .executableTarget(name: "RoostMigrationsTool"),
+        .plugin(
+            name: "RoostMigrations",
+            capability: .buildTool(),
+            dependencies: ["RoostMigrationsTool"]
+        ),
+        .testTarget(
+            name: "RoostMigrationsToolTests",
+            dependencies: ["RoostMigrationsTool"]
         ),
         .testTarget(
             name: "RoostMacrosTests",

@@ -39,7 +39,7 @@ Each table gives a status:
 | Ecto schemas | Spectro's `@Schema` models, PostgreSQL only. | Works |
 | Changesets | `conn.permit` decodes allowed fields. The context's `changeset` returns a ``ModelChangeset`` with key-path rules and named constraints. `repo.save` reports ``ValidationErrors``. See <doc:DataAndMigrations>. | Works |
 | `Repo.transaction` | Spectro's `transaction { repo in … }`. A transaction opened inside another is a savepoint, so code that opens one runs inside `withTestDatabase`, like Ecto's sandbox. There's no `Ecto.Multi`. | Partial |
-| Ecto migrations | Swift migrations in a ``RoostApp/migrations`` registry, which `roost new` declares and the generators add to, like Ecto's. An app without a registry keeps SQL files in `Sources/Migrations/` with `-- migrate:up` and `-- migrate:down`. | Works |
+| Ecto migrations | Swift migrations in `Sources/<App>/Migrations/`, one per file named after its ID, like Ecto's `priv/repo/migrations`. The `RoostMigrations` plugin lists them as ``RoostApp/migrations``. An app without a registry keeps SQL files in `Sources/Migrations/` with `-- migrate:up` and `-- migrate:down`. | Works |
 
 ### Real time
 

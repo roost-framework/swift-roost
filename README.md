@@ -268,9 +268,10 @@ The [full tutorial](Sources/Roost/Roost.docc/BuildATodoApp.md) covers a second r
 browser tests, and migrations in more detail.
 
 Migration commands use **Spectro's migration manager**, through Roost's application
-configuration. A new app lists its migrations in a `MigrationRegistry` in
-App.swift: each is a Swift type in `Sources/<App>/Migrations/`, written with
-Spectro's migration DSL, which the generators write and add to the registry.
+configuration. Each migration is a Swift type in `Sources/<App>/Migrations/`,
+written with Spectro's migration DSL, in a file named after its ID. The
+`RoostMigrations` plugin lists them as App.swift's `MigrationRegistry`, so a
+generator only writes the file.
 An app created by roost-cli 3.4 or earlier keeps SQL files in
 `Sources/Migrations/`, with `-- migrate:up` and `-- migrate:down` sections, and
 the generators keep writing SQL for it. Spectro applies migrations
@@ -318,7 +319,7 @@ TodoApp/
 │       ├── Models/              # Spectro schemas
 │       ├── Contexts/            # Repository-backed domain operations
 │       ├── Controllers/         # HTML and JSON actions
-│       ├── Migrations/          # Swift migrations, listed in App.swift
+│       ├── Migrations/          # Swift migrations, one per file, named after their IDs
 │       ├── Routes/              # Route tables split out of App.swift
 │       ├── Plugs/               # Application middleware
 │       └── Views/               # ESW layouts and resource templates
