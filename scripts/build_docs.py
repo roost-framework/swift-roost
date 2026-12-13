@@ -3,9 +3,9 @@
 
 import argparse
 import hashlib
+import json
 import os
 from pathlib import Path
-import re
 import shlex
 import shutil
 import subprocess
@@ -20,6 +20,32 @@ MODULES = ("Roost", "RoostTest")
 def run(arguments, **kwargs):
     print("+ " + shlex.join(str(argument) for argument in arguments), flush=True)
     return subprocess.run([str(argument) for argument in arguments], check=True, **kwargs)
+
+
+def build_libraries(scratch):
+    # RoostTest depends on Roost. Extracting from these modules directly avoids
+    # including re-exported dependencies in the catalogs on Swift Build.
+    build = ["swift", "build", "--package-path", ROOT, "--scratch-path", scratch]
+    run([*build, "--target", "RoostTest"])
+    products = Path(subprocess.check_output([*build, "--show-bin-path"], text=True).strip())
+    target = json.loads(subprocess.check_output(["swift", "-print-target-info"]))["target"]["triple"]
+    flags = ["-I", products, "-target", target]
+    if sys.platform == "darwin":
+        flags.extend(["-sdk", subprocess.check_output(["xcrun", "--show-sdk-path"], text=True).strip()])
+
+    # Reuse Swift Build's Clang module maps for package dependencies, including
+    # local checkouts. The extractor already knows the SDK's own modules.
+    arch = target.split("-")[0]
+    intermediates = scratch / "out" / "Intermediates.noindex"
+    pattern = f"*.build/{products.name}/**/{arch}/RoostTest-dependencies-*.json"
+    dependencies = next(intermediates.glob(pattern), None)
+    if dependencies is None:
+        raise RuntimeError(f"Missing Swift Build dependency list for RoostTest in {intermediates}")
+    for item in json.loads(dependencies.read_text()):
+        path = item.get("clangModuleMapPath")
+        if path and ("/Sources/" in path or "/GeneratedModuleMaps/" in path):
+            flags.extend(["-Xcc", f"-fmodule-map-file={path}"])
+    return flags
 
 
 def main():
@@ -51,23 +77,7 @@ def main():
     if not docc:
         parser.error("DocC is required; select an Xcode or Swift toolchain that includes docc")
 
-    # Use SwiftPM's native builder: Swift Build on Xcode 27 also tries to extract
-    # documentation for dependency C headers, including Linux-only headers.
-    # Extract current declarations and documentation comments. A dedicated scratch
-    # path also keeps signed SwiftPM resource bundles outside synced source folders.
-    # SwiftPM 6.4 also requests the synthetic test-runner graph. Build that
-    # module first; this compiles tests but does not execute them or open a DB.
-    run(["swift", "build", "--package-path", ROOT, "--scratch-path", scratch,
-         "--build-system", "native", "--build-tests"])
-    result = run(["swift", "package", "--package-path", ROOT, "--scratch-path", scratch,
-                  "--build-system", "native",
-                  "dump-symbol-graph", "--minimum-access-level", "public",
-                  "--skip-synthesized-members", "--emit-extension-block-symbols"], stdout=subprocess.PIPE, text=True)
-    print(result.stdout, end="", flush=True)
-    match = re.search(r"^Files written to (.+)$", result.stdout, re.MULTILINE)
-    if not match:
-        raise RuntimeError("SwiftPM did not report its symbol graph output directory")
-    graphs = Path(match.group(1).strip())
+    flags = build_libraries(scratch)
     output.parent.mkdir(parents=True, exist_ok=True)
 
     # Each catalog receives only its own module's graphs. Keep conversion outputs
@@ -78,11 +88,9 @@ def main():
         for module in MODULES:
             module_graphs = workspace / module
             module_graphs.mkdir()
-            graph = graphs / f"{module}.symbols.json"
-            if not graph.is_file():
-                raise RuntimeError(f"Missing symbol graph for {module}: {graph}")
-            for source in [graph, *graphs.glob(f"{module}@*.symbols.json")]:
-                shutil.copy2(source, module_graphs / source.name)
+            run(["swift", "symbolgraph-extract", "-module-name", module, *flags,
+                 "-minimum-access-level", "public", "-skip-synthesized-members",
+                 "-emit-extension-block-symbols", "-output-dir", module_graphs])
             archive = workspace / f"{module}.doccarchive"
             command = [docc, "convert", ROOT / "Sources" / module / f"{module}.docc",
                  "--additional-symbol-graph-dir", module_graphs,

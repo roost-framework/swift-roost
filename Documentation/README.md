@@ -15,20 +15,19 @@ Spectro 4.x (from 4.2.0), and Nexus 3.x (from 3.5.1) dependencies.
 
 ## Build
 
-Use Python 3 and a Swift toolchain containing DocC with `convert` and `merge`
-support. The local build has been verified with Xcode 27.2 beta 2 (Swift 6.4).
-From the framework root:
+Use Python 3 and Swift 6.4 or later with Swift Build and a DocC toolchain
+that supports `convert` and `merge`. From the framework root:
 
 ```sh
 unset ROOST_ECOSYSTEM_PATH ROOST_ESW_PATH
 python3 scripts/build_docs.py
 ```
 
-The script builds the libraries and test modules, extracts their public symbol
-graphs (including Roost's extensions to Nexus connections), checks both catalogs,
-then merges them. **It compiles tests but does not run them or connect to a
-database.** DocC conversion uses `--analyze --warnings-as-errors`; a failed build
-keeps any previously generated archive intact.
+The script builds `Roost` and `RoostTest` without compiling the test suites.
+It runs `swift symbolgraph-extract` on each library to include Roost's extensions
+to Nexus connections while keeping re-exported dependency APIs out of the
+catalogs. DocC checks both catalogs with `--analyze --warnings-as-errors` before
+merging them. A failed build keeps any previous archive intact.
 
 The archive and SwiftPM build cache live outside the checkout by default:
 
@@ -41,12 +40,6 @@ Linux:  $XDG_CACHE_HOME/roost-documentation/<checkout-id>/
 The script prints the exact archive path and a local preview command. This
 keeps generated files out of source control and avoids signed SwiftPM resource
 bundles inside a synced source directory.
-
-SwiftPM's native build backend is selected explicitly because the Xcode 27
-Swift Build backend attempts to extract unrelated dependency C headers during
-symbol graph generation. The preliminary test build provides the synthetic
-test-runner module requested by SwiftPM 6.4. These are toolchain workarounds,
-not additional application requirements.
 
 ## Browse locally
 
