@@ -24,11 +24,12 @@ func publicPages() async throws {
 @Test("Typed auth views preserve form inputs, escaping, and optional errors")
 func authTemplateViews() async throws {
     let email = "reader\"<example>@test"
-    let token = "csrf\"<token>"
+    let sessionToken = "example-session-token"
     let error = "<Invalid input>"
     let request = HTTPRequest(method: .get, scheme: "https", authority: "example.test", path: "/")
     let conn = try await roost_csrfProtection()(Connection(request: request)
-        .assign(key: Connection.sessionKey, value: ["_csrf_token": token]))
+        .assign(key: Connection.sessionKey, value: ["_csrf_token": sessionToken]))
+    #expect(!conn.csrfToken.isEmpty)
     func rendered<V: ESWView>(_ view: V) throws -> String where V.Output == String {
         let response = try conn.render(view)
         if case .buffered(let data) = response.responseBody { return String(decoding: data, as: UTF8.self) }
@@ -39,7 +40,8 @@ func authTemplateViews() async throws {
         try rendered(LoginView(email: email, error: error)),
     ] {
         #expect(html.contains("value=\"reader&quot;&lt;example&gt;@test\""))
-        #expect(html.contains("value=\"csrf&quot;&lt;token&gt;\""))
+        #expect(html.contains("name=\"_csrf_token\" value=\"\(conn.csrfToken)\""))
+        #expect(!html.contains(sessionToken))
         #expect(html.contains("role=\"alert\">&lt;Invalid input&gt;</p>"))
         #expect(!html.contains("<%!"))
     }
