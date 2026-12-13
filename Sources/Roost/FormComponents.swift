@@ -21,7 +21,8 @@ public struct Input: ESWComponent {
         let type = field.isSensitive ? "password" : (type ?? field.inputType).lowercased()
         let presentation = FieldPresentation(field: field, id: id, hint: hint)
         guard let common = presentation.attributes(
-            class: `class`, required: required, minLength: minLength, maxLength: maxLength,
+            class: `class`, required: required,
+            minLength: minLength ?? field.minLength, maxLength: maxLength ?? field.maxLength,
             attributes: attributes
         ) else { return FieldPresentation.invalidAttributes() }
         let checkbox = type == "checkbox"
@@ -54,7 +55,8 @@ public struct Textarea: ESWComponent {
     ) -> String {
         let presentation = FieldPresentation(field: field, id: id, hint: hint)
         guard let common = presentation.attributes(
-            class: `class`, required: required, minLength: minLength, maxLength: maxLength,
+            class: `class`, required: required,
+            minLength: minLength ?? field.minLength, maxLength: maxLength ?? field.maxLength,
             attributes: attributes
         ) else { return FieldPresentation.invalidAttributes() }
         let value = field.isSensitive ? "" : field.value
@@ -63,6 +65,42 @@ public struct Textarea: ESWComponent {
             + (value.hasPrefix("\n") || value.hasPrefix("\r") ? "\n" : "")
             + ESW.escape(value) + "</textarea>"
         return presentation.render(control, label: label, labelClass: labelClass)
+    }
+}
+
+/// A labeled single-choice field. Each option pairs a submitted value with a
+/// plain-text label. The first matching value is selected. An optional prompt
+/// submits an empty string and is shown when the field has no matching value.
+public struct Select: ESWComponent {
+    public static func render(
+        field: some FormFieldRepresentable,
+        label: String,
+        options: [(value: String, label: String)],
+        prompt: String? = nil,
+        id: String? = nil,
+        `class`: String? = nil,
+        labelClass: String? = nil,
+        hint: String? = nil,
+        required: Bool? = nil,
+        attributes: [String: String] = [:]
+    ) -> String {
+        let presentation = FieldPresentation(field: field, id: id, hint: hint)
+        guard !attributes.keys.contains(where: { $0.lowercased() == "multiple" }),
+              let common = presentation.attributes(class: `class`, required: required, attributes: attributes)
+        else { return FieldPresentation.invalidAttributes() }
+
+        let value = field.isSensitive ? nil : field.value
+        let selected = prompt != nil && value == "" ? nil : options.firstIndex { $0.value == value }
+        var control = "<select" + common + ">"
+        if let prompt {
+            control += "<option value=\"\"" + ESW.attribute("selected", selected == nil)
+                + ">" + ESW.escape(prompt) + "</option>"
+        }
+        for (index, option) in options.enumerated() {
+            control += "<option" + ESW.attribute("value", option.value) + ESW.attribute("selected", index == selected)
+                + ">" + ESW.escape(option.label) + "</option>"
+        }
+        return presentation.render(control + "</select>", label: label, labelClass: labelClass)
     }
 }
 
@@ -85,7 +123,7 @@ private struct FieldPresentation {
     }
 
     func attributes(
-        `class`: String?, required: Bool?, minLength: Int?, maxLength: Int?,
+        `class`: String?, required: Bool?, minLength: Int? = nil, maxLength: Int? = nil,
         attributes: [String: String]
     ) -> String? {
         let reserved: Set<String> = [
@@ -112,8 +150,8 @@ private struct FieldPresentation {
         if !field.errors.isEmpty { describedBy.append(id + "-errors") }
         return ESW.attribute("id", id) + ESW.attribute("name", field.name)
             + ESW.attribute("class", `class`)
-            + ESW.attribute("minlength", minLength ?? field.minLength)
-            + ESW.attribute("maxlength", maxLength ?? field.maxLength)
+            + ESW.attribute("minlength", minLength)
+            + ESW.attribute("maxlength", maxLength)
             + ESW.attribute("required", required ?? field.isRequired)
             + ESW.attribute("aria-invalid", !field.errors.isEmpty)
             + (describedBy.isEmpty ? "" : ESW.attribute("aria-describedby", describedBy.joined(separator: " ")))

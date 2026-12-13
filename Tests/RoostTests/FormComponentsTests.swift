@@ -72,6 +72,34 @@ struct FormComponentsTests {
         #expect(html.contains(#"maxlength="10""#))
     }
 
+    @Test func selectRetainsTheChoiceAndSharesTheFieldPresentation() {
+        let field = FormInput(
+            name: "kind", value: "a\"&", errors: ["Invalid <kind>"], required: true, minLength: 2, maxLength: 12
+        )
+        let options = [("http", "HTTP"), ("a\"&", "<Custom>"), ("a\"&", "Duplicate")]
+        let html = #esw(#"""
+        <.select field={field} label="Kind" options={options} prompt="Choose" id="edit-kind" hint="Pick one" />
+        """#)
+        #expect(html.contains(#"<label for="edit-kind">Kind</label><select id="edit-kind" name="kind" required"#))
+        #expect(html.contains(#"aria-invalid="true" aria-describedby="edit-kind-hint edit-kind-errors""#))
+        #expect(html.contains(#"<option value="">Choose</option>"#))
+        #expect(html.contains(#"<option value="a&quot;&amp;" selected>&lt;Custom&gt;</option>"#))
+        #expect(html.contains(#"<option value="a&quot;&amp;">Duplicate</option>"#))
+        #expect(!html.contains("maxlength") && !html.contains("minlength"))
+        #expect(html.contains(#"role="alert""#) && html.contains("Invalid &lt;kind&gt;"))
+    }
+
+    @Test func liveSelectUsesThePromptForAnUnknownValue() {
+        let field = FormInput(name: "kind", value: "unknown")
+        let options = [("http", "HTTP")]
+        let prompt = "Choose <one>"
+        let live = #live(#"<.select field={field} label="Kind" options={options} prompt={prompt} />"#)
+        #expect(live.html.contains(#"<option value="" selected>Choose &lt;one&gt;</option>"#))
+        #expect(!live.html.contains("unknown"))
+        let invalid = Select.render(field: field, label: "Kind", options: options, attributes: ["MULTIPLE": "true"])
+        #expect(!invalid.contains("<select"))
+    }
+
     @Test func customIDsDescriptionsAndEscapingWorkTogether() {
         let field = FormInput(name: "person[title]", value: "x")
         let html = Input.render(

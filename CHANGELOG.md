@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `<.select>` renders a single choice in ESW and live templates. It shares
+  field values, labels, hints, and validation errors with the other controls.
 - Generated resources return validation errors as JSON with status 422 for
   requests that send or prefer JSON. HTML forms keep their submitted values.
 - Decode partial HTML or JSON edits with `conn.permit(Bookmark.editable.partial)`.

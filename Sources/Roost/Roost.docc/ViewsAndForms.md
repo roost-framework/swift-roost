@@ -132,7 +132,7 @@ receive the same ``ValidationErrors`` as JSON.
 
 ### Render fields without repeating their plumbing
 
-``Input`` and ``Textarea`` render a label, the control, an optional hint, and
+``Input``, ``Textarea``, and ``Select`` render a label, the control, an optional hint, and
 validation errors. Use ``FormValues`` to keep submitted text and errors together:
 
 ```html
@@ -148,6 +148,15 @@ validation errors. Use ``FormValues`` to keep submitted text and errors together
 
 An input with `type="file"` makes the form send `multipart/form-data`; see
 <doc:UploadingFiles>.
+
+For a single choice, pair each submitted value with its visible label.
+The field's value selects the matching option, including after a validation
+error. The optional prompt submits an empty string.
+
+```html
+<% let kinds = [(value: "http", label: "HTTP check"), (value: "heartbeat", label: "Heartbeat")] %>
+<.select field={form["kind"]} label="Kind" options={kinds} prompt="Choose a check" required={true} />
+```
 
 A string names a field the compiler doesn't check, so a misspelled or renamed
 field shows an empty input. Name a model's field by key path instead, with the

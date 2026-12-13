@@ -74,6 +74,9 @@ for the current implementation boundaries.
 - ``Upload``
 - ``Form``
 - ``FormValues``
+- ``Input``
+- ``Textarea``
+- ``Select``
 - ``ViewRenderingError``
 - ``Flash``
 - ``FlashLevel``
