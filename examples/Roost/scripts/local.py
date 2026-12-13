@@ -59,13 +59,15 @@ def main(mode):
         if not exists:
             run(["createdb", env["DB_NAME"]], env)
             created = True
-        run(["swift", "build", "--product", "RoostExample"], env)
-        binary_dir = run(["swift", "build", "--show-bin-path"], env, capture=True).strip().splitlines()[-1]
-        run([Path(binary_dir) / "RoostExample", "migrate", "up"], env)
         if mode == "test":
+            run(["swift", "build", "--product", "RoostExample"], env)
+            binary_dir = run(["swift", "build", "--show-bin-path"], env, capture=True).strip().splitlines()[-1]
+            run([Path(binary_dir) / "RoostExample", "migrate", "up"], env)
             run(["swift", "test"], env)
             print("Roost tests passed; the owned test database will now be removed.", flush=True)
         else:
+            # Let the server reuse the build recorded by the migration command.
+            run(["roost", "migrate", "up", "--format", "text"], env)
             print(f"\nRoost → http://127.0.0.1:{env['ROOST_PORT']}", flush=True)
             if env["ROOST_DEMO"] == "1":
                 print("Demo login: reader@roost.test / Read-with-Roost-2026", flush=True)

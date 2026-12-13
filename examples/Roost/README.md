@@ -29,9 +29,11 @@ Password  Read-with-Roost-2026
 
 You can also create your own account. It starts with an empty reading queue.
 
-The helper creates `roost_dev` if needed, builds the app, applies migrations,
-and starts Roost's development server. Swift and ESW edits trigger a rebuild
-and restart; refresh the browser once the rebuild completes. Ctrl-C stops it.
+The helper creates `roost_dev` if needed, runs `roost migrate up`, then starts
+`roost server`. With published dependencies, the development CLI can reuse
+the migration build. With a local framework checkout, it asks SwiftPM to check
+for changes in that checkout too. Swift and ESW edits rebuild the app and
+reload the browser. Ctrl-C stops the server.
 Your development data remains available for the next run.
 
 Prerequisites: Swift 6.3+, Python 3, a local PostgreSQL server, and `psql`,
@@ -41,7 +43,7 @@ The live frontend requires **Roost 2.3.0 or later**, with **ESW from 1.9.0**.
 Use `ROOST_FRAMEWORK_PATH=../..` to develop against the containing checkout.
 Companion packages still resolve from their published versions by default.
 
-The helper builds the CLI from the containing release checkout. The application
+The helper uses the `roost` CLI on your `PATH`. The application
 itself downloads the framework through SwiftPM, including when opened in an
 editor. Contributors can explicitly select a framework checkout with
 `ROOST_FRAMEWORK_PATH`, all companion sources with `ROOST_ECOSYSTEM_PATH`, or
