@@ -588,6 +588,10 @@ against PostgreSQL and Valkey, the example app with its browser tests, and the
 generated-app acceptance check from a roost-cli checkout beside this one. Include
 the relevant companion repository revisions when reporting integration results.
 
+The [Linux production checks](scripts/production/README.md) run two release
+processes against PostgreSQL and Valkey. They measure live session memory and
+exercise reconnects, pool exhaustion, replica replacement and SIGTERM.
+
 Start with the [Todo tutorial](Sources/Roost/Roost.docc/BuildATodoApp.md) or
 [session lifecycle](guides/server-side-sessions.md). The [specs](specs/README.md)
 describe design work; check the implementation and tests for current behavior.
