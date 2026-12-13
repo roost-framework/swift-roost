@@ -24,11 +24,13 @@ public actor MemorySessionStore: SessionStore {
         String: (data: [String: any Sendable], expiresAt: ContinuousClock.Instant?)
     ] = [:]
     private let cleanupInterval: Duration
+    private var nextCleanup: ContinuousClock.Instant
 
     /// Creates a new in-memory session store.
-    /// - Parameter cleanupInterval: How often expired sessions are purged. Defaults to 60 seconds.
+    /// - Parameter cleanupInterval: Minimum interval between sweeps on writes. Defaults to 60 seconds.
     public init(cleanupInterval: Duration = .seconds(60)) {
         self.cleanupInterval = cleanupInterval
+        self.nextCleanup = .now + cleanupInterval
     }
 
     public func get(_ id: String) async throws -> [String: any Sendable]? {
@@ -45,6 +47,7 @@ public actor MemorySessionStore: SessionStore {
         data: [String: any Sendable],
         ttl: Duration?
     ) async throws {
+        if ContinuousClock.now >= nextCleanup { cleanup() }
         let expiresAt: ContinuousClock.Instant? = ttl.map { ContinuousClock.now.advanced(by: $0) }
         sessions[id] = (data: data, expiresAt: expiresAt)
     }
@@ -53,9 +56,10 @@ public actor MemorySessionStore: SessionStore {
         sessions.removeValue(forKey: id)
     }
 
-    /// Removes all expired sessions. Call periodically in production.
+    /// Removes expired sessions immediately, even when there have been no writes.
     public func cleanup() {
         let now = ContinuousClock.now
+        nextCleanup = now + cleanupInterval
         sessions = sessions.filter { _, entry in
             if let expiresAt = entry.expiresAt, now >= expiresAt {
                 return false

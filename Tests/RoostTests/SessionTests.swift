@@ -24,6 +24,21 @@ private func sessionSetCookieHeaders(_ conn: Connection) -> [String] {
 
 @Suite("Sessions")
 struct SessionTests {
+    @Test func writesSweepExpiredSessionsEvenWhenTheOwnerNeverReturns() async throws {
+        final class Marker: Sendable {}
+        let store = MemorySessionStore(cleanupInterval: .zero)
+        weak var retained: Marker?
+        do {
+            let value = Marker()
+            retained = value
+            try await store.set("old", data: ["value": value], ttl: .zero)
+        }
+        #expect(retained != nil)
+        try await store.set("new", data: [:], ttl: nil)
+        #expect(retained == nil)
+        #expect(try await store.get("new") != nil)
+    }
+
 
     @Test("new connection gets a session ID cookie")
     func newConnectionGetsCookie() async throws {
