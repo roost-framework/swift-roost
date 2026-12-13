@@ -588,19 +588,10 @@ The filter limits which tests run. SwiftPM still builds the test targets.
 Add `--skip-build` only when rerunning the same binary without source
 or configuration changes.
 
-On Swift 6.4, if planning takes most of an incremental build, try the older
-native engine in a separate directory. Compare a few edits after the first
-build, which compiles the dependencies again. Keep the environment stable
-between runs. Even an unrelated variable that changes on each invocation
-can make SwiftPM plan the build again.
-
-```sh
-swift build --build-system native --scratch-path .build/roost-native
-swift test --build-system native --scratch-path .build/roost-native --filter ControllerTests/restRoutes
-```
-
-SwiftPM has deprecated `native`. Omit both options to return to the default
-engine and its existing cache. Use the default for release checks.
+For local development, use Swift 6.4 or later with SwiftPM's default
+Swift Build engine. Keep the same build directory and environment between
+edits. Even an unrelated variable that changes on each invocation can make
+SwiftPM plan the build again.
 
 Keep changes grounded in a runnable workflow. Before pushing a framework or
 generator change, commit it and run `python3 scripts/check_local.py`, which runs
