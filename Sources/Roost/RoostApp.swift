@@ -271,7 +271,7 @@ extension RoostApp {
         let adapter = NexusHummingbirdAdapter(plug: pipeline.plug, maxRequestBodySize: app.maxRequestBodySize)
         let sockets = roost_channelSockets(
             app, spectro: spectro, store: store.store, channels: channelRegistry, jobs: jobQueueAdapter,
-            pubSub: pipeline.pubSub
+            pubSub: pipeline.pubSub, admission: pipeline.admission
         )
         // Services stop in reverse order, after the server stops accepting requests:
         // the job workers finish before the PubSub and store connections close.
@@ -286,8 +286,8 @@ extension RoostApp {
 
         do {
             let group = ServiceGroup(configuration: .init(
-                // The live pages stop after the app's services, before the server drains.
-                services: [server, pipeline.live] + app.services,
+                // Close admission, stop app services and live pages, then drain the server.
+                services: [server, pipeline.live] + app.services + [pipeline.admission],
                 gracefulShutdownSignals: [.sigterm, .sigint],
                 logger: server.logger
             ))

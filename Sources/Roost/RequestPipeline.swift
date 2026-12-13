@@ -1,6 +1,20 @@
 import Nexus
 import NexusRouter
 import Spectro
+import ServiceLifecycle
+import Synchronization
+
+/// Runs last in the group so it stops admitting work before app services shut down.
+/// Requests that already passed this check can finish on the server's normal drain.
+package final class RequestAdmission: Service {
+    private let accepting = Mutex(true)
+    var isOpen: Bool { accepting.withLock { $0 } }
+
+    package func run() async throws {
+        defer { accepting.withLock { $0 = false } }
+        try await gracefulShutdown()
+    }
+}
 
 /// The app's request handler, and what it was built from.
 package struct RoostPipeline: Sendable {
@@ -12,6 +26,7 @@ package struct RoostPipeline: Sendable {
     package let pubSub: any RoostPubSub
     /// The live pages the routes serve. Run it, or shut it down, with the pipeline.
     package let live: LiveRegistry
+    package let admission: RequestAdmission
 }
 
 /// Compose the application identically for HTTP serving and in-process requests.
@@ -36,8 +51,14 @@ package func roost_applicationPipeline<App: RoostApp>(
     ) + [{ conn in try await router(conn) }]
     let handle = roost_liveReload(roost_requestPipeline(plugs, customErrorPage: app.customErrorPage))
     // `KeyValueSessionStore()` has no connection, wherever it's installed, so it reads the store from the task.
-    let plug: Plug = { conn in try await RequestKeyValueStore.$current.withValue(store) { try await handle(conn) } }
-    return RoostPipeline(plug: plug, routes: routes, pubSub: pubSub, live: live)
+    let admission = RequestAdmission()
+    let plug: Plug = { conn in
+        guard admission.isOpen else {
+            return conn.respond(status: .serviceUnavailable).putRespHeader(.cacheControl, "no-store")
+        }
+        return try await RequestKeyValueStore.$current.withValue(store) { try await handle(conn) }
+    }
+    return RoostPipeline(plug: plug, routes: routes, pubSub: pubSub, live: live, admission: admission)
 }
 
 /// `routes` in the order the router should try them: where two patterns first
@@ -67,7 +88,8 @@ package func roost_channelSockets<App: RoostApp>(
     store: any KeyValueStore,
     channels: ChannelRegistry,
     jobs: (any RoostJobQueue)?,
-    pubSub: (any RoostPubSub)?
+    pubSub: (any RoostPubSub)?,
+    admission: RequestAdmission? = nil
 ) -> ChannelSocketServer? {
     guard !channels.router.routes.isEmpty else { return nil }
     // No mailer: `conn.mailer` falls back to `Mailer.delivery`, which `main()` sets to the app's.
@@ -77,6 +99,7 @@ package func roost_channelSockets<App: RoostApp>(
     // `RoostApp` isn't `Sendable`, but its requirements read configuration, as `main()` does from every task.
     nonisolated(unsafe) let app: any RoostApp = app
     return ChannelSocketServer(path: channels.router.path + "/websocket", registry: channels) { conn in
+        guard admission?.isOpen != false else { throw ChannelError.unauthorized("Server shutting down") }
         let conn = try await RequestKeyValueStore.$current.withValue(store) { try await handle(conn) }
         guard !conn.isHalted else { throw ChannelError.unauthorized("A plug halted the socket's request") }
         return try await app.authenticateSocket(conn)
