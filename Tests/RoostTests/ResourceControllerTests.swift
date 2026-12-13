@@ -467,6 +467,22 @@ struct ResourceControllerTests {
         #expect(edit.text == "[Edit Widget] [] edit \(id) name= errors=can't be blank")
     }
 
+    @Test func resourceErrorsUseTheRequestedFormatAndCheckAccessBeforeResponding() async throws {
+        let app = try await TestApp(ResourceApp.self)
+        let create = try await app.post("/widgets", json: ["name": ""])
+        let form = try await app.post("/widgets", form: ["name": ""], headers: ["Accept": "application/json"])
+        let valid = try await app.post("/widgets", form: ["name": "Sprocket"])
+        let location = try #require(valid.header("Location"))
+        let update = try await app.put(location, json: ["name": ""])
+        for response in [create, form, update] {
+            #expect(response.status == .unprocessableContent)
+            let errors = try response.decode(as: ValidationErrors.self)
+            #expect(errors.fieldErrors == ["name": ["can't be blank"]])
+        }
+        let missing = try await app.put("/widgets/\(UUID())", json: ["other": "ignored"])
+        #expect(missing.status == .notFound)
+    }
+
     @Test("Redirects stay on the site when the request path has empty segments")
     func redirectsStayOnSite() async throws {
         let app = try await TestApp(ResourceApp.self)

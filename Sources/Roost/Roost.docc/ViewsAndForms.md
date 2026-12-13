@@ -125,10 +125,10 @@ nonoptional Boolean decodes to `false`; an optional empty value can decode to
 `nil`. Decoding failures throw ``ValidationErrors``. Fields the input type
 doesn't declare, or a ``Permitted`` list leaves out, are ignored.
 
-The generated resource catches those errors and renders the form again with
-the submitted values, field errors, and status `.unprocessableContent` (422).
-Its context validates the input as well, so JSON and HTML callers follow the
-same rules.
+The generated resource responds with `.unprocessableContent` (422) for
+validation errors. Browsers see the form again with the submitted values and
+field errors. Clients sending JSON or requesting it through the `Accept` header
+receive the same ``ValidationErrors`` as JSON.
 
 ### Render fields without repeating their plumbing
 

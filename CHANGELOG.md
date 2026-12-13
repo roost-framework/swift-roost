@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Generated resources return validation errors as JSON with status 422 for
+  requests that send or prefer JSON. HTML forms keep their submitted values.
 - Decode partial HTML or JSON edits with `conn.permit(Bookmark.editable.partial)`.
   Omitted fields keep their values. Send `false` explicitly to uncheck a Boolean
   in a partial edit.

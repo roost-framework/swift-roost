@@ -124,6 +124,10 @@ func roost_errorResponse(
     ).halted()
 }
 
+extension Connection {
+    var roost_wantsJSONErrors: Bool { isJSONRequest || !prefersHTML }
+}
+
 // MARK: - Private
 
 /// An uncaught ``ValidationErrors`` is invalid input, so 422, never a 500. A
@@ -136,7 +140,7 @@ private func validationErrorResponse(
     conn: Connection,
     customErrorPage: ErrorPageRenderer?
 ) -> Connection {
-    if conn.isJSONRequest || !conn.prefersHTML,
+    if conn.roost_wantsJSONErrors,
        let response = try? conn.json(status: .unprocessableContent, value: errors) {
         return response.halted()
     }

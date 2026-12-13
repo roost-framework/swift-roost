@@ -56,9 +56,10 @@ public macro Controller() = #externalMacro(module: "RoostMacros", type: "Control
 /// | `update` | Updates the record from the permitted fields, then redirects to it                     |
 /// | `delete` | Deletes the record, then redirects to the list                                         |
 ///
-/// When `create` or `update` throws ``ValidationErrors``, the action renders
-/// the new or edit view again, with what the request submitted and the
-/// errors, as a 422. Redirects are built from the request's path, so the
+/// When `create` or `update` throws ``ValidationErrors``, the response is a 422.
+/// Clients sending or requesting JSON receive the errors as JSON. Browsers
+/// see the submitted values and errors in the new or edit view.
+/// Redirects are built from the request's path, so the
 /// controller works under any scope. The flash after each write comes from
 /// ``ResourceController/flash``, and a page's title from a view that conforms
 /// to ``TitledView``.
@@ -296,6 +297,7 @@ extension ResourceController {
             return conn.putFlash(.info, flash.created).redirect(to: path(segments(conn) + segment(record[keyPath: id])))
         } catch {
             guard let errors = ValidationErrors(writeError: error) else { throw error }
+            if conn.roost_wantsJSONErrors { throw errors }
             return try render(conn, view(conn.bodyParams, errors), title: title, status: .unprocessableContent)
         }
     }
@@ -326,6 +328,7 @@ extension ResourceController {
             guard let errors = ValidationErrors(writeError: error) else { throw error }
             // Loading the record keeps another owner's record a 404 when the update is invalid.
             let record = try await context.get(id)
+            if conn.roost_wantsJSONErrors { throw errors }
             return try render(conn, view(record, conn.bodyParams, errors), title: title, status: .unprocessableContent)
         }
     }
