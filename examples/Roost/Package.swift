@@ -12,7 +12,7 @@ let frameworkPath = ProcessInfo.processInfo.environment["ROOST_FRAMEWORK_PATH"]
     }
 let frameworkDependency: Package.Dependency = frameworkPath.map {
     .package(name: "swift-roost", path: $0)
-} ?? .package(url: "https://github.com/roost-framework/swift-roost", from: "4.0.0")
+} ?? .package(url: "https://github.com/roost-framework/swift-roost", from: "4.1.0")
 let eswPath = ProcessInfo.processInfo.environment["ROOST_ESW_PATH"]
     ?? ecosystem.map { "\($0)/esw" }
 let eswDependency: Package.Dependency = eswPath.map {

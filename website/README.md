@@ -76,7 +76,7 @@ For a custom domain, update the canonical URL, social metadata, sitemap,
 - `playground/examples.mjs` defines the Swift samples and validates supported edits;
   `playground/app.mjs` manages the editor and safe DOM previews. The focused Node
   tests cover the boundary between editable values and fixed program structure.
-- Keep the release link and install command aligned with Roost 4.0.0 and CLI 3.10.0.
+- Keep the release link and install command aligned with Roost 4.1.0 and CLI 3.11.0.
   The status link opens the DocC article. The separate local Playground
   has its own setup and release status.
 - Manrope and IBM Plex Mono are self-hosted from the [Google Fonts source repository](https://github.com/google/fonts).

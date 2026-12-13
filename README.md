@@ -57,11 +57,12 @@ struct PageController: Controller {
 }
 ```
 
-**Roost 4.0.0** uses one model changeset for live previews, HTML forms
-and JSON writes. Scoped writes check ownership in PostgreSQL. roost-cli 3.10.0
-generates the context, its tests and editable ESW components.
+**Roost 4.1.0** lists an app's migrations from its `Migrations/` directory,
+as Rails does: a generator writes the file, and the `RoostMigrations` plugin
+registers it. Replicas cap their PostgreSQL connections and drain requests on
+shutdown. roost-cli 3.11.0 generates apps that use the plugin.
 
-Roost now re-exports Nexus 3. Review the [upgrade notes](CHANGELOG.md#upgrade)
+Roost now re-exports Nexus 3. Review the [Roost 4 upgrade notes](https://github.com/roost-framework/swift-roost/releases/tag/4.0.0)
 before moving an existing app to this major version. Moving from
 Peregrine? Follow the [upgrade guide](guides/renaming-to-roost.md).
 [See what is implemented and what remains.](Sources/Roost/Roost.docc/ProjectStatus.md)
@@ -184,10 +185,10 @@ swift build -c release --product roost
 
 Then copy `.build/release/roost` to a directory on your `PATH`.
 
-Generated apps download Roost 4.0.0, Spectro 4.x (from 4.2.0), Nexus 3.x (from 3.5.1),
+Generated apps download Roost 4.1.0, Spectro 4.x (from 4.2.0), Nexus 3.x (from 3.5.1),
 and ESW 1.x (from 1.16.0) through SwiftPM. No companion source checkouts or dependency overrides are needed.
 For an existing app, change the `swift-roost` requirement in `Package.swift`
-to `from: "4.0.0"` before running `swift package update`. Projects pinned to
+to `from: "4.1.0"` before running `swift package update`. Projects pinned to
 Roost 3.x keep the previous validation templates.
 
 From Roost 2.3, the `Valkey` trait lets the app's key-value store and sessions
@@ -538,7 +539,7 @@ does not apply migrations.
 runtime, installs zlib, and includes public assets, the executable's resource
 bundles, and `Sources/Migrations/` for an app without a registry. Supply the
 `DB_*` variables to the container. Generated Dockerfiles resolve published
-dependencies, including Roost 4.0.0; no framework source checkout is required
+dependencies, including Roost 4.1.0; no framework source checkout is required
 in the container build context.
 
 ## Troubleshooting

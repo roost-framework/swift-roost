@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 4.1.0 — 2026-12-13
+
+Roost 4.1 lists an app's migrations from its `Migrations/` directory, caps
+each replica's PostgreSQL connections, and drains requests on shutdown.
+roost-cli 3.11.0 generates apps on this release.
 
 - The `RoostMigrations` build plugin lists an app's migrations from its
   `Migrations/` directory, as Rails does. Each file is named after its
@@ -27,6 +31,19 @@
   Existing `ResourceContext` types continue to work. Use `HTTPError` in web
   code and `RoostChannel` and `RoostChannelError` alongside SwiftNIO.
 - RoostTest collects SSE from producers and streams, including split frames.
+
+### Upgrade
+
+- Change the `swift-roost` dependency in `Package.swift` to `from: "4.1.0"`
+  and run `swift package update`.
+- To let the directory list the migrations, rename each file in
+  `Sources/<App>/Migrations/` after its migration's `id`, add
+  `.plugin(name: "RoostMigrations", package: "swift-roost")` to the app
+  target's `plugins`, and replace the registry with
+  `var migrations: MigrationRegistry? { .discovered }`. The build names any
+  file left to rename.
+- A live page now selects its topics when the browser connects. Check access
+  to the initial HTML in `mount` or in the route's `authorize` closure.
 
 ## 4.0.0 — 2026-12-13
 

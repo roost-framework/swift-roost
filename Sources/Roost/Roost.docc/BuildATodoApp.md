@@ -218,7 +218,7 @@ finds any SQL it bundles, and sets the runtime working directory. See the offici
 
 ### Verify the generated release
 
-From a roost-cli 3.10.0 checkout, start a local PostgreSQL server and put its
+From a roost-cli 3.11.0 checkout, start a local PostgreSQL server and put its
 client tools on your path. Check the published packages with this command.
 
 ```sh
