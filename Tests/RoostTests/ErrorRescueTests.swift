@@ -114,14 +114,19 @@ struct ErrorRescueTests {
         }
     }
 
-    @Test("Spectro's notFound is a 404, and its other errors stay a 500")
+    @Test("Spectro returns 404 for missing records, 503 for pool exhaustion and 500 for broken queries")
     func spectroNotFoundIsA404() async throws {
         let missing = roost_rescueErrors { _ in throw SpectroError.notFound(schema: "donuts", id: "7") }
         let result = try await missing(makeConn(accept: "application/json"))
         #expect(result.response.status == .notFound)
         #expect(result.isHalted)
 
-        let broken = roost_rescueErrors { _ in throw SpectroError.connectionPoolExhausted }
+        let busy = roost_rescueErrors { _ in throw SpectroError.connectionPoolExhausted }
+        let unavailable = try await busy(makeConn(accept: "application/json"))
+        #expect(unavailable.response.status == .serviceUnavailable)
+        #expect(unavailable.isHalted)
+
+        let broken = roost_rescueErrors { _ in throw SpectroError.invalidQuery("bad query") }
         #expect(try await broken(makeConn(accept: "application/json")).response.status == .internalServerError)
     }
 

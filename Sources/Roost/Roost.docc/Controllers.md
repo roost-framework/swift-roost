@@ -116,7 +116,8 @@ struct RecipeController {
 
 Both the default REST actions and `try await context` use this factory.
 A job can create the same context from its own repository and owner ID.
-Roost maps `SpectroError.notFound` to 404. Use ``HTTPError`` for failures
+Roost maps `SpectroError.notFound` to 404 and
+`SpectroError.connectionPoolExhausted` to 503. Use ``HTTPError`` for failures
 that originate in the controller.
 
 `create` and `update` decode the context's ``ResourceOperations/permitted``
