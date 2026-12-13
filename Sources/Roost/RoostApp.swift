@@ -200,7 +200,7 @@ extension RoostApp {
                 let status = try await app.runMigrationCommand(arguments)
                 if status != 0 { exit(status) }
             } catch {
-                FileHandle.standardError.write(Data("Error: \(Self.postgresMessage(error))\n".utf8))
+                FileHandle.standardError.write(Data("Error: \(roost_postgresMessageWithHint(error))\n".utf8))
                 exit(1)
             }
             return

@@ -31,7 +31,7 @@ extension TestApp {
 
 /// A cookie-preserving, in-process browser. Redirects are deliberately returned
 /// so tests can assert them and follow them explicitly.
-public actor TestBrowser<App: RoostApp> {
+public actor TestBrowser<App> {
     private let app: TestApp<App>
     private var cookies: [String: String] = [:]
     /// Session values the next request stores, from ``signIn(token:)``.

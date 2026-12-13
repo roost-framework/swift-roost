@@ -41,7 +41,7 @@ extension RoostApp {
                 try await Self.seedDatabase(config, required: false)
             }
         } catch {
-            return Self.databaseCommandFailure("\(config.hostname):\(config.port): \(Self.postgresMessage(error))")
+            return Self.databaseCommandFailure("\(config.hostname):\(config.port): \(roost_postgresMessageWithHint(error))")
         }
         return 0
     }
@@ -104,17 +104,16 @@ extension RoostApp {
         await client.shutdown()
     }
 
-    /// PostgreSQL's own message, which `PSQLError`'s description withholds, followed by
-    /// what to change when Roost knows it.
-    package static func postgresMessage(_ error: any Error) -> String {
-        let message = roost_postgresMessage(error)
-        return roost_encryptionHint(for: error).map { "\(message). \($0)" } ?? message
-    }
-
     private static func databaseCommandFailure(_ message: String, status: Int32 = 1) -> Int32 {
         FileHandle.standardError.write(Data("Error: \(message)\n".utf8))
         return status
     }
+}
+
+/// PostgreSQL's own message followed by what to change when Roost knows it.
+package func roost_postgresMessageWithHint(_ error: any Error) -> String {
+    let message = roost_postgresMessage(error)
+    return roost_encryptionHint(for: error).map { "\(message). \($0)" } ?? message
 }
 
 /// PostgreSQL's own message, which `PSQLError`'s description withholds.

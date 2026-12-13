@@ -57,7 +57,7 @@ private enum SharedChannelRegistry {
 ///     await app.shutdown()
 /// }
 /// ```
-public struct TestApp<App: RoostApp>: Sendable {
+public struct TestApp<App>: Sendable {
 
     /// The app's full pipeline, as `main()` serves it.
     let plug: Plug
@@ -124,7 +124,10 @@ public struct TestApp<App: RoostApp>: Sendable {
     ///   - runJobsInline: When `true` (default), jobs execute synchronously inside `push()`. Set to `false` to inspect the queue without executing.
     ///   - repository: A caller-owned repository, usually from `withTestDatabase`. Skips creating a database client: requests get it from `conn.repo()` and jobs from `context.repo()`, and `JobContext.spectro` is `nil`.
     ///   - store: The store behind `conn.store`. Defaults to a new `MemoryKeyValueStore`.
-    public init(_ type: App.Type, database: Database?? = nil, assigns: SocketAssigns = [:], runJobsInline: Bool = true, repository: (any Repo)? = nil, store: (any KeyValueStore)? = nil) async throws {
+    public init(
+        _ type: App.Type, database: Database?? = nil, assigns: SocketAssigns = [:],
+        runJobsInline: Bool = true, repository: (any Repo)? = nil, store: (any KeyValueStore)? = nil
+    ) async throws where App: RoostApp {
         self = try await Roost.$environmentOverride.withValue(.test) {
             let app = App()
             app.configure(for: .test)
@@ -133,8 +136,10 @@ public struct TestApp<App: RoostApp>: Sendable {
         }
     }
 
-    private init(configured app: App, database: Database??, assigns: SocketAssigns, runJobsInline: Bool,
-                 repository: (any Repo)?, store: (any KeyValueStore)?) async throws {
+    private init(
+        configured app: App, database: Database??, assigns: SocketAssigns, runJobsInline: Bool,
+        repository: (any Repo)?, store: (any KeyValueStore)?
+    ) async throws where App: RoostApp {
         // PubSub setup (call once to get a stable shared instance)
         let pubSubAdapter = app.pubSub
 

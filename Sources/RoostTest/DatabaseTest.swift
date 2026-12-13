@@ -72,7 +72,7 @@ public func withTestDatabase<App: RoostApp>(
         do {
             try await roost_applyPendingMigrations(to: database, registry: registry)
         } catch {
-            throw TestMigrationFailed(database: database.database, message: App.postgresMessage(error))
+            throw TestMigrationFailed(database: database.database, message: roost_postgresMessageWithHint(error))
         }
     }
     let client = try SpectroClient(configuration: database.spectroConfiguration())
