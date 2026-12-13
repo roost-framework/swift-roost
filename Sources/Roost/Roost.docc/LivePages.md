@@ -37,10 +37,11 @@ struct CounterApp: RoostApp {
 
 `handleEvent(_:state:conn:)` is optional: a page the browser only displays
 leaves it out, and an event it receives fails with `LiveError.invalidEvent`.
-Don't define `handleEvent(_:state:)`, without `conn`. It's ESW's method,
-through which Roost passes events to `handleEvent(_:state:conn:)` and
-broadcasts to `handleInfo(_:state:conn:)`: a page's own replaces it, and the
-page stops receiving broadcasts.
+Use the overload with `conn` for browser events. The live route sends
+broadcasts directly to `handleInfo(_:state:conn:)`, even when the page
+implements ESW's shorter event handler. During the initial render,
+`LiveError.unauthorized` produces HTTP 403 and `LiveError.notFound` produces
+404. Check access in `mount` or `authorize` before returning private HTML.
 
 ``live(_:_:title:capacity:lifetime:authorize:)`` returns three routes: the page
 at its path, and the page's stream and events under `path/_live/`. The page
@@ -146,7 +147,22 @@ struct BookmarksContext {
 }
 ```
 
-`topics` runs when the page is rendered, with that request. `handleInfo` receives
+The synchronous method above still runs for the initial HTML request, so
+a thrown error can prevent rendering. Roost selects subscriptions again
+after the first connected mount, before `handleParams`. By default it
+calls the synchronous method with the stream request.
+For a topic chosen by an organization membership loaded in `mount`, store
+its ID in `State` and implement this method instead.
+
+```swift
+func topics(_ conn: Connection, context: LiveContext, state: State) async throws -> [String] {
+    ["organization:\(state.organizationID):bookmarks"]
+}
+```
+
+This method can also await a repository query. Use an authorized ID from
+the mounted state. Reconnecting to an existing session reuses its topics.
+Invalidate the session if membership changes. `handleInfo` receives
 the request of the page's open stream, with its repository and authenticated
 scope, and the page's new render streams to its browser. A browser can't send a
 message: the event that carries one is rejected when it comes from a browser.
@@ -240,6 +256,11 @@ focus and window bindings, `esw-throttle`, `esw-disable-with` and JavaScript
 hooks are also available; see ESW's browser integration guide. Live file
 uploads are not implemented, and moving to another live page loads it.
 
+For live forms, `roost gen live` sets `esw-debounce="300"` on the form.
+During `validate`, show a field error only if `event.isUsed(field)` is true.
+Keep the full changeset for validation. On `save`, run validation again and
+show every error, including the fields the user skipped.
+
 Every live page loads ESW's client, from the app's bundled copy, at one path:
 `/_live/assets/esw-live.js`. The app serves it once it declares a live page,
 to every visitor, as Phoenix serves `phoenix_live_view.js`: no scope plug or
@@ -257,6 +278,64 @@ registerHooks({
   },
 });
 ```
+
+### Load Chart.js in a hook
+
+To try a pinned ES module in `Public/js/hooks.js`, add
+`import Chart from "https://cdn.jsdelivr.net/npm/chart.js@4.5.0/auto/+esm"`.
+To serve the chart without a network request to the CDN, copy the complete
+browser bundle, including its dependencies, into the app's public directory.
+
+```sh
+npm install --prefix assets --save-exact chart.js@4.5.0
+mkdir -p Public/vendor
+cp assets/node_modules/chart.js/dist/chart.umd.js Public/vendor/chart.js
+```
+
+Commit the lockfile. Either commit the vendor file too or recreate it using
+`npm ci --prefix assets` and the copy step before packaging `Public/`. Load
+the local bundle before the module in `layout.esw`.
+
+```html
+<script src="/vendor/chart.js"></script>
+<script type="module" src="/js/hooks.js"></script>
+```
+
+The local build exposes `window.Chart`. Put a `<canvas esw-ignore></canvas>`
+inside a stable element with `id="latency"`, `esw-hook="Chart"` and a
+`data-points` attribute containing a JSON array of numbers. Use the same
+shared ESW client as the rest of the app.
+
+```javascript
+import { registerHooks } from "/_live/assets/esw-live.js"
+const Chart = window.Chart
+function series(el) {
+  const values = JSON.parse(el.dataset.points)
+  return { labels: values.map((_, i) => i + 1), datasets: [{ label: "ms", data: values }] }
+}
+registerHooks({
+  Chart: {
+    mounted() {
+      this.chart = new Chart(this.el.querySelector("canvas"), { type: "line", data: series(this.el) })
+    },
+    updated() {
+      this.chart.data = series(this.el)
+      this.chart.update()
+    },
+    destroyed() { this.chart.destroy() }
+  }
+})
+```
+
+### Diagnose a reconnecting stream
+
+Check the Network panel for one open `/_live/…/stream` per instance. A series
+of 200 responses with the same instance and `Last-Event-ID` indicates
+reconnection. A short time to headers says little about the lifetime of a
+stream. Compare a clean browser profile with the affected profile and check
+extensions and content blockers individually. Compare the direct server with
+the proxy. A RoostTest producer test can isolate delivery inside the app,
+but it cannot reproduce a browser closing a network connection.
 
 The client exposes `data-esw-state` and `aria-busy` on the live root. Listen on
 that root for `esw:status`, `esw:update`, and `esw:error` to present loading,

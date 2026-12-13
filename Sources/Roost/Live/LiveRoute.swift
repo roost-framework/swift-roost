@@ -9,9 +9,8 @@ import ServiceLifecycle
 /// `RoostApp.services`. Render its initial page from a normal GET/controller.
 /// `authorize` runs on the page and every stream/event request.
 public struct LiveRoute<View: Interactive>: Sendable, Service {
-    let host: LiveHost<View>
+    let host: LiveHost<RoutedLiveView<View>>
     public let path: String
-    private let view: View
     private let lifetime: Duration
     private let listeners = LiveListeners()
     /// Publishes a broadcast through the PubSub the route was created with.
@@ -31,9 +30,8 @@ public struct LiveRoute<View: Interactive>: Sendable, Service {
     init(_ view: View, path: String, capacity: Int, lifetime: Duration,
          relay: (@Sendable (any Sendable, String, String?) async throws -> Void)?,
          authorize: @escaping @Sendable (Connection) async throws -> Void) {
-        self.host = LiveHost(view, capacity: capacity, lifetime: lifetime)
+        self.host = LiveHost(RoutedLiveView(base: view), capacity: capacity, lifetime: lifetime)
         self.path = path
-        self.view = view
         self.lifetime = lifetime
         self.relay = relay
         self.authorize = authorize
@@ -66,9 +64,6 @@ public struct LiveRoute<View: Interactive>: Sendable, Service {
                 let value = try await host.mount(owner: owner, context: context)
                 mounted = value
                 return value
-            }
-            if let page = view as? any LivePage {
-                listeners.register(mount.id, topics: try page.topics(conn, context: context), lifetime: lifetime)
             }
             let fragment = """
             <div id="esw-live-\(mount.id)" data-esw-live data-esw-id="\(mount.id)" data-esw-state="connecting" data-esw-stream="\(ESW.escape(transport))/\(mount.id)/stream" data-esw-event="\(ESW.escape(transport))/\(mount.id)/event" data-esw-csrf="\(ESW.escape(conn.csrfToken))">\(mount.render.html)</div>
@@ -104,7 +99,9 @@ public struct LiveRoute<View: Interactive>: Sendable, Service {
                 try checkFetchOrigin(conn)
                 let prepared = try await roost_csrfProtection()(conn)
                 let id = conn.params[idParameter] ?? ""
-                let updates = try await LiveRequest.withConnection(prepared) {
+                let updates = try await LiveRequest.withConnection(prepared, registerTopics: { topics in
+                    listeners.register(id, topics: topics, lifetime: lifetime)
+                }) {
                     try await host.subscribe(id, owner: owner(prepared))
                 }
                 return prepared.sseEvent { writer in
@@ -171,15 +168,7 @@ public struct LiveRoute<View: Interactive>: Sendable, Service {
             return response.putRespHeader(.cacheControl, "no-store")
         }
         let code = (error as? LiveError)?.rawValue ?? "eventFailed"
-        let status: HTTPResponse.Status
-        switch error as? LiveError {
-        case .unauthorized: status = .forbidden
-        case .notFound, .closed: status = .notFound
-        case .stale, .reusedEventID, .notConnected: status = .conflict
-        case .busy, .capacity: status = .serviceUnavailable
-        case .invalidEvent: status = .unprocessableContent
-        default: status = roost_httpError(for: error)?.status ?? .internalServerError
-        }
+        let status = roost_httpError(for: error)?.status ?? .internalServerError
         return conn.respond(status: status, body: .string("{\"error\":\"\(code)\"}"))
             .putRespHeader(.contentType, "application/json")
             .putRespHeader(.cacheControl, "no-store")
@@ -286,7 +275,8 @@ final class LiveListeners: @unchecked Sendable {
 
     /// Instances expire after their ESW lifetime, so registering drops expired ones.
     func register(_ id: String, topics: [String], lifetime: Duration) {
-        guard !topics.isEmpty else { return }
+        // A failed connected mount may be retried with a different scope.
+        guard !topics.isEmpty else { return remove(id) }
         let now = ContinuousClock.now
         lock.withLock {
             listeners = listeners.filter { $0.value.expiry > now }

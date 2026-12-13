@@ -120,8 +120,51 @@ private struct PlainApp: RoostApp {
     }
 }
 
+private struct RefusingPage: LivePage {
+    let error: LiveError
+    func mount(_ conn: Connection, context: LiveContext) async throws -> Int { throw error }
+    func render(_ state: Int) -> ESWLiveRender { #live("<p>{state}</p>") }
+}
+
+private struct RestrictedTopics: LivePage {
+    func mount(_ conn: Connection, context: LiveContext) async throws -> Int { 1 }
+    func topics(_ conn: Connection, context: LiveContext) throws -> [String] { throw LiveError.unauthorized }
+    func render(_ state: Int) -> ESWLiveRender { #live("<p>private</p>") }
+}
+
+private struct RefusingApp: RoostApp {
+    let sessionStore: (any SessionStore)? = KeyValueSessionStore()
+    @RouteBuilder var routes: [Route] {
+        live("/forbidden", RefusingPage(error: .unauthorized))
+        live("/restricted", RestrictedTopics())
+        live("/missing", RefusingPage(error: .notFound))
+    }
+}
+
 @Suite("Live pages in one line")
 struct LivePageRouteTests {
+    @Test func initialRenderUsesLiveStatuses() async throws {
+        let app = try await TestApp(RefusingApp.self)
+        #expect(try await app.get("/forbidden").status == .forbidden)
+        #expect(try await app.get("/restricted").status == .forbidden)
+        #expect(try await app.get("/missing").status == .notFound)
+        await app.shutdown()
+    }
+
+    @Test func routedViewsPreserveTheESWRenderCache() async throws {
+        struct Cached: CachedInteractive {
+            func mount(_ context: LiveContext) async throws -> Int { 1 }
+            func handleEvent(_ event: LiveEvent, state: Int) async throws -> Int { state + 1 }
+            func render(_ state: Int, cache: inout LiveRenderCache) -> ESWLiveRender {
+                cache.fragment("count", input: state) { count in #live("<p>{count}</p>") }
+            }
+            func render(_ state: Int) -> ESWLiveRender { #live("<p>uncached</p>") }
+        }
+        let session = try await LiveSession(view: RoutedLiveView(base: Cached()))
+        #expect(await session.html == "<p>1</p>")
+        await session.close()
+    }
+
     private struct ForwardingWriter: ResponseBodyWriter {
         let packets: AsyncStream<String>.Continuation
         mutating func write(_ data: Data) async throws { packets.yield(String(decoding: data, as: UTF8.self)) }

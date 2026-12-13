@@ -4,7 +4,7 @@ import Nexus
 /// An ESW interactive page whose handlers receive the current Roost request.
 /// Use its repository and authenticated scope just as in a controller. State
 /// should contain page data, never a retained Connection or transaction.
-public protocol LivePage: Interactive {
+public protocol LivePage<State>: Interactive {
     /// Messages the server sends to open pages with ``RoostPubSub/broadcast(_:to:)``
     /// or ``LiveRoute/broadcast(_:to:)``, like the messages a Phoenix LiveView
     /// receives in `handle_info`.
@@ -15,10 +15,8 @@ public protocol LivePage: Interactive {
     /// Updates the state for an event the browser sends. Default: refuses every
     /// event with `LiveError.invalidEvent`, for a page the browser only displays.
     ///
-    /// Don't define `handleEvent(_:state:)`, without `conn`: it's ESW's method,
-    /// through which Roost passes events here and broadcasts to
-    /// ``handleInfo(_:state:conn:)``. A page's own would replace it, and its
-    /// broadcasts would stop arriving.
+    /// Implement this overload for browser events. The route dispatches server
+    /// broadcasts separately, even if a page also implements ESW's shorter overload.
     func handleEvent(_ event: LiveEvent, state: State, conn: Connection) async throws -> State
 
     /// Updates the state for the page's URL, like Phoenix's `handle_params`: after
@@ -34,7 +32,11 @@ public protocol LivePage: Interactive {
     // state, sent with the first response and every update. Default: `nil`,
     // which keeps the `title:` of `live(_:_:title:)`.
 
-    /// The topics this page listens to, decided when it's rendered. Default: none.
+    /// Choose subscriptions after the connected mount, using its state and request.
+    /// Reconnecting to an existing session keeps the same subscriptions.
+    func topics(_ conn: Connection, context: LiveContext, state: State) async throws -> [String]
+
+    /// For pages whose topics only depend on the request. Default: none.
     func topics(_ conn: Connection, context: LiveContext) throws -> [String]
 
     /// Updates the state for a message broadcast to one of the page's topics.
@@ -44,6 +46,10 @@ public protocol LivePage: Interactive {
 }
 
 extension LivePage {
+    public func topics(_ conn: Connection, context: LiveContext, state: State) async throws -> [String] {
+        try topics(conn, context: context)
+    }
+
     public func topics(_ conn: Connection, context: LiveContext) throws -> [String] { [] }
 
     public func handleInfo(_ info: Info, state: State, conn: Connection) async throws -> State { state }
@@ -66,15 +72,62 @@ extension LivePage {
 
     public func handleEvent(_ event: LiveEvent, state: State) async throws -> State {
         guard let conn = LiveRequest.connection else { throw LiveError.unauthorized }
-        guard event.name == LiveRequest.infoEvent else { return try await handleEvent(event, state: state, conn: conn) }
+        return try await handleEvent(event, state: state, conn: conn)
+    }
+
+    fileprivate func receiveBroadcast(state: State) async throws -> State {
+        guard let conn = LiveRequest.connection else { throw LiveError.unauthorized }
         // Only broadcast sets the message, so a browser can't send one.
         guard let info = LiveRequest.info as? Info else { throw LiveError.invalidEvent }
         return try await handleInfo(info, state: state, conn: conn)
     }
 }
 
-enum LiveRequest {
-    @TaskLocal static var connection: Connection?
+/// Keep transport messages out of the application's browser event handler.
+struct RoutedLiveView<Base: Interactive>: Interactive {
+    let base: Base
+
+    func mount(_ context: LiveContext) async throws -> Base.State {
+        let state = try await base.mount(context)
+        if let page = base as? any LivePage<Base.State>, let conn = LiveRequest.connection {
+            if !context.isConnected {
+                // Older pages can throw here to deny the initial HTML request.
+                _ = try page.topics(conn, context: context)
+            } else if let register = LiveRequest.current?.registerTopics {
+                register(try await page.topics(conn, context: context, state: state))
+            }
+        }
+        return state
+    }
+
+    func handleEvent(_ event: LiveEvent, state: Base.State) async throws -> Base.State {
+        if event.name == LiveRequest.infoEvent, let page = base as? any LivePage<Base.State> {
+            return try await page.receiveBroadcast(state: state)
+        }
+        return try await base.handleEvent(event, state: state)
+    }
+
+    func handleParams(_ location: LiveLocation, state: Base.State) async throws -> Base.State {
+        try await base.handleParams(location, state: state)
+    }
+
+    func render(_ state: Base.State) -> ESWLiveRender { base.render(state) }
+    func title(_ state: Base.State) -> String? { base.title(state) }
+}
+
+// ESW checks the hosted type for cached rendering, including duplicate fragment IDs.
+extension RoutedLiveView: CachedInteractive where Base: CachedInteractive {
+    func render(_ state: Base.State, cache: inout LiveRenderCache) -> ESWLiveRender {
+        base.render(state, cache: &cache)
+    }
+}
+
+struct LiveRequest: Sendable {
+    let conn: Connection
+    let registerTopics: (@Sendable ([String]) -> Void)?
+
+    @TaskLocal static var current: LiveRequest?
+    static var connection: Connection? { current?.conn }
     @TaskLocal static var info: (any Sendable)?
     /// The instance whose handler is running. Its own broadcasts skip it.
     @TaskLocal static var instance: String?
@@ -84,9 +137,13 @@ enum LiveRequest {
 
     /// ESW's queued operations inherit these task locals from the submitting
     /// request, including when they wait for a previous event to finish.
-    static func withConnection<T>(_ conn: Connection, operation: () async throws -> T) async throws -> T {
+    static func withConnection<T>(
+        _ conn: Connection, registerTopics: (@Sendable ([String]) -> Void)? = nil,
+        operation: () async throws -> T
+    ) async throws -> T {
         let forms = FormRenderContext(connection: conn)
-        return try await $connection.withValue(conn) {
+        let request = LiveRequest(conn: conn, registerTopics: registerTopics)
+        return try await $current.withValue(request) {
             try await FormRenderContext.$current.withValue(forms) {
                 let result = try await operation()
                 if let error = forms.error { throw error }

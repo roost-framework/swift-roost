@@ -15,7 +15,7 @@ struct LiveBroadcastTests {
     @Test func aPageWithoutEventsRefusesThem() async throws {
         let conn = Connection(request: HTTPRequest(method: .post, scheme: "https", authority: "example.test", path: "/"))
         await #expect(throws: LiveError.invalidEvent) {
-            try await LiveRequest.$connection.withValue(conn) {
+            try await LiveRequest.withConnection(conn) {
                 _ = try await Board().handleEvent(LiveEvent(name: "click"), state: 0)
             }
         }
@@ -30,7 +30,17 @@ struct LiveBroadcastTests {
             }
             return state
         }
-        func topics(_ conn: Connection, context: LiveContext) throws -> [String] { ["room:lobby"] }
+        // Even an explicit ESW event handler cannot intercept a server message.
+        func handleEvent(_ event: LiveEvent, state: [String]) async throws -> [String] {
+            #expect(event.name != LiveRequest.infoEvent)
+            let conn = try #require(LiveRequest.connection)
+            return try await handleEvent(event, state: state, conn: conn)
+        }
+        func topics(_ conn: Connection, context: LiveContext, state: [String]) async throws -> [String] {
+            #expect(context.isConnected)
+            await Task.yield()
+            return state.isEmpty ? ["room:lobby"] : []
+        }
         func handleInfo(_ info: Info, state: [String], conn: Connection) async throws -> [String] {
             guard case .said(let text) = info else { return state }
             return state + [text]

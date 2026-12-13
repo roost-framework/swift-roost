@@ -1,3 +1,4 @@
+import ESWLive
 import Foundation
 import HTTPTypes
 import Nexus
@@ -39,6 +40,22 @@ public protocol HTTPErrorConvertible: Error {
     var httpError: NexusHTTPError { get }
 }
 
+/// An HTTP failure raised at the web boundary.
+public typealias HTTPError = NexusHTTPError
+
+// The initial render and live transport must agree, even when mounting fails.
+extension LiveError {
+    var roost_status: HTTPResponse.Status {
+        switch self {
+        case .unauthorized: .forbidden
+        case .notFound, .closed: .notFound
+        case .stale, .reusedEventID, .notConnected: .conflict
+        case .busy, .capacity: .serviceUnavailable
+        case .invalidEvent: .unprocessableContent
+        }
+    }
+}
+
 /// The HTTP error `error` stands for, or `nil` for an error that is a 500:
 /// a `NexusHTTPError` itself, an ``HTTPErrorConvertible``'s, and a 404 for
 /// Spectro's `notFound`, which `getOrFail`, `firstOrFail`, and a
@@ -46,6 +63,7 @@ public protocol HTTPErrorConvertible: Error {
 func roost_httpError(for error: any Error) -> NexusHTTPError? {
     if let error = error as? NexusHTTPError { return error }
     if let error = error as? any HTTPErrorConvertible { return error.httpError }
+    if let error = error as? LiveError { return NexusHTTPError(error.roost_status, message: error.rawValue) }
     if let error = error as? SpectroError, case .notFound = error {
         return NexusHTTPError(.notFound, message: error.errorDescription ?? "")
     }
