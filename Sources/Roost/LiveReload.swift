@@ -160,11 +160,13 @@ private let liveReloadScript = """
     <script>(() => {
       if (!window.EventSource) return;
       let boot;
+      let retry = 100;
       const connect = () => {
         const source = new EventSource("\(liveReloadPath)");
         source.addEventListener("boot", (event) => {
           if (boot && boot !== event.data) { source.close(); location.reload(); }
           boot = event.data;
+          retry = 100;
         });
         source.addEventListener("css", (event) => {
           const links = [...document.querySelectorAll('link[rel="stylesheet"]')].filter((link) =>
@@ -183,7 +185,10 @@ private let liveReloadScript = """
           }
         });
         source.onerror = () => {
-          if (source.readyState === EventSource.CLOSED) setTimeout(connect, 1000);
+          // Cancel the browser's own retry, which can wait seconds after a local restart.
+          source.close();
+          setTimeout(connect, retry);
+          retry = Math.min(retry * 2, 3000);
         };
       };
       connect();

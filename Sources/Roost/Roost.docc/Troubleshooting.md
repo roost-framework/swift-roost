@@ -82,8 +82,10 @@ back with it.
 
 The development server keeps the working app when compilation fails. Read the
 compiler diagnostics, correct the source or template, and wait for a successful
-rebuild. Refresh the browser after the restart. The separate local Roost
-Playground has its own reload behavior.
+rebuild. In development, the browser reconnects to `/_roost/live-reload`
+and reloads the page when the server's boot ID changes. If the page stays
+stale, check that the browser can open that event stream. The separate local
+Roost Playground has its own reload behavior.
 
 ### An API exists but its integration does not work
 

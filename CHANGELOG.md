@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- In development, live reload reconnects 100 ms after the server disconnects
+  and backs off to three seconds if it stays offline. A new boot ID still
+  triggers one page reload.
+
 ## 4.1.0 — 2026-12-13
 
 Roost 4.1 lists an app's migrations from its `Migrations/` directory, caps

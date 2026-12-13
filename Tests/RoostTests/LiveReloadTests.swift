@@ -3,6 +3,9 @@ import HTTPTypes
 import Nexus
 import NexusTest
 import Testing
+#if canImport(JavaScriptCore)
+import JavaScriptCore
+#endif
 
 @testable import Roost
 
@@ -45,6 +48,40 @@ struct LiveReloadTests {
         #expect(body(conn).hasPrefix("<p>Fragment</p><script>"))
         #expect(body(conn).hasSuffix("</script>"))
     }
+
+    #if canImport(JavaScriptCore)
+    @Test("Live reload retries quickly, backs off while offline and only reloads for a new boot")
+    func reconnectsAfterRestart() async throws {
+        let conn = try await send(.dev) { $0.html("") }
+        let script = body(conn).dropFirst("<script>".count).dropLast("</script>".count)
+        let js = try #require(JSContext())
+        // Drive the injected client with a fake clock and event stream.
+        js.evaluateScript("""
+            let stream, reconnect, delays = [], reloads = 0, closed = 0;
+            const window = this;
+            const location = { reload() { reloads++ } };
+            function setTimeout(fn, delay) { reconnect = fn; delays.push(delay) }
+            function EventSource() {
+              stream = this;
+              this.readyState = 0;
+              this.addEventListener = (name, fn) => { this[name] = fn };
+              this.close = () => { closed++ };
+            }
+            EventSource.CLOSED = 2;
+            \(script)
+            stream.boot({ data: "one" });
+            for (let i = 0; i < 7; i++) { stream.onerror(); reconnect() }
+            stream.boot({ data: "one" });
+            stream.onerror();
+            reconnect();
+            stream.boot({ data: "two" });
+            """)
+        try #require(js.exception == nil)
+        #expect(js.evaluateScript("delays.join(',')").toString() == "100,200,400,800,1600,3000,3000,100")
+        #expect(js.evaluateScript("closed").toInt32() == 9)
+        #expect(js.evaluateScript("reloads").toInt32() == 1)
+    }
+    #endif
 
     @Test("Leaves JSON, text, and encoded HTML unchanged")
     func skipsOtherResponses() async throws {
