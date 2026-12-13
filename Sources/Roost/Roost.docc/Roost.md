@@ -135,6 +135,7 @@ Spectro 4.x (from 4.2.0) and ESW 1.x (from 1.16.0) by default. See
 - ``RoostPubSub``
 - ``InMemoryPubSub``
 - ``ValkeyPubSub``
+- ``LiveBroadcastMessage``
 
 ### Channels and presence
 

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Set a replica's PostgreSQL connection cap and acquisition deadline with
+  `Database.Pool`. An exhausted pool now returns HTTP 503.
+- Live subscriptions are indexed by topic and released with their instance.
+  `MemorySessionStore` sweeps expired entries on writes at its cleanup interval.
+- `LiveBroadcastMessage.broadcastName` gives private message types a stable
+  Valkey tag across replicas. `ValkeyPubSub.isSubscribed` exposes readiness.
+- During graceful shutdown, new requests get 503 and new channel upgrades
+  are refused before app services stop. Existing HTTP requests can finish.
 - Initial live rendering maps authorization failures to 403 and missing pages
   to 404. Routes keep broadcasts separate from the browser's event handler.
 - Live pages can select topics asynchronously from the connected mount's state.

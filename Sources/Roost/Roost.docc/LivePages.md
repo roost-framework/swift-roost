@@ -167,13 +167,23 @@ the request of the page's open stream, with its repository and authenticated
 scope, and the page's new render streams to its browser. A browser can't send a
 message: the event that carries one is rejected when it comes from a browser.
 
-A message reaches the pages whose `Info` is its type, and pages of another
-`Info` that listen to the same topic ignore it. It travels as JSON, tagged with
-the type's full name, on one PubSub topic, `roost.live`, so it reaches the
-pages open on every server that shares the app's PubSub, such as a
-``ValkeyPubSub``. A server drops a message its `Info` can't decode, such as
-during a rolling deploy that changes `Info`. A page without messages keeps the
-default `Info`, `Never`.
+Roost sends JSON on the PubSub topic `roost.live`. It matches each page's
+`Info` by its full Swift type name by default. A private type, including one
+nested inside a private page, can have a different reflected name in each
+process. Give it a stable name with ``LiveBroadcastMessage`` when using
+``ValkeyPubSub`` across replicas.
+
+```swift
+enum BookmarkEvent: LiveBroadcastMessage {
+    static let broadcastName = "bookmarks.changed.v1"
+    case changed
+}
+```
+
+Use the same name only for compatible payloads. Treat adding or changing the
+name as a wire change. During a rolling upgrade, replicas with different tags
+ignore each other's messages. Receivers also drop payloads they cannot decode.
+A page without messages keeps the default `Info`, `Never`.
 
 `broadcast` returns once the PubSub has published the message, without waiting
 for the pages; a failed publish is logged. The page whose handler broadcasts
@@ -423,6 +433,18 @@ hour and capacity of 1,000 instances per route. This integration uses ESW's
 protocol, with bounded queues and heartbeat writes, and does not implement
 Phoenix wire compatibility. Broadcasts reach other servers only through a
 PubSub.
+
+An idle instance expires 30 seconds after ESW observes its last stream close.
+Network failure detection can take longer. A reconnect before expiry starts
+with a full snapshot of that instance, including its latest revision.
+Valkey does not replay missed broadcasts. Load authoritative data on mount
+and use broadcasts to signal that the page should refresh it.
+
+Size `capacity` using a representative page, including its state, render and
+event history. Measure the server process at rest, with open streams and after
+a broadcast. Close the clients, wait for idle expiry, then open a second wave
+to check that the slots are reusable. The Linux probe in
+`scripts/production` exercises this sequence with a minimal counter.
 
 ## Run several servers
 

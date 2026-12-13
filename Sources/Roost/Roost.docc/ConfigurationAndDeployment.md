@@ -50,6 +50,29 @@ its `migrate` and `db` commands, and ``PostgresJobQueue`` all use the same
 setting. Roost doesn't fall back to an unencrypted connection, so `prefer` and
 `allow` stop the app at launch, as does a URL it can't read.
 
+### Budget PostgreSQL connections
+
+A replica can cap its Spectro pool with ``Database/Pool``. With no override,
+Spectro defaults to four connections per detected core and a ten-second wait.
+
+```swift
+var database: Database? {
+    .postgres(pool: .init(maxConnections: 8, acquireTimeout: .milliseconds(500)))
+}
+```
+
+Budget for the maximum number of simultaneous processes during a rollout.
+With eight connections per process, three regular replicas and one extra
+replica during deployment can use 32 connections. Reserve additional slots
+for workers with separate pools, migrations, monitoring and administration.
+
+The timeout covers acquiring a connection. PostgreSQL statement and lock
+timeouts govern work after checkout. When the acquisition deadline expires,
+Roost maps `SpectroError.connectionPoolExhausted` to HTTP 503 for requests
+and live events. Keep automatic retries limited to idempotent work.
+Repeated saturation calls for checking transaction length, query latency
+and the server's remaining connection budget before increasing the cap.
+
 ### Keep build overrides separate
 
 | Variable | Build-time purpose |
@@ -183,20 +206,27 @@ HEALTHCHECK --interval=10s --timeout=3s --start-period=10s \
 `docker stop`, Kubernetes, and most platforms send SIGTERM, then SIGKILL after
 a grace period, ten seconds by default with Docker. ``RoostApp/main()`` runs
 the app's services in a swift-service-lifecycle `ServiceGroup` that shuts down
-gracefully on SIGTERM and SIGINT, so you configure nothing. In order:
+gracefully on SIGTERM and SIGINT.
 
-1. The app's own ``RoostApp/services`` stop.
-2. Live pages close their streams and pending sessions.
-3. The HTTP server stops accepting connections and lets requests in progress
+1. Roost refuses new channel upgrades and returns 503 for new HTTP requests,
+   including health checks, while the listener is still open.
+2. The app's own ``RoostApp/services`` stop in reverse order.
+3. Live pages close their streams and pending sessions.
+4. The HTTP server stops accepting connections and lets requests in progress
    finish. Channel sockets close, and phoenix.js reconnects elsewhere.
-4. A ``PostgresJobQueue`` gives running jobs 30 seconds to finish, then the
+5. A ``PostgresJobQueue`` gives running jobs 30 seconds to finish, then the
    PubSub and store connections close.
-5. The database client closes, and the process exits.
+6. The database client closes, and the process exits.
 
-Roost sets no deadline of its own, so the platform's grace period is the limit:
-give it longer than your slowest request, and than 30 seconds when the app runs
-jobs. The generated Dockerfile's `ENTRYPOINT` uses the exec form, so the signal
-reaches the app directly.
+For a rolling deployment, start a replacement and wait for its readiness
+checks. Remove the old replica from rotation and allow routing changes to
+propagate before sending SIGTERM. Existing live sessions need affinity until
+the old replica stops. A new process mounts a fresh page.
+
+Roost sets no deadline of its own. Set the platform's grace period longer
+than the combined service shutdown, request drain and job budget. Exercise
+it with a real request and open streams. The generated Dockerfile's
+`ENTRYPOINT` uses the exec form, so the signal reaches the app directly.
 
 ### End TLS
 
@@ -278,6 +308,12 @@ and environment by default, such as `ReadingRoom:prod:pubsub`. Payload values
 must be JSON: strings, numbers, booleans, arrays, and dictionaries. A server
 disconnected from Valkey misses the messages published meanwhile, and
 subscribes again once it reconnects.
+
+If receiving live broadcasts is essential, also check
+``ValkeyPubSub/isSubscribed`` before routing traffic. It becomes true after
+the subscription opens and false when the client observes a disconnect.
+It reports local subscription state. The standard `health()` route checks the
+database separately. Keep dependency checks out of the process liveness probe.
 
 ### Run startup work deliberately
 
