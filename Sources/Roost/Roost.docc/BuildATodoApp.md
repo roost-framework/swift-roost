@@ -11,7 +11,7 @@ over HTTP.
 
 Use Swift 6.3 or later, the `roost` CLI, and Apple's container tool or Docker
 for the development database (or a PostgreSQL server of your own). The app
-resolves Nexus 2.x (from 2.1.0), Spectro 4.x (from 4.1.0), and ESW 1.x (from 1.14.0) from
+resolves Nexus 3.x (from 3.5.1), Spectro 4.x (from 4.2.0), and ESW 1.x (from 1.16.0) from
 their releases; no companion source checkouts are needed. On Debian/Ubuntu,
 install `zlib1g-dev` before building. The generated Dockerfile installs the
 build headers and runtime zlib package.
@@ -23,7 +23,7 @@ Install the Roost CLI with [Mint](https://github.com/yonaskolb/Mint) and add
 
 ```sh
 brew install mint
-mint install roost-framework/roost-cli@3.6.0
+mint install roost-framework/roost-cli@3.10.0
 ```
 
 Without Mint, build from a checkout as described in <doc:GettingStarted>.
@@ -218,18 +218,16 @@ finds any SQL it bundles, and sets the runtime working directory. See the offici
 
 ### Verify the generated release
 
-From a sibling roost-cli checkout, run the acceptance check with a local
-PostgreSQL server and the PostgreSQL client tools on your path.
+From a roost-cli 3.10.0 checkout, start a local PostgreSQL server and put its
+client tools on your path. Check the published packages with this command.
 
 ```sh
-unset ROOST_ESW_PATH
-python3 scripts/check_generated_app.py --framework ../swift-roost --ecosystem .. --release
+python3 scripts/check_generated_app.py --published-framework --release
 ```
 
-This command expects `swift-roost`, `Spectro`, `Nexus` and `esw` beside
-`roost-cli`. The ecosystem option enables the context changesets described
-in <doc:DataAndMigrations>. To check the published packages separately, use
-`--published-framework --release` without either checkout option.
+The script clears local overrides and prints the resolved versions and revisions
+of Roost, Spectro, Nexus and ESW. To exercise local changes, replace
+`--published-framework` with `--framework ../swift-roost --ecosystem ..`.
 
 The script creates a fresh TodoWorkshop and runs the generated tests in debug.
 It then builds an optimized executable and starts it with `ROOST_ENV=prod`

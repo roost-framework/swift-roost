@@ -141,8 +141,7 @@ write. If ownership changes between those steps, the previous owner gets a
 404. An empty edit checks the scope again without touching timestamps.
 `query()`, `get(_:)` and `delete(_:)` use the same owner.
 
-Scoped `save` currently requires the sibling checkouts. Set
-`ROOST_ECOSYSTEM_PATH` for both generation and compilation. See
+Scoped `save` is available in Roost 4 with Spectro 4.2. See
 <doc:BuildATodoApp#Verify-the-generated-release> for the complete check.
 Existing projects can keep their generated contexts. To migrate, move the
 model rules into `changeset`, route both writes through `save`, then use
@@ -209,7 +208,7 @@ migration the same way, with `CreateTable` and `CreateIndex`. Spectro derives
 the rollback: this one drops the index, then the column. Use `Reversible` for
 a change it can't invert, `SQL(up:down:)` for anything outside the typed
 operations, and `Irreversible` for a change that loses data.
-[Spectro's migration guide](https://github.com/roost-framework/Spectro/blob/4.1.0/docs/MIGRATIONS.md)
+[Spectro's migration guide](https://github.com/roost-framework/Spectro/blob/4.2.0/docs/MIGRATIONS.md)
 covers every operation.
 
 With a registry, `App migrate` runs Spectro's migration command, and

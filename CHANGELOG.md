@@ -2,9 +2,14 @@
 
 ## Unreleased
 
+## 4.0.0 — 2026-12-13
+
+Roost 4 re-exports Nexus 3 and requires Spectro 4.2.0 and ESW 1.16.0.
+roost-cli 3.10.0 generates apps on this release.
+
 - Use one `ModelChangeset` for live previews and writes. `requireValid()`
-  reports the same local field errors as `repo.save`. With the sibling Spectro
-  checkout, `ScopedRepo.save` also enforces ownership in the SQL write.
+  reports the same local field errors as `repo.save`. With Spectro 4.2,
+  `ScopedRepo.save` also enforces ownership in the SQL write.
 - Filtered path parameters such as `/ping/:token` now appear as route patterns
   in request logs and traces. Logs, traces, and dev metrics omit raw paths for
   unmatched requests.
@@ -27,10 +32,24 @@
   Migration redo replays only the last applied file, migration generation
   preserves an existing file, and schema comparisons read unquoted dump columns.
   `TestApp` builds the full request pipeline in its test environment.
-
-- When developing against local Nexus 3, browser and live forms use its masked CSRF tokens.
+- Browser and live forms use masked CSRF tokens from Nexus 3.
 
 ### Upgrade
+
+- Change the `swift-roost` dependency in `Package.swift` to `from: "4.0.0"`.
+  Update any direct Nexus 2 dependency to `from: "3.5.1"` and enable its default
+  Hummingbird trait when using the adapter. Run `swift package update`.
+- Apps using Nexus session middleware directly must use a secret of at least
+  32 bytes. Nexus 2 cookies are rejected, so those users sign in again.
+  Roost's own `CookieSessionStore` uses a separate cookie format.
+- Access typed assigns through their key types. Nexus now qualifies their
+  names. Code catching errors directly around a Nexus pipeline should call
+  `PipelineError.unwrap(_:fallback:)`. Responses preserve earlier headers.
+  See the [Nexus 3 migration notes](https://github.com/roost-framework/Nexus/releases/tag/3.0.0).
+- Existing contexts can keep `validate(_:)`. To adopt the generated pattern,
+  put rules in `changeset(_:for:)`, use `requireValid()` for previews and
+  `save` for inserts and updates. If you call Spectro directly, use
+  `SpectroError.fieldErrors` for failed changeset writes.
 
 - Apps using `Database.postgres` and a custom database for tests must set
   `ROOST_TEST_DATABASE_URL` or `ROOST_TEST_DB_NAME`. These variables also apply

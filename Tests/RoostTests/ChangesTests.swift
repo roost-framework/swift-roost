@@ -103,7 +103,6 @@ struct ChangesTests {
         try update.requireValid()
     }
 
-    #if SPECTRO_SCOPED_CHANGESETS
     @Test(.enabled(if: PostgresTestDatabase.database != nil))
     func scopedSavesPreserveRulesAndTheOwnerPredicate() async throws {
         let database = try #require(PostgresTestDatabase.database)
@@ -144,7 +143,6 @@ struct ChangesTests {
         }
         await client.shutdown()
     }
-    #endif
 
     @Test(.enabled(if: PostgresTestDatabase.database != nil))
     func modelChangesetsCarryConstraintsAndHooksThroughTheWrite() async throws {

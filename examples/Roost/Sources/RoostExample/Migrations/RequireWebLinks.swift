@@ -1,7 +1,7 @@
 import Roost
 
 /// The database also refuses a link that isn't http:// or https://, including
-/// one written without `Bookmark.validate`. The context checks the details.
+/// one written without `BookmarksContext.changeset`. The context checks the details.
 struct RequireWebLinks: Migration {
     static let id = "1791704722_require_web_links"
 

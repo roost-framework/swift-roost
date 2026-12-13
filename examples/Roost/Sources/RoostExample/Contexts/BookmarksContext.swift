@@ -7,7 +7,7 @@ enum BookmarkEvent: Codable, Sendable { case changed }
 /// which only reaches rows the reader owns, including in tests that pass a
 /// transaction repository.
 struct BookmarksContext: ResourceContext {
-    static let permitted = Bookmark.editable
+    static let permitted = Permitted<Bookmark>(\.title, \.url, \.note, \.read)
     let bookmarks: ScopedRepo<Bookmark, UUID>
     /// The reader's open reading queues listen here, in every tab.
     let topic: String
@@ -33,13 +33,14 @@ struct BookmarksContext: ResourceContext {
     }
 
     func create(_ changes: Changes<Bookmark>) async throws -> Bookmark {
-        let bookmark = try await bookmarks.insert(Bookmark.validate(changes))
+        let bookmark = try await bookmarks.save(Self.changeset(changes))
         await changed()
         return bookmark
     }
 
     func update(_ id: UUID, with changes: Changes<Bookmark>) async throws -> Bookmark {
-        let bookmark = try await bookmarks.update(id, Bookmark.validate(changes))
+        let record = try await bookmarks.get(id)
+        let bookmark = try await bookmarks.save(Self.changeset(changes, for: record))
         await changed()
         return bookmark
     }
@@ -60,20 +61,16 @@ struct BookmarksContext: ResourceContext {
     private func changed() async {
         await pubSub.broadcast(BookmarkEvent.changed, to: topic)
     }
-}
 
-extension Bookmark {
-    /// The fields a reader edits, in the HTML form and the JSON API.
-    static let editable = Permitted<Bookmark>(\.title, \.url, \.note, \.read)
-
-    /// Trims the submitted text and checks it before it is saved.
-    static func validate(_ changes: Changes<Bookmark>) async throws -> Changes<Bookmark> {
-        try await changes.trimmingWhitespace().validated(using: [
-            .required(\.title),
-            .length(\.title, max: 160),
-            .length(\.note, max: 2000),
-            .custom(\.url) { isWebLink($0) ? nil : "Enter a complete http:// or https:// link" },
-        ])
+    static func changeset(_ changes: Changes<Bookmark>, for record: Bookmark? = nil) throws -> ModelChangeset<Bookmark> {
+        let write = try changes.trimmingWhitespace().changeset(for: record)
+            .validateRequired(\.title)
+            .validateLength(\.title, max: 160)
+            .validateLength(\.note, max: 2000)
+        guard let url = write.getField(\.url), isWebLink(url) else {
+            return write.addError(\.url, message: "Enter a complete http:// or https:// link")
+        }
+        return write
     }
 
     /// A complete http:// or https:// link, without credentials or spaces.

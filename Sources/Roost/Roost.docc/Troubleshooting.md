@@ -24,7 +24,7 @@ names an action that isn't one of the seven REST actions. Route that action with
 
 ### Templates collide or typed views are missing
 
-Require ESW 1.14.0 or later in the app's direct dependency and run
+Require ESW 1.16.0 or later in the app's direct dependency and run
 `swift package resolve`. Unset `ROOST_ESW_PATH` and `ROOST_ECOSYSTEM_PATH` if
 they select an older source checkout. File templates also require
 `ESWBuildPlugin` on the app target.

@@ -56,7 +56,7 @@ setting. Roost doesn't fall back to an unencrypted connection, so `prefer` and
 | --- | --- |
 | `ROOST_FRAMEWORK_PATH` | Explicit framework checkout. Takes precedence over the framework in `ROOST_ECOSYSTEM_PATH`. |
 | `ROOST_ESW_PATH` | Optional ESW development checkout, taking precedence over ecosystem mode. |
-| `ROOST_ECOSYSTEM_PATH` | Parent of `swift-roost` (or `Roost`), `Spectro`, `Nexus` and `esw`. Set it for both generation and compilation to try scoped model changesets. |
+| `ROOST_ECOSYSTEM_PATH` | Parent of `swift-roost` (or `Roost`), `Spectro`, `Nexus` and `esw`. Set it for both generation and compilation to work on the local packages. |
 
 Leave all three overrides unset to resolve published Roost,
 ESW, Spectro, and Nexus. These values affect SwiftPM resolution, not database
@@ -102,7 +102,7 @@ builds the app with `swift build -c release`. The runtime stage uses
 migration registry, `Sources/Migrations/`. It sets `ROOST_ENV=prod`,
 `ROOST_HOST=0.0.0.0`, and `ROOST_PORT=8080`, exposes port 8080, and runs the
 executable as its entry point. Resolution builds the published Roost release
-the app's `Package.swift` requires (`from: "3.3.0"` in an app roost-cli 3.6
+the app's `Package.swift` requires (`from: "4.0.0"` in an app roost-cli 3.10
 creates), so the build context needs no framework checkout.
 
 ```sh

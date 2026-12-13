@@ -4,7 +4,7 @@ Distinguish the implemented application workflow from development integrations.
 
 ## Overview
 
-This catalog documents Roost 3.6.0, including `@Resource` controllers, file uploads, email sent over SMTP, channels, jobs kept in PostgreSQL, live pages the server updates, PubSub between servers, and HTTPS. Releases before 2.0.0 use the earlier Peregrine module and executable names.
+This catalog documents Roost 4.0.0, including `@Resource` controllers, file uploads, email sent over SMTP, channels, jobs kept in PostgreSQL, live pages the server updates, PubSub between servers, and HTTPS. Releases before 2.0.0 use the earlier Peregrine module and executable names.
 
 The core development path is a PostgreSQL-backed app with authentication,
 ownership-scoped resources, HTML and JSON responses, Spectro migrations,
@@ -12,15 +12,16 @@ and in-process tests.
 
 ### Dependency and release boundaries
 
-The framework and generated applications use published Nexus 2.x starting
-at 2.1.0, Spectro 4.x starting at 4.1.0 and ESW 1.x starting at 1.14.0.
+The framework and generated applications use published Nexus 3.x starting
+at 3.5.1, Spectro 4.x starting at 4.2.0 and ESW 1.x starting at 1.16.0.
 Roost 2.0.0 was the first release with the renamed modules and CLI.
 See <doc:GettingStarted> for an app using published packages.
 
-The model changesets in <doc:DataAndMigrations> are in development.
-Generators targeting Roost 3.6 keep `validate(_:)`. To try `ScopedRepo.save`,
-use the sibling checkouts during generation and compilation. Follow
-<doc:BuildATodoApp#Verify-the-generated-release> to exercise the optimized
+roost-cli 3.10.0 uses the model changesets in <doc:DataAndMigrations> for
+Roost 4 apps, including `ScopedRepo.save`. Projects pinned to Roost 3.x keep
+`validate(_:)`. For migration details, see the
+[Roost 4 release notes](https://github.com/roost-framework/swift-roost/releases/tag/4.0.0).
+Follow <doc:BuildATodoApp#Verify-the-generated-release> to exercise the optimized
 app over HTTP with a temporary PostgreSQL database.
 
 ### Service implementation status

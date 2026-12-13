@@ -37,6 +37,6 @@ the links, form targets, and redirect in a response that no route serves.
 The [roost-cli](https://github.com/roost-framework/roost-cli) acceptance
 runner starts a real HTTP listener and uses a temporary PostgreSQL database.
 Follow <doc:BuildATodoApp#Verify-the-generated-release> to test a generated
-app with the sibling checkouts. The workflow checks HTML, JSON and live
+app with published packages. The workflow checks HTML, JSON and live
 events against the production executable. Browser JavaScript and deployment
 infrastructure need separate checks.

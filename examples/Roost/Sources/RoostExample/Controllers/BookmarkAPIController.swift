@@ -28,7 +28,7 @@ struct BookmarkAPIController: Controller {
     static func create(_ conn: Connection) async throws -> Connection {
         let context = try conn.bookmarks()
         do {
-            return try conn.json(status: .created, value: await context.create(conn.permit(Bookmark.editable)))
+            return try conn.json(status: .created, value: await context.create(conn.permit(BookmarksContext.permitted)))
         } catch let errors as ValidationErrors {
             return try conn.json(status: .unprocessableContent, value: errors)
         }
@@ -38,7 +38,7 @@ struct BookmarkAPIController: Controller {
         let context = try conn.bookmarks()
         let id: UUID = try conn.requireParam("id")
         do {
-            return try conn.json(value: await context.update(id, with: conn.permit(Bookmark.editable)))
+            return try conn.json(value: await context.update(id, with: conn.permit(BookmarksContext.permitted)))
         } catch let errors as ValidationErrors {
             return try conn.json(status: .unprocessableContent, value: errors)
         }

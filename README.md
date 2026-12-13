@@ -57,27 +57,12 @@ struct PageController: Controller {
 }
 ```
 
-**Roost 3.6.0** loads every live page's client from one path, `/_live/assets/esw-live.js`,
-so one script registers the JavaScript hooks of every page, on top of 3.5's live page state kept in
-its URL and title set from its state, routing to the most specific route, edit forms filled from their
-record with `FormValues`, pending migrations applied before the first database test, and each route's
-handler listed for `roost routes`, 3.4's file uploads, resource paths with `path(_:)`, email attachments, jobs with a priority
-and a delay, and health checks at `/health`, 3.3's sessions in an encrypted cookie that survives restarts and an app that keeps running when its database goes away,
-3.2's local mail relay without TLS and its advice when PostgreSQL
-refuses a plain connection, 3.1's `DATABASE_URL`, TLS for PostgreSQL, jobs with the app's PubSub, mailer
-and repository, and `withTestDatabase` for database tests, 3.0's move to Spectro 4.1 and ESW 1.9 and its
-migration progress that `roost migrate` draws,
-2.6's `@Resource` controllers, whose REST actions follow conventions, email
-sent over SMTP, and live pages routed in one line,
-2.5's channels that Phoenix's JavaScript client connects to, jobs kept in
-PostgreSQL, PubSub between servers through Valkey, and HTTPS, 2.4's `roost db`
-and `roost routes` commands, and 2.3's live pages, reusable form fields, typed
-writes, migration registries, and
-key-value stores. Routes name controller actions the compiler
-checks; `resources` builds REST routes and controller plugs run before chosen
-actions. `conn.permit` decodes only declared fields. Requests are logged and traced
-by action with secrets filtered. It uses
-published Nexus 2.x (from 2.1.0), Spectro 4.x (from 4.1.0), and ESW 1.x (from 1.14.0). Moving from
+**Roost 4.0.0** uses one model changeset for live previews, HTML forms
+and JSON writes. Scoped writes check ownership in PostgreSQL. roost-cli 3.10.0
+generates the context, its tests and editable ESW components.
+
+Roost now re-exports Nexus 3. Review the [upgrade notes](CHANGELOG.md#upgrade)
+before moving an existing app to this major version. Moving from
 Peregrine? Follow the [upgrade guide](guides/renaming-to-roost.md).
 [See what is implemented and what remains.](Sources/Roost/Roost.docc/ProjectStatus.md)
 
@@ -108,7 +93,7 @@ Peregrine? Follow the [upgrade guide](guides/renaming-to-roost.md).
   compiler rejects a route to an undeclared action or an action without a
   function. `resources` routes REST actions with `only:` and `except:`, and
   controller plugs run before the actions you choose.
-- **Model changesets (in development).** `conn.permit(RecipesContext.permitted)`
+- **Model changesets.** `conn.permit(RecipesContext.permitted)`
   decodes only the listed fields. Define model rules once in the context's
   `changeset` function. Live previews call `requireValid()`, and create and
   update call `repo.save`. HTML and JSON use the same field errors and status
@@ -180,7 +165,7 @@ Install the CLI with [Mint](https://github.com/yonaskolb/Mint):
 
 ```sh
 brew install mint
-mint install roost-framework/roost-cli@3.6.0
+mint install roost-framework/roost-cli@3.10.0
 roost --version
 ```
 
@@ -192,28 +177,23 @@ not resolve the framework's dependencies.
 Without Mint, for example on Linux, build from a checkout:
 
 ```sh
-git clone --branch 3.6.0 --depth 1 https://github.com/roost-framework/roost-cli.git
+git clone --branch 3.10.0 --depth 1 https://github.com/roost-framework/roost-cli.git
 cd roost-cli
 swift build -c release --product roost
 ```
 
 Then copy `.build/release/roost` to a directory on your `PATH`.
 
-Generated apps download Roost 3.6.0, Spectro 4.x (from 4.1.0), Nexus 2.x (from 2.1.0),
-and ESW 1.x (from 1.14.0) through SwiftPM. No companion source checkouts or dependency overrides are needed.
-Roost turns off Nexus's default `Vapor` trait, so SwiftPM skips Vapor and its dependencies.
-Existing apps retain their resolved versions until you run `swift package update`.
+Generated apps download Roost 4.0.0, Spectro 4.x (from 4.2.0), Nexus 3.x (from 3.5.1),
+and ESW 1.x (from 1.16.0) through SwiftPM. No companion source checkouts or dependency overrides are needed.
+For an existing app, change the `swift-roost` requirement in `Package.swift`
+to `from: "4.0.0"` before running `swift package update`. Projects pinned to
+Roost 3.x keep the previous validation templates.
 
 From Roost 2.3, the `Valkey` trait lets the app's key-value store and sessions
 live on a Valkey or Redis server: add `"Valkey"` to the traits and set
 `ROOST_STORE_URL=valkey://…`. Without it, SwiftPM doesn't download the Valkey
 client. See the Key-value stores guide (`Sources/Roost/Roost.docc/KeyValueStores.md`).
-
-To try the new model changesets, use the CLI from a sibling checkout. Set
-`ROOST_ECOSYSTEM_PATH` to the absolute path of the directory containing
-`swift-roost`, `Spectro`, `Nexus` and `esw` before generating and building.
-Use the lowercase name `esw` on case-sensitive filesystems. Leave the local
-overrides unset when trying a published release.
 
 ### 2. Start with one route
 
@@ -348,10 +328,10 @@ TodoApp/
 
 Contexts accept `any Repo`. Controllers use the application's repository and
 tests can inject a transaction repository. HTML and JSON decode the same
-`TodosContext.permitted` fields. With the sibling checkouts, put model rules
+`TodosContext.permitted` fields. Put model rules
 in `TodosContext.changeset(_:for:)`. Create and update pass the result to
 `save`. Live forms preview the rules with `requireValid()` and check them again
-on submit. Generators targeting Roost 3.6 keep `validate(_:)`.
+on submit.
 
 ## Views and forms
 
@@ -426,7 +406,7 @@ closes its streams during shutdown. A context updates open pages with
 The reading-list example updates rows and counts without navigation, retains
 native form submissions without JavaScript, and exercises offline recovery,
 lost replies, ownership, and logout in its browser suite. The integration uses
-ESW 1.14.0 or later. Live state remains process-local.
+ESW 1.16.0 or later. Live state remains process-local.
 See [Live pages](Sources/Roost/Roost.docc/LivePages.md) and the
 [example's instructions](examples/Roost/README.md#live-page-and-browser-regression-tests).
 
@@ -514,20 +494,16 @@ runs inside it too: its transaction is a savepoint of the test's.
 
 ### Test a generated application
 
-From a sibling [roost-cli](https://github.com/roost-framework/roost-cli)
-checkout with PostgreSQL running locally, exercise the new changesets with
-the complete local stack.
+From a [roost-cli](https://github.com/roost-framework/roost-cli) checkout
+with PostgreSQL running locally, test the published packages.
 
 ```sh
-unset ROOST_ESW_PATH
-python3 scripts/check_generated_app.py --framework ../swift-roost --ecosystem .. --release
+python3 scripts/check_generated_app.py --published-framework --release
 ```
 
-`--ecosystem ..` selects the local Spectro, Nexus and ESW checkouts and enables
-the changeset templates. `--framework` alone selects the framework source and
-leaves companion selection to SwiftPM and the environment. For a separate
-check against published versions, run
-`python3 scripts/check_generated_app.py --published-framework --release`.
+For local framework changes, replace `--published-framework` with
+`--framework ../swift-roost`. Add `--ecosystem ..` to use local
+`Spectro`, `Nexus` and `esw` checkouts as well.
 
 The check generates a new app and runs its tests against a temporary database.
 With `--release`, it serves the optimized executable from a separate directory
@@ -561,7 +537,7 @@ does not apply migrations.
 runtime, installs zlib, and includes public assets, the executable's resource
 bundles, and `Sources/Migrations/` for an app without a registry. Supply the
 `DB_*` variables to the container. Generated Dockerfiles resolve published
-dependencies, including Roost 3.6.0; no framework source checkout is required
+dependencies, including Roost 4.0.0; no framework source checkout is required
 in the container build context.
 
 ## Troubleshooting
@@ -569,7 +545,7 @@ in the container build context.
 - **The compiler cannot find `Roost`.** Require `swift-roost` 2.0.0 or later
   and use the `Roost` product. The 1.x tags contain the earlier Peregrine names.
   Unset stale dependency overrides and run `swift package resolve`.
-- **Templates collide or typed views are missing.** Require ESW 1.14.0 or later
+- **Templates collide or typed views are missing.** Require ESW 1.16.0 or later
   in the app's direct dependency, and run `swift package resolve`. Remove an
   outdated `ROOST_ESW_PATH` or `ROOST_ECOSYSTEM_PATH` override. File templates
   also need `ESWBuildPlugin` on the application target.

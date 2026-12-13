@@ -10,8 +10,8 @@ combined **Roost Libraries** navigator includes both libraries.
 - [RoostTest](../Sources/RoostTest/RoostTest.docc/RoostTest.md): HTTP assertions,
   browser sessions, CSRF-protected workflows, and database test isolation.
 
-These catalogs document Roost 3.6.0, with published ESW 1.x (from 1.14.0),
-Spectro 4.x (from 4.1.0), and Nexus 2.x (from 2.1.0) dependencies.
+These catalogs document Roost 4.0.0, with published ESW 1.x (from 1.16.0),
+Spectro 4.x (from 4.2.0), and Nexus 3.x (from 3.5.1) dependencies.
 
 ## Build
 

@@ -12,17 +12,10 @@ func ecosystem(_ name: String, from version: Version,
         return .package(name: "esw", path: path)
     }
     if let root = ProcessInfo.processInfo.environment["ROOST_ECOSYSTEM_PATH"] {
-        // Nexus 3 provides Hummingbird through its default trait. Nexus 2 provides it unconditionally.
-        let localTraits: Set<Package.Dependency.Trait> = name == "Nexus" ? [.defaults] : traits
-        return .package(name: name.lowercased(), path: "\(root)/\(name == "ESW" ? "esw" : name)", traits: localTraits)
+        return .package(name: name.lowercased(), path: "\(root)/\(name == "ESW" ? "esw" : name)", traits: traits)
     }
     return .package(url: "https://github.com/roost-framework/\(name).git", from: version, traits: traits)
 }
-
-// Until Spectro's scoped changesets are released, enable them with the sibling checkout.
-// Remove this switch when raising the Spectro minimum and publish Roost before the CLI.
-let scopedChangesets: [SwiftSetting] = ProcessInfo.processInfo.environment["ROOST_ECOSYSTEM_PATH"] == nil
-    ? [] : [.define("SPECTRO_SCOPED_CHANGESETS")]
 
 let package = Package(
     name: "swift-roost",
@@ -45,12 +38,9 @@ let package = Package(
     dependencies: [
         // `Migrations` gives `App migrate` Spectro's migration command. Without `CLI`,
         // apps don't build the spectro executable or fetch Noora.
-        ecosystem("Spectro", from: "4.1.0", traits: ["Migrations"]),
-        // Roost doesn't use Nexus's Vapor adapter.
-        ecosystem("Nexus", from: "2.1.0", traits: []),
-        // From 1.13.0 a live view keeps its state in the page's URL (`handleParams`),
-        // and from 1.14.0 it sets the page's title (`title(_:)`).
-        ecosystem("ESW", from: "1.14.0"),
+        ecosystem("Spectro", from: "4.2.0", traits: ["Migrations"]),
+        ecosystem("Nexus", from: "3.5.1"),
+        ecosystem("ESW", from: "1.16.0"),
         .package(url: "https://github.com/swift-server/swift-service-lifecycle", from: "2.12.1"),
         .package(
             url: "https://github.com/hummingbird-project/hummingbird.git",
@@ -134,8 +124,7 @@ let package = Package(
                 .product(name: "JobsPostgres", package: "swift-jobs-postgres"),
                 .product(name: "PostgresMigrations", package: "postgres-migrations"),
                 .product(name: "PostgresNIO", package: "postgres-nio"),
-            ],
-            swiftSettings: scopedChangesets
+            ]
         ),
         .target(
             name: "RoostTest",
@@ -160,8 +149,7 @@ let package = Package(
                 .product(name: "NIOSSL", package: "swift-nio-ssl"),
                 .product(name: "PostgresNIO", package: "postgres-nio"),
                 .product(name: "Logging", package: "swift-log"),
-            ],
-            swiftSettings: scopedChangesets
+            ]
         ),
         .testTarget(
             name: "RoostMacrosTests",
