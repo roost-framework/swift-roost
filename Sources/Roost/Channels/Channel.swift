@@ -2,6 +2,12 @@ import Foundation
 
 // MARK: - Type aliases
 
+/// An unambiguous spelling of Channel for modules that also import SwiftNIO.
+public typealias RoostChannel = Channel
+
+/// The channel handler error, distinct from NIOCore.ChannelError.
+public typealias RoostChannelError = ChannelError
+
 /// The payload type for all channel events. Clients receive it as JSON, so its
 /// values are strings, numbers, booleans, `nil` optionals, and arrays or
 /// string-keyed dictionaries of them.

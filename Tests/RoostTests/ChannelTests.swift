@@ -1,4 +1,5 @@
 import Foundation
+import NIOCore
 import Nexus
 import NexusRouter
 import Testing
@@ -8,12 +9,12 @@ import Testing
 
 // MARK: - Fixture: RoomChannel
 
-private struct RoomChannel: Channel {
+private struct RoomChannel: RoostChannel {
     static var intercepts: [String] { ["new_message"] }
 
     func join(topic: String, payload: ChannelPayload, socket: ChannelSocket) async throws -> ChannelPayload {
         guard let userID = socket.assigns["userID"] as? UUID else {
-            throw ChannelError.unauthorized("Must be authenticated")
+            throw RoostChannelError.unauthorized("Must be authenticated")
         }
         try await Presence.track(socket, topic: topic, key: userID.uuidString, meta: [
             "name": socket.assigns["userName"] as? String ?? "Anonymous",
@@ -54,7 +55,7 @@ private struct RoomChannel: Channel {
 
 // MARK: - Fixture: SystemChannel
 
-private struct SystemChannel: Channel {
+private struct SystemChannel: RoostChannel {
     func join(topic: String, payload: ChannelPayload, socket: ChannelSocket) async throws -> ChannelPayload {
         return ["topic": topic]
     }
@@ -110,8 +111,8 @@ struct ChannelTests {
 
             do {
                 _ = try await socket.join("room:lobby", payload: [:])
-                Issue.record("Expected join to throw ChannelError.unauthorized")
-            } catch let error as ChannelError {
+                Issue.record("Expected join to throw RoostChannelError.unauthorized")
+            } catch let error as RoostChannelError {
                 #expect(error == .unauthorized("Must be authenticated"))
             }
         }

@@ -4,6 +4,11 @@ Exchange messages with browsers over a WebSocket, as Phoenix channels do.
 
 ## Overview
 
+When a file imports both Roost and SwiftNIO, conform to ``RoostChannel``
+and throw ``RoostChannelError`` from a handler. Use `any NIOCore.Channel`
+and `NIOCore.ChannelError` for the transport. The Roost aliases refer to the
+same protocol and error as `Channel` and `ChannelError`.
+
 A ``Channel`` handles the topics that match a pattern, such as every
 `room:` topic. Clients join a topic, push events to it, and receive the
 events that the server broadcasts to it:

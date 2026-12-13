@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Initial live rendering maps authorization failures to 403 and missing pages
+  to 404. Routes keep broadcasts separate from the browser's event handler.
+- Live pages can select topics asynchronously from the connected mount's state.
+  Subscription selection now runs at connection time. Check access to the
+  initial HTML in `mount` or the route's `authorize` closure.
+- Complete forms and JSON can omit fields with declared Swift defaults.
+  An unchecked nonoptional checkbox on a complete form still means false.
+- A resource controller can build a `ResourceOperations` context from a scope.
+  Existing `ResourceContext` types continue to work. Use `HTTPError` in web
+  code and `RoostChannel` and `RoostChannelError` alongside SwiftNIO.
+- RoostTest collects SSE from producers and streams, including split frames.
+
 ## 4.0.0 — 2026-12-13
 
 Roost 4 re-exports Nexus 3 and requires Spectro 4.2.0 and ESW 1.16.0.
