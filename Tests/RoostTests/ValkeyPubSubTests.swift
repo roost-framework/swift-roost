@@ -19,20 +19,18 @@ struct ValkeyPubSubTests {
             group.addTask { try await first.run() }
             group.addTask { try await second.run() }
             defer { group.cancelAll() }
-            // Publishes until the second server has subscribed.
-            let publishing = Task {
-                while !Task.isCancelled {
-                    try? await first.broadcast("room:1", event: "said", payload: ["body": "hi", "count": 2])
-                    try await Task.sleep(for: .milliseconds(100))
-                }
+            while !first.isSubscribed || !second.isSubscribed {
+                try await Task.sleep(for: .milliseconds(10))
             }
-            defer { publishing.cancel() }
+            try await first.broadcast("room:1", event: "said", payload: ["body": "hi", "count": 2])
             var messages = received.makeAsyncIterator()
             let message = try #require(await messages.next())
             #expect(message.event == "said")
             #expect(message.payload["body"] as? String == "hi")
             #expect(message.payload["count"] as? Int == 2)
         }
+        #expect(!first.isSubscribed)
+        #expect(!second.isSubscribed)
     }
 
     @Test(.timeLimit(.minutes(1)), .enabled(if: StoreBackend.valkeyURL != nil))

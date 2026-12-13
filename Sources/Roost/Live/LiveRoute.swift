@@ -11,7 +11,6 @@ import ServiceLifecycle
 public struct LiveRoute<View: Interactive>: Sendable, Service {
     let host: LiveHost<RoutedLiveView<View>>
     public let path: String
-    private let lifetime: Duration
     private let listeners = LiveListeners()
     /// Publishes a broadcast through the PubSub the route was created with.
     private let relay: (@Sendable (_ info: any Sendable, _ topic: String, _ sender: String?) async throws -> Void)?
@@ -32,7 +31,6 @@ public struct LiveRoute<View: Interactive>: Sendable, Service {
          authorize: @escaping @Sendable (Connection) async throws -> Void) {
         self.host = LiveHost(RoutedLiveView(base: view), capacity: capacity, lifetime: lifetime)
         self.path = path
-        self.lifetime = lifetime
         self.relay = relay
         self.authorize = authorize
     }
@@ -100,7 +98,7 @@ public struct LiveRoute<View: Interactive>: Sendable, Service {
                 let prepared = try await roost_csrfProtection()(conn)
                 let id = conn.params[idParameter] ?? ""
                 let updates = try await LiveRequest.withConnection(prepared, registerTopics: { topics in
-                    listeners.register(id, topics: topics, lifetime: lifetime)
+                    listeners.register(id, topics: topics)
                 }) {
                     try await host.subscribe(id, owner: owner(prepared))
                 }
@@ -264,50 +262,65 @@ extension LiveRoute where View: LivePage, View.Info: Codable {
 
 /// The topics each live instance listens to, and the request of its open stream.
 final class LiveListeners: @unchecked Sendable {
+    final class Registration: Sendable {
+        private let cancel: @Sendable () -> Void
+        init(cancel: @escaping @Sendable () -> Void) { self.cancel = cancel }
+        deinit { cancel() }
+    }
+
     private struct Listener {
         let topics: Set<String>
-        let expiry: ContinuousClock.Instant
         var stream: (token: UUID, conn: Connection)?
     }
 
     private let lock = NSLock()
     private var listeners: [String: Listener] = [:]
+    private var active: [String: Set<String>] = [:]
 
-    /// Instances expire after their ESW lifetime, so registering drops expired ones.
-    func register(_ id: String, topics: [String], lifetime: Duration) {
-        // A failed connected mount may be retried with a different scope.
-        guard !topics.isEmpty else { return remove(id) }
-        let now = ContinuousClock.now
-        lock.withLock {
-            listeners = listeners.filter { $0.value.expiry > now }
-            listeners[id] = Listener(topics: Set(topics), expiry: now + lifetime)
-        }
+    func register(_ id: String, topics: [String]) -> Registration? {
+        guard !topics.isEmpty else { return nil }
+        lock.withLock { listeners[id] = Listener(topics: Set(topics)) }
+        return Registration { [weak self] in self?.remove(id) }
     }
 
-    /// Records the request of an instance's new stream. ESW keeps one stream per
-    /// instance, so it replaces the previous one.
     func open(_ id: String, conn: Connection) -> UUID? {
         lock.withLock {
-            guard listeners[id] != nil else { return nil }
+            guard let listener = listeners[id] else { return nil }
             let token = UUID()
             listeners[id]?.stream = (token, conn)
+            for topic in listener.topics { active[topic, default: []].insert(id) }
             return token
         }
     }
 
     func close(_ id: String, token: UUID) {
-        lock.withLock { if listeners[id]?.stream?.token == token { listeners[id]?.stream = nil } }
+        lock.withLock {
+            // An obsolete stream can finish after the replacement has opened.
+            guard listeners[id]?.stream?.token == token else { return }
+            deactivate(id)
+        }
     }
 
     func remove(_ id: String) {
-        lock.withLock { listeners[id] = nil }
+        lock.withLock {
+            deactivate(id)
+            listeners[id] = nil
+        }
+    }
+
+    private func deactivate(_ id: String) {
+        guard let listener = listeners[id], listener.stream != nil else { return }
+        listeners[id]?.stream = nil
+        for topic in listener.topics {
+            active[topic]?.remove(id)
+            if active[topic]?.isEmpty == true { active[topic] = nil }
+        }
     }
 
     func streams(listeningTo topic: String) -> [(id: String, conn: Connection)] {
         lock.withLock {
-            listeners.compactMap { id, listener in
-                guard listener.topics.contains(topic), let stream = listener.stream else { return nil }
-                return (id, stream.conn)
+            (active[topic] ?? []).compactMap { id in
+                listeners[id]?.stream.map { (id, $0.conn) }
             }
         }
     }

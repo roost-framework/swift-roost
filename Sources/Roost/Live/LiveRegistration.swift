@@ -139,7 +139,12 @@ package final class LiveRegistry: Service, @unchecked Sendable {
     }
 
     func register<View: LivePage>(_ route: LiveRoute<View>) where View.Info: Codable {
-        let page = Page(type: String(reflecting: View.Info.self), deliver: { json, topic, sender in
+        let type = liveBroadcastName(View.Info.self)
+        if pubSub is ValkeyPubSub, type.contains("(unknown context at $") {
+            Logger(label: "roost.live").warning(
+                "Private live Info on \(route.path) needs a LiveBroadcastMessage.broadcastName across replicas.")
+        }
+        let page = Page(type: type, deliver: { json, topic, sender in
             guard let info = try? JSONDecoder().decode(View.Info.self, from: json) else {
                 Logger(label: "roost.live").error("Live page couldn't decode a broadcast", metadata: ["topic": .string(topic)])
                 return

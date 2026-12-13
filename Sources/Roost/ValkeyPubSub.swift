@@ -35,6 +35,12 @@ public final class ValkeyPubSub: RoostPubSub, Service, @unchecked Sendable {
     private let local = InMemoryPubSub()
     private let lock = NSLock()
     private var running = false
+    private var subscribed = false
+
+    /// True while the Valkey subscription is active. A readiness endpoint can use
+    /// this to keep a replica out of rotation until it can receive broadcasts.
+    /// This is a local observation, not a ping or a guarantee of future delivery.
+    public var isSubscribed: Bool { lock.withLock { subscribed } }
 
     /// - Parameters:
     ///   - url: `valkey://[user[:password]@]host[:port][/database]`, or `valkeys://` for TLS.
@@ -103,6 +109,8 @@ public final class ValkeyPubSub: RoostPubSub, Service, @unchecked Sendable {
         while !Task.isCancelled {
             do {
                 try await client.subscribe(to: [channel]) { subscription in
+                    lock.withLock { subscribed = true }
+                    defer { lock.withLock { subscribed = false } }
                     for try await message in subscription {
                         do {
                             let message = try PubSubMessage(json: Data(message.message))

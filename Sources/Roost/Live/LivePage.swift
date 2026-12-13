@@ -85,46 +85,57 @@ extension LivePage {
 
 /// Keep transport messages out of the application's browser event handler.
 struct RoutedLiveView<Base: Interactive>: Interactive {
+    struct State: Sendable {
+        let value: Base.State
+        // Kept during reconnects, released with the session, even on a failed mount.
+        let registration: LiveListeners.Registration?
+    }
+
     let base: Base
 
-    func mount(_ context: LiveContext) async throws -> Base.State {
-        let state = try await base.mount(context)
+    func mount(_ context: LiveContext) async throws -> State {
+        let value = try await base.mount(context)
+        var registration: LiveListeners.Registration?
         if let page = base as? any LivePage<Base.State>, let conn = LiveRequest.connection {
             if !context.isConnected {
                 // Older pages can throw here to deny the initial HTML request.
                 _ = try page.topics(conn, context: context)
             } else if let register = LiveRequest.current?.registerTopics {
-                register(try await page.topics(conn, context: context, state: state))
+                registration = register(try await page.topics(conn, context: context, state: value))
             }
         }
-        return state
+        return State(value: value, registration: registration)
     }
 
-    func handleEvent(_ event: LiveEvent, state: Base.State) async throws -> Base.State {
+    func handleEvent(_ event: LiveEvent, state: State) async throws -> State {
+        let next: Base.State
         if event.name == LiveRequest.infoEvent, let page = base as? any LivePage<Base.State> {
-            return try await page.receiveBroadcast(state: state)
+            next = try await page.receiveBroadcast(state: state.value)
+        } else {
+            next = try await base.handleEvent(event, state: state.value)
         }
-        return try await base.handleEvent(event, state: state)
+        return State(value: next, registration: state.registration)
     }
 
-    func handleParams(_ location: LiveLocation, state: Base.State) async throws -> Base.State {
-        try await base.handleParams(location, state: state)
+    func handleParams(_ location: LiveLocation, state: State) async throws -> State {
+        let next = try await base.handleParams(location, state: state.value)
+        return State(value: next, registration: state.registration)
     }
 
-    func render(_ state: Base.State) -> ESWLiveRender { base.render(state) }
-    func title(_ state: Base.State) -> String? { base.title(state) }
+    func render(_ state: State) -> ESWLiveRender { base.render(state.value) }
+    func title(_ state: State) -> String? { base.title(state.value) }
 }
 
 // ESW checks the hosted type for cached rendering, including duplicate fragment IDs.
 extension RoutedLiveView: CachedInteractive where Base: CachedInteractive {
-    func render(_ state: Base.State, cache: inout LiveRenderCache) -> ESWLiveRender {
-        base.render(state, cache: &cache)
+    func render(_ state: State, cache: inout LiveRenderCache) -> ESWLiveRender {
+        base.render(state.value, cache: &cache)
     }
 }
 
 struct LiveRequest: Sendable {
     let conn: Connection
-    let registerTopics: (@Sendable ([String]) -> Void)?
+    let registerTopics: (@Sendable ([String]) -> LiveListeners.Registration?)?
 
     @TaskLocal static var current: LiveRequest?
     static var connection: Connection? { current?.conn }
@@ -138,7 +149,7 @@ struct LiveRequest: Sendable {
     /// ESW's queued operations inherit these task locals from the submitting
     /// request, including when they wait for a previous event to finish.
     static func withConnection<T>(
-        _ conn: Connection, registerTopics: (@Sendable ([String]) -> Void)? = nil,
+        _ conn: Connection, registerTopics: (@Sendable ([String]) -> LiveListeners.Registration?)? = nil,
         operation: () async throws -> T
     ) async throws -> T {
         let forms = FormRenderContext(connection: conn)

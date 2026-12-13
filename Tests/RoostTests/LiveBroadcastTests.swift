@@ -6,6 +6,38 @@ import Testing
 
 @Suite("Live broadcasts from the domain")
 struct LiveBroadcastTests {
+    @Test func explicitMessageNamesAreStableAndExistingTagsAreUnchanged() {
+        enum First: LiveBroadcastMessage {
+            static let broadcastName = "room.changed.v1"
+            case changed
+        }
+        enum Renamed: LiveBroadcastMessage {
+            static let broadcastName = "room.changed.v1"
+            case changed
+        }
+        #expect(liveBroadcastName(First.self) == "named:room.changed.v1")
+        #expect(liveBroadcastName(First.self) == liveBroadcastName(Renamed.self))
+        #expect(liveBroadcastName(Room.Info.self) == String(reflecting: Room.Info.self))
+    }
+
+    @Test func topicRegistrationLivesAsLongAsTheConnectedState() throws {
+        let listeners = LiveListeners()
+        let conn = TestConnection.build()
+        var registration = listeners.register("page", topics: ["one", "one", "two"])
+        let first = try #require(listeners.open("page", conn: conn))
+        let second = try #require(listeners.open("page", conn: conn))
+        listeners.close("page", token: first)
+        #expect(listeners.streams(listeningTo: "one").count == 1)
+        listeners.close("page", token: second)
+        #expect(listeners.streams(listeningTo: "one").isEmpty)
+        #expect(listeners.open("page", conn: conn) != nil)
+        #expect(listeners.streams(listeningTo: "two").count == 1)
+        withExtendedLifetime(registration) {}
+        registration = nil
+        #expect(listeners.streams(listeningTo: "two").isEmpty)
+        #expect(listeners.open("page", conn: conn) == nil)
+    }
+
     /// A page the browser only displays: it handles no events.
     fileprivate struct Board: LivePage {
         func mount(_ conn: Connection, context: LiveContext) async throws -> Int { 0 }
