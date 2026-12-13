@@ -72,6 +72,14 @@ public struct ScopedRepo<Model: Schema, Owner: PrimaryKeyType>: Sendable {
         return record
     }
 
+    #if SPECTRO_SCOPED_CHANGESETS
+    /// Saves the context's changeset with the same validations, constraints and callbacks
+    /// as `repo.save`. The owner is bound at the SQL write, even after a preparation.
+    public func save(_ changeset: ModelChangeset<Model>) async throws -> Model {
+        try await repo.save(changeset.scoped(ownerField, to: owner))
+    }
+    #endif
+
     /// Inserts a new record with `changes` applied, owned by ``owner``.
     ///
     /// - Throws: `SpectroError.invalidSchema` when a changed property isn't a

@@ -9,14 +9,13 @@ import Spectro
 /// JSON bodies into ``Changes``:
 ///
 /// ```swift
-/// extension Bookmark {
-///     static let editable = Permitted<Bookmark>(\.title, \.url, \.note, \.read)
+/// struct BookmarksContext {
+///     static let permitted = Permitted<Bookmark>(\.title, \.url, \.note, \.read)
+///     // ...
 /// }
 ///
-/// static func create(_ conn: Connection) async throws -> Connection {
-///     let changes = try conn.permit(Bookmark.editable)
-///     ...
-/// }
+/// let changes = try conn.permit(BookmarksContext.permitted)
+/// let bookmark = try await context.create(changes)
 /// ```
 ///
 /// A request can't set a field the list leaves out, such as `userId`. The

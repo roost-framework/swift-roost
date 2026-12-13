@@ -154,12 +154,16 @@ ReadingRoom/
 └── Tests/ReadingRoomTests/
 ```
 
-Add business rules to the context, in its `validate(_:)` or its operations. Add transport behavior
-to controllers, and keep routes as the table of endpoints. Change the typed view and template together when their inputs change.
+Put model rules in the context's `changeset` function. Create, update and live
+preview all call it. See <doc:DataAndMigrations> for the write path and how to
+migrate the `validate(_:)` generated for Roost 3.6 and earlier. Controllers
+handle HTTP and routes list the endpoints. Change the typed view and template
+together when their inputs change.
 Generators refuse file overwrites; after generation, the files are yours to edit.
 
 The local `examples/Roost` reading-list app demonstrates this structure with
 validation, filtering, private reading queues, and PostgreSQL workflow tests.
+It keeps the earlier validation API to build with released dependencies.
 Its `./dev` and `./check` helpers own local setup and disposable test databases.
 
 ### Choose the output you need

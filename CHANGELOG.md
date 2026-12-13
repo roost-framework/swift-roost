@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Use one `ModelChangeset` for live previews and writes. `requireValid()`
+  reports the same local field errors as `repo.save`. With the sibling Spectro
+  checkout, `ScopedRepo.save` also enforces ownership in the SQL write.
 - Filtered path parameters such as `/ping/:token` now appear as route patterns
   in request logs and traces. Logs, traces, and dev metrics omit raw paths for
   unmatched requests.

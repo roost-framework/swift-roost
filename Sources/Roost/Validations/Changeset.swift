@@ -25,23 +25,14 @@ public enum ValidationStrategy: Sendable {
 
 // MARK: - Changeset
 
-/// Validates a decoded input value, such as a login form, with typed rules.
+/// Validates a standalone input value, such as a login form. For a model
+/// write, use the context's ``ModelChangeset`` as in <doc:DataAndMigrations>.
+///
 /// ```swift
-/// struct CreatePostInput: Sendable {
-///     let title: String
-///     let body: String
-/// }
-///
-/// var changeset = InputValidation(data: input, action: .create)
-/// await changeset.validate(using: [
-///     .required("title") { $0.title },
-///     .length("body", { $0.body }, min: 10),
-/// ])
-///
-/// if changeset.isValid {
-///     let data = try changeset.requireValid()
-///     // save to database...
-/// }
+/// let credentials = try conn.permit(Credentials.self)
+/// var input = InputValidation(data: credentials)
+/// await input.validate(using: [.email("email") { $0.email }])
+/// let valid = try input.requireValid()
 /// ```
 public struct InputValidation<T: Sendable>: Sendable {
     /// The data being validated.

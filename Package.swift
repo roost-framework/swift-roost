@@ -19,6 +19,11 @@ func ecosystem(_ name: String, from version: Version,
     return .package(url: "https://github.com/roost-framework/\(name).git", from: version, traits: traits)
 }
 
+// Until Spectro's scoped changesets are released, enable them with the sibling checkout.
+// Remove this switch when raising the Spectro minimum and publish Roost before the CLI.
+let scopedChangesets: [SwiftSetting] = ProcessInfo.processInfo.environment["ROOST_ECOSYSTEM_PATH"] == nil
+    ? [] : [.define("SPECTRO_SCOPED_CHANGESETS")]
+
 let package = Package(
     name: "swift-roost",
     platforms: [
@@ -129,7 +134,8 @@ let package = Package(
                 .product(name: "JobsPostgres", package: "swift-jobs-postgres"),
                 .product(name: "PostgresMigrations", package: "postgres-migrations"),
                 .product(name: "PostgresNIO", package: "postgres-nio"),
-            ]
+            ],
+            swiftSettings: scopedChangesets
         ),
         .target(
             name: "RoostTest",
@@ -154,7 +160,8 @@ let package = Package(
                 .product(name: "NIOSSL", package: "swift-nio-ssl"),
                 .product(name: "PostgresNIO", package: "postgres-nio"),
                 .product(name: "Logging", package: "swift-log"),
-            ]
+            ],
+            swiftSettings: scopedChangesets
         ),
         .testTarget(
             name: "RoostMacrosTests",

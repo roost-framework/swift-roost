@@ -27,134 +27,129 @@ in contexts and routes that should support transaction-owned repositories in
 tests. A database must be configured, or a repository injected, before calling
 these helpers.
 
-### Scope a context to its owner
+### Write a model through its context
 
-A ``ScopedRepo`` limits a repository to the records one owner holds. Build it
-once, when the context is created, and every method of the context inherits the
-ownership rule:
+Start with the context's `permitted` list and `changeset` function. The list
+controls which fields clients can submit. The function holds the rules for
+saving a record, including calls from outside HTTP.
 
 ```swift
 struct BookmarksContext: Sendable {
-    let bookmarks: ScopedRepo<Bookmark, UUID>
+    let repo: any Repo
+    static let permitted = Permitted<Bookmark>(\.title, \.url, \.note, \.read)
 
-    init(repo: any Repo, reader: ReaderScope) {
-        bookmarks = repo.scoped(\Bookmark.userId, to: reader.userID)
+    static func changeset(_ changes: Changes<Bookmark>, for record: Bookmark? = nil) throws -> ModelChangeset<Bookmark> {
+        try changes.trimmingWhitespace().changeset(for: record)
+            .validateRequired(\.title, \.url)
+            .validateLength(\.title, max: 160)
+            .validateLength(\.note, max: 2000)
     }
 
-    func listBookmarks() async throws -> [Bookmark] {
-        try await bookmarks.query().orderBy(\.createdAt, .asc).all()
+    func create(_ changes: Changes<Bookmark>) async throws -> Bookmark {
+        try await repo.save(Self.changeset(changes))
     }
 
-    func updateBookmark(id: UUID, with changes: Changes<Bookmark>) async throws -> Bookmark {
-        try await bookmarks.update(id, Bookmark.validate(changes))
+    func update(_ id: UUID, with changes: Changes<Bookmark>) async throws -> Bookmark {
+        let record = try await repo.getOrFail(Bookmark.self, id: id)
+        return try await repo.save(Self.changeset(changes, for: record))
     }
+}
+```
 
-    func deleteBookmark(id: UUID) async throws {
-        try await bookmarks.delete(id)
-    }
+An HTML or JSON controller needs only these two lines to create a bookmark.
+
+```swift
+let changes = try conn.permit(BookmarksContext.permitted)
+let bookmark = try await BookmarksContext(repo: conn.repo()).create(changes)
+```
+
+``Nexus/Connection/permit(_:decoder:)-(Permitted<Model>,_)`` decodes a
+``Permitted`` list into typed ``Changes``. Fields outside the list, such as
+`userId`, are ignored. JSON can use a property's Swift name or its declared
+column alias, such as `display_name` for `@Column("display_name") var name`.
+
+The context turns those values into a ``ModelChangeset``, Spectro's writable
+changeset. Passing the loaded record selects an update and gives validators
+access to stored fields. Only submitted changes are written. A nonempty edit
+also touches `updatedAt` when the model declares that timestamp.
+
+### Preview the same rules in a live form
+
+```swift
+let changes = try FormValues(values).decode(BookmarksContext.permitted)
+try BookmarksContext.changeset(changes).requireValid()
+```
+
+Pass `for: record` on an edit. `requireValid()` checks local rules without
+writing, preparing a transaction or querying PostgreSQL. Submit through
+`create` or `update` even after a successful preview. See <doc:LivePages>.
+
+Declare a database constraint on the same changeset when the database enforces
+a rule. For example, a user changeset can include this call.
+
+```swift
+.uniqueConstraint(\.email, name: "users_email_key", message: "Email is already taken")
+```
+
+`save` runs the local checks and writes through Spectro with the changeset's
+transaction hooks. Local failures and violations of named constraints become
+``ValidationErrors``. The resource controller redisplays the form or returns
+JSON with status 422. Unrelated database errors propagate.
+
+### Choose what omission means
+
+By default, an omitted optional field keeps its stored value in JSON and
+becomes `nil` in a form. An unchecked checkbox sets a nonoptional Boolean to
+`false`. Use ``Permitted/partial`` for an edit that displays only some fields.
+
+```swift
+let changes = try conn.permit(BookmarksContext.permitted.partial)
+let bookmark = try await context.update(id, with: changes)
+```
+
+Now every omitted field stays unchanged in both formats. A required title can
+come from the stored bookmark. Send an empty form value or JSON `null` to
+clear an optional field. Send `false` explicitly to uncheck a Boolean in a
+partial edit.
+
+### Scope a context to its owner
+
+For a reader's private bookmarks, keep the same `permitted` and `changeset`
+and store a ``ScopedRepo`` in the context. Obtain the reader from the
+authenticated session as in <doc:AuthenticationAndSessions>.
+
+```swift
+let bookmarks: ScopedRepo<Bookmark, UUID>
+
+init(repo: any Repo, reader: ReaderScope) {
+    bookmarks = repo.scoped(\Bookmark.userId, to: reader.userID)
+}
+
+func create(_ changes: Changes<Bookmark>) async throws -> Bookmark {
+    try await bookmarks.save(Self.changeset(changes))
+}
+
+func update(_ id: UUID, with changes: Changes<Bookmark>) async throws -> Bookmark {
+    let record = try await bookmarks.get(id)
+    return try await bookmarks.save(Self.changeset(changes, for: record))
 }
 ```
 
-This snippet assumes the `Bookmark` generated in <doc:CLIAndGenerators> and the
-`ReaderScope` from <doc:AuthenticationAndSessions>. `query()` and `get(_:)` only
-return the owner's records. `update(_:_:)` and `delete(_:)` match the primary
-key and the owner in one SQL statement, so a method doesn't read a record
-before changing it. Another owner's record and a missing one are both a 404.
-`insert(_:)` sets the owner itself, so a request can't choose it.
+The scope supplies the owner on insert. An update loads the owner's record
+for validation, then matches both its primary key and its owner in the SQL
+write. If ownership changes between those steps, the previous owner gets a
+404. An empty edit checks the scope again without touching timestamps.
+`query()`, `get(_:)` and `delete(_:)` use the same owner.
 
-Contexts that pass the owner to each method and keep the ownership predicate
-in every query, as roost-cli generates them, still work; a scoped repository
-removes the need to repeat it.
+Until the next Spectro release, scoped `save` requires the sibling checkouts
+through `ROOST_ECOSYSTEM_PATH`. Existing projects can keep their generated
+contexts. To migrate, move the model rules into `changeset`, route both writes
+through `save`, then use `requireValid()` for previews.
 
-### Write typed changes
+### Validate input without a stored model
 
-``Changes`` holds the values to write to a model, each named by a key path, so
-the compiler checks the property name and the value's type:
-
-```swift
-let changes = Changes<Bookmark>().setting(\.read, to: true)
-try await repo.update(Bookmark.self, id: id, changes)
-```
-
-Writes through ``Changes`` set an `updatedAt` timestamp to the current time
-unless the changes set it themselves. Empty changes write nothing. Spectro's `update(_:id:changes:)` takes a
-dictionary keyed by property name instead; a misspelled key fails only when the
-query runs.
-
-### Permit and validate at the domain boundary
-
-Declare the fields a request may set once, as a ``Permitted`` value, and decode
-them from both HTML forms and JSON bodies with
-``Nexus/Connection/permit(_:decoder:)-(Permitted<Model>,_)``:
-
-```swift
-extension Bookmark {
-    static let editable = Permitted<Bookmark>(\.title, \.url, \.note, \.read)
-
-    static func validate(_ changes: Changes<Bookmark>) async throws -> Changes<Bookmark> {
-        try await changes.trimmingWhitespace().validated(using: [
-            .required(\.title),
-            .length(\.title, max: 160),
-            .length(\.note, max: 2000),
-        ])
-    }
-}
-
-// In a controller action:
-let bookmark = try await context.createBookmark(conn.permit(Bookmark.editable))
-```
-
-Each field decodes as its property's type. Fields the list leaves out, such as
-`userId`, are ignored. A JSON body may also name a field the way `@Schema`
-encodes it, including an explicit alias such as `@Column("display_name") var name`.
-A client can therefore send back the same field names it read. By default, an
-omitted optional field keeps its stored value in JSON and becomes `nil` in a
-form. An unchecked checkbox in a full form sets a nonoptional Boolean to `false`.
-
-For an edit that shows only some of the fields, use ``Permitted/partial``.
-In both forms and JSON, omitted fields stay out of the changes. When you
-validate against the record, a required title can come from the stored bookmark.
-
-```swift
-let edits = try conn.permit(Bookmark.editable.partial)
-let write = try edits.changeset(for: bookmark).validateRequired(\.title)
-```
-
-Send an empty form value or JSON `null` to clear an optional field. Send
-`false` explicitly to uncheck a Boolean in a partial edit. Browsers omit
-unchecked checkboxes, so use the full list for a standard checkbox form.
-
-The key path rules of ``ValidatorRule`` name each field
-after the schema property, and ``ValidationErrors`` uses that name, which is
-also the form field's name. A rule checks only the fields the changes set,
-except `required`, which treats a missing field as blank. The other rules skip
-a blank string, as Ecto casts `""` to `nil`, so a field left empty shows only
-"can't be blank", not a format error under it as well. Adding a column then
-means changing the schema, the permitted list, and any rule for the field.
-
-When the database enforces a business rule, turn the decoded edits into a
-``ModelChangeset``. It is Spectro's writable changeset, so key-path validators,
-named constraints and transaction hooks travel with the write. For example, a
-registration context can declare the unique index that owns the email rule:
-
-```swift
-let write = try changes.changeset()
-    .validateRequired(\.email)
-    .uniqueConstraint(\.email, name: "users_email_key", message: "Email is already taken")
-let user = try await repo.save(write)
-```
-
-Pass a loaded record to `changes.changeset(for: user)` for an update. A missing
-optional JSON key leaves its column alone. An explicit `null` clears it.
-`repo.save` reports local validation failures and violations of declared
-constraints as ``ValidationErrors``. The resource controller can then redisplay
-the submitted fields or return a 422 to a JSON client. PostgreSQL errors for
-unrelated constraints propagate. Keep owner-scoped writes on ``ScopedRepo``
-so the database still matches both the owner and the ID in the write.
-
-For a separate input such as login credentials, decode its struct with
-``Nexus/Connection/permit(_:decoder:)-(T.Type,_)`` and check its fields with
-``InputValidation``. Existing code can use its original name, ``Changeset``.
+For login credentials, decode a struct with
+``Nexus/Connection/permit(_:decoder:)-(T.Type,_)`` and use ``InputValidation``.
 
 ```swift
 var input = InputValidation(data: credentials)
@@ -162,8 +157,8 @@ await input.validate(using: [.email("email") { $0.email }])
 let valid = try input.requireValid()
 ```
 
-Normalize input deliberately before validation. Never accept an ownership field
-from the submitted body in place of the authenticated identity.
+The older ``Changeset`` name is an alias for this input validator.
+Use ``ModelChangeset`` for model writes.
 
 ### Write a migration
 

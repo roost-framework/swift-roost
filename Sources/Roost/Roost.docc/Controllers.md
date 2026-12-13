@@ -85,8 +85,16 @@ struct RecipesContext: ResourceContext {
 
     func list() async throws -> [Recipe] { try await recipes.query().all() }
     func get(_ id: UUID) async throws -> Recipe { try await recipes.get(id) }
-    func create(_ changes: Changes<Recipe>) async throws -> Recipe { try await recipes.insert(changes) }
-    func update(_ id: UUID, with changes: Changes<Recipe>) async throws -> Recipe { try await recipes.update(id, changes) }
+    static func changeset(_ changes: Changes<Recipe>, for record: Recipe? = nil) throws -> ModelChangeset<Recipe> {
+        try changes.changeset(for: record).validateRequired(\.title)
+    }
+    func create(_ changes: Changes<Recipe>) async throws -> Recipe {
+        try await recipes.save(Self.changeset(changes))
+    }
+    func update(_ id: UUID, with changes: Changes<Recipe>) async throws -> Recipe {
+        let record = try await get(id)
+        return try await recipes.save(Self.changeset(changes, for: record))
+    }
     func delete(_ id: UUID) async throws { try await recipes.delete(id) }
 }
 ```
@@ -319,8 +327,8 @@ Fields the type doesn't declare are dropped, so a form can't set `userId` or
 
 A missing or invalid field throws ``ValidationErrors`` naming the field, so the
 action can render the form again with status 422. A malformed JSON body is a
-400 response. Domain rules, such as a minimum length, belong in the context or
-a ``Changeset``.
+400 response. Put model rules such as a minimum length in the context's
+`changeset` function. Use ``InputValidation`` for a standalone input struct.
 
 To decode form values outside a request, for example in a test, use
 ``FormValues/decode(as:)``.
@@ -333,13 +341,10 @@ When the parameters set a model's columns, list them by key path in a
 ``Changes`` for the model:
 
 ```swift
-extension Recipe {
-    static let editable = Permitted<Recipe>(\.title, \.servings, \.vegetarian, \.notes)
-}
-
 static func create(_ conn: Connection) async throws -> Connection {
     do {
-        let recipe = try await RecipesContext(repo: conn.repo()).createRecipe(conn.permit(Recipe.editable))
+        let context = try await RecipesContext(conn)
+        let recipe = try await context.create(conn.permit(RecipesContext.permitted))
         return conn.redirect(to: "/recipes/\(recipe.id)")
     } catch let errors as ValidationErrors {
         return try conn.render(RecipeNewView(values: conn.bodyParams, errors: errors),

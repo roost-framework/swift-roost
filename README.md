@@ -108,11 +108,11 @@ Peregrine? Follow the [upgrade guide](guides/renaming-to-roost.md).
   compiler rejects a route to an undeclared action or an action without a
   function. `resources` routes REST actions with `only:` and `except:`, and
   controller plugs run before the actions you choose.
-- **Permitted parameters and typed changes.** `conn.permit(RecipeParams.self)`
-  decodes form, query, path, or JSON parameters into a type, and
-  `conn.permit(Recipe.editable)` decodes a model's permitted fields into
-  `Changes` named by key path. Undeclared fields can't be mass-assigned, and
-  invalid values become 422 responses.
+- **One changeset per operation.** `conn.permit(RecipesContext.permitted)`
+  decodes only the listed fields. Define model rules once in the context's
+  `changeset` function. Live previews call `requireValid()`, and create and
+  update call `repo.save`. HTML and JSON use the same field errors and status
+  422. See [Data and migrations](Sources/Roost/Roost.docc/DataAndMigrations.md).
 - **Logs and traces per action.** One log line per request names the action,
   route, and parameters, with passwords and tokens filtered. Tracing spans are
   named after routes, with a child span per action.

@@ -3,19 +3,14 @@ import Spectro
 
 /// Values to write to a `Model`, each named by a key path to one of its properties.
 ///
-/// Spectro's `update(_:id:changes:)` takes a `[String: any Sendable]`
-/// dictionary, so a misspelled column or a value of the wrong type fails only
-/// when the query runs. `Changes` names each field with a key path, so the
-/// compiler checks both:
+/// Decode with ``Permitted`` and pass the result to your context. The context
+/// builds a ``ModelChangeset`` with ``changeset(for:)``. See <doc:DataAndMigrations>
+/// for the shared HTML, JSON and live workflow.
 ///
 /// ```swift
-/// let changes = Changes<Bookmark>().setting(\.read, to: true)
-/// try await repo.update(Bookmark.self, id: id, changes)
+/// let changes = try conn.permit(BookmarksContext.permitted)
+/// let bookmark = try await context.create(changes)
 /// ```
-///
-/// Decode changes from a request with ``Permitted``, check them with the key
-/// path rules of ``ValidatorRule``, and write them with
-/// ``Spectro/Repo/update(_:id:_:)`` or a ``ScopedRepo``.
 ///
 /// Field names come from the `_keyPathToColumn` table that `@Schema`
 /// generates. A key path missing from that table, such as a computed
@@ -89,7 +84,8 @@ public struct Changes<Model: Schema>: Sendable {
         return copy
     }
 
-    /// Checks these changes with `rules`.
+    /// Checks these changes with `rules`. Use ``changeset(for:)`` for model
+    /// writes that share validation with an edit form or database constraints.
     ///
     /// ```swift
     /// let valid = try await changes.validated(using: [
@@ -158,11 +154,20 @@ public struct Changes<Model: Schema>: Sendable {
 /// Spectro's writable changeset, with key-path validators, named constraints and transaction hooks.
 public typealias ModelChangeset<Model: Schema> = Spectro::Changeset<Model>
 
+extension ModelChangeset {
+    /// Check the same local rules as `repo.save` without writing or running transaction
+    /// hooks. Live validation can use this before a submit. Database constraints are
+    /// checked by the database when saving.
+    public func requireValid() throws {
+        guard isValid else { throw ValidationErrors(errorPayload) }
+    }
+}
+
 extension Repo {
     /// Writes a model changeset, preserving its declared constraints and transaction hooks.
     /// Local validation and declared database constraints both throw field-level ``ValidationErrors``.
     public func save<T: Schema>(_ changeset: ModelChangeset<T>) async throws -> T {
-        guard changeset.isValid else { throw ValidationErrors(changeset.errorPayload) }
+        try changeset.requireValid()
         do {
             switch changeset.action ?? (changeset.data == nil ? .insert : .update) {
             case .insert: return try await insert(changeset)

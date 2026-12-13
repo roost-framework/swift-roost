@@ -91,6 +91,61 @@ struct ChangesTests {
         #expect(throws: SpectroError.self) { try Changes<Note>().setting(\.shoutedTitle, to: "x").changeset() }
     }
 
+    @Test func previewUsesTheSameRulesAndFieldErrorsAsSave() async throws {
+        let changes = try FormValues(["title": "  "]).decode(Note.editable.partial)
+        let write = try changes.changeset().validateRequired(\.title).addError(\.body, message: "reserved")
+        let errors = try #require(throws: ValidationErrors.self) { try write.requireValid() }
+        #expect(errors["title"] == ["can't be blank"])
+        #expect(errors["body"] == ["reserved"])
+        var stored = Note()
+        stored.title = "Stored"
+        let update = try Changes<Note>().changeset(for: stored).validateRequired(\.title)
+        try update.requireValid()
+    }
+
+    #if SPECTRO_SCOPED_CHANGESETS
+    @Test(.enabled(if: PostgresTestDatabase.database != nil))
+    func scopedSavesPreserveRulesAndTheOwnerPredicate() async throws {
+        let database = try #require(PostgresTestDatabase.database)
+        let client = try SpectroClient(configuration: database.spectroConfiguration())
+        do {
+            try await client.sandbox { repo in
+                try await repo.executeRawSQL("""
+                    CREATE TEMP TABLE notes (
+                        id uuid PRIMARY KEY DEFAULT gen_random_uuid(), owner_id uuid NOT NULL,
+                        title text UNIQUE, body text, pinned bool DEFAULT false, rating integer DEFAULT 0,
+                        updated_at timestamptz NOT NULL)
+                    """)
+                let owner = UUID(), stranger = UUID()
+                let notes = repo.scoped(\Note.ownerId, to: owner)
+                let other = repo.scoped(\Note.ownerId, to: stranger)
+                let input = try FormValues(["title": "First", "body": "Text"]).decode(Note.editable.partial)
+                let create = try input.changeset().validateRequired(\.title)
+                    .uniqueConstraint(\.title, name: "notes_title_key")
+                let saved = try await notes.save(create)
+                #expect(saved.ownerId == owner)
+                let clear = try FormValues(["body": ""]).decode(Note.editable.partial)
+                let edit = try clear.changeset(for: saved).validateRequired(\.title).prepareChanges { write, _ in
+                    write.putChange(\.ownerId, stranger).putChange(\.rating, 3)
+                }
+                let updated = try await notes.save(edit)
+                #expect(updated.body == nil && updated.title == "First" && updated.rating == 3)
+                #expect(updated.ownerId == owner)
+                await #expect(performing: { try await other.save(edit) }, throws: isNotFound)
+                let invalid = create.addError(\.title, message: "reserved")
+                let rejected = await #expect(throws: ValidationErrors.self) { try await notes.save(invalid) }
+                #expect(rejected?["title"] == ["reserved"])
+                let duplicate = await #expect(throws: ValidationErrors.self) { try await notes.save(create) }
+                #expect(duplicate?["title"] == ["has already been taken"])
+            }
+        } catch {
+            await client.shutdown()
+            throw error
+        }
+        await client.shutdown()
+    }
+    #endif
+
     @Test(.enabled(if: PostgresTestDatabase.database != nil))
     func modelChangesetsCarryConstraintsAndHooksThroughTheWrite() async throws {
         let database = try #require(PostgresTestDatabase.database)

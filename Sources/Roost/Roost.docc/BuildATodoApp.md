@@ -142,8 +142,8 @@ The generated ownership column cannot be changed through these operations.
 Every read, update and delete checks ownership; missing and foreign-owned IDs
 return 404. The fields a request may set are declared once, in the context's
 `permitted`, and decoded by both the HTML and JSON controllers. The context's
-`validate(_:)` runs inside `create` and `update`, so it also runs when a caller
-uses the context directly.
+`changeset` runs inside `create` and `update`, so callers outside HTTP get the
+same checks. Generators targeting Roost 3.6 and earlier call `validate(_:)` here.
 
 The server logs one line per request with the action that handled it, such as
 `POST /todos → TodoController.create → 303 in 4.2ms`. Its parameters are

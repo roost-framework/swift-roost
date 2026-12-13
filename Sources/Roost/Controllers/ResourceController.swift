@@ -155,8 +155,16 @@ public enum RESTAction: String, Sendable, CaseIterable {
 ///
 ///     func list() async throws -> [Bookmark] { try await bookmarks.query().all() }
 ///     func get(_ id: UUID) async throws -> Bookmark { try await bookmarks.get(id) }
-///     func create(_ changes: Changes<Bookmark>) async throws -> Bookmark { try await bookmarks.insert(changes) }
-///     func update(_ id: UUID, with changes: Changes<Bookmark>) async throws -> Bookmark { try await bookmarks.update(id, changes) }
+///     static func changeset(_ changes: Changes<Bookmark>, for record: Bookmark? = nil) throws -> ModelChangeset<Bookmark> {
+///         try changes.changeset(for: record).validateRequired(\.title)
+///     }
+///     func create(_ changes: Changes<Bookmark>) async throws -> Bookmark {
+///         try await bookmarks.save(Self.changeset(changes))
+///     }
+///     func update(_ id: UUID, with changes: Changes<Bookmark>) async throws -> Bookmark {
+///         let record = try await get(id)
+///         return try await bookmarks.save(Self.changeset(changes, for: record))
+///     }
 ///     func delete(_ id: UUID) async throws { try await bookmarks.delete(id) }
 /// }
 /// ```
