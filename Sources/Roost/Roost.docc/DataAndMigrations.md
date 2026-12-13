@@ -141,10 +141,12 @@ write. If ownership changes between those steps, the previous owner gets a
 404. An empty edit checks the scope again without touching timestamps.
 `query()`, `get(_:)` and `delete(_:)` use the same owner.
 
-Until the next Spectro release, scoped `save` requires the sibling checkouts
-through `ROOST_ECOSYSTEM_PATH`. Existing projects can keep their generated
-contexts. To migrate, move the model rules into `changeset`, route both writes
-through `save`, then use `requireValid()` for previews.
+Scoped `save` currently requires the sibling checkouts. Set
+`ROOST_ECOSYSTEM_PATH` for both generation and compilation. See
+<doc:BuildATodoApp#Verify-the-generated-release> for the complete check.
+Existing projects can keep their generated contexts. To migrate, move the
+model rules into `changeset`, route both writes through `save`, then use
+`requireValid()` for previews.
 
 ### Validate input without a stored model
 

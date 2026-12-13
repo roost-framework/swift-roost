@@ -54,9 +54,9 @@ setting. Roost doesn't fall back to an unencrypted connection, so `prefer` and
 
 | Variable | Build-time purpose |
 | --- | --- |
-| `ROOST_FRAMEWORK_PATH` | Framework checkout used by generated manifests. |
+| `ROOST_FRAMEWORK_PATH` | Explicit framework checkout. Takes precedence over the framework in `ROOST_ECOSYSTEM_PATH`. |
 | `ROOST_ESW_PATH` | Optional ESW development checkout, taking precedence over ecosystem mode. |
-| `ROOST_ECOSYSTEM_PATH` | Optional parent directory containing all companion source checkouts. |
+| `ROOST_ECOSYSTEM_PATH` | Parent of `swift-roost` (or `Roost`), `Spectro`, `Nexus` and `esw`. Set it for both generation and compilation to try scoped model changesets. |
 
 Leave all three overrides unset to resolve published Roost,
 ESW, Spectro, and Nexus. These values affect SwiftPM resolution, not database

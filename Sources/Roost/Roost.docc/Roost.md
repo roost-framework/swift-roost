@@ -12,9 +12,10 @@ Start with <doc:GettingStarted>, or with <doc:ComingFromPhoenix> if you know
 Phoenix. For a complete workflow, follow <doc:BuildATodoApp> through
 authentication, an ownership-scoped resource, tests, and a release.
 
-These pages document Roost 3.6.0 with Nexus 2.x (from 2.1.0), Spectro 4.x (from 4.1.0), and ESW 1.x (from 1.14.0).
-Generated apps resolve published packages directly. See <doc:ProjectStatus>
-for the current implementation boundaries.
+Generated apps use the published Roost 3.6.0, Nexus 2.x (from 2.1.0),
+Spectro 4.x (from 4.1.0) and ESW 1.x (from 1.14.0) by default. This guide
+also covers model changesets in the development checkouts. See
+<doc:ProjectStatus> for the current release boundaries.
 
 ## Topics
 

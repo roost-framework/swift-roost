@@ -216,19 +216,28 @@ finds any SQL it bundles, and sets the runtime working directory. See the offici
 [Swift container images](https://hub.docker.com/_/swift/) for the image variants.
 <doc:ConfigurationAndDeployment#Deploy-with-Docker> takes the image to production.
 
-Run the executable acceptance workflow from a roost-cli checkout beside the
-framework checkout:
+### Verify the generated release
+
+From a sibling roost-cli checkout, run the acceptance check with a local
+PostgreSQL server and the PostgreSQL client tools on your path.
 
 ```sh
-unset ROOST_ECOSYSTEM_PATH ROOST_ESW_PATH
-python3 scripts/check_generated_app.py --framework ../swift-roost
-# Also build and exercise an optimized executable:
-python3 scripts/check_generated_app.py --framework ../swift-roost --release
+unset ROOST_ESW_PATH
+python3 scripts/check_generated_app.py --framework ../swift-roost --ecosystem .. --release
 ```
 
-It uses a unique local database and drops it on success or failure. The printed
-workspace retains generated sources and diagnostic logs. With `--release`, it
-serves from a separate directory containing only the executable, public assets
-and migrations, with `ROOST_ENV=prod`. CI runs the workflow
-on Linux and separately tests Roost against published dependencies on macOS
-and Linux. CI accepts explicit ecosystem revisions for release coordination.
+This command expects `swift-roost`, `Spectro`, `Nexus` and `esw` beside
+`roost-cli`. The ecosystem option enables the context changesets described
+in <doc:DataAndMigrations>. To check the published packages separately, use
+`--published-framework --release` without either checkout option.
+
+The script creates a fresh TodoWorkshop and runs the generated tests in debug.
+It then builds an optimized executable and starts it with `ROOST_ENV=prod`
+in a separate directory with its public assets and any file-based migrations.
+An invalid JSON update must report the same field errors as an invalid
+creation and leave the stored row unchanged. A live submission must still
+reject a blank title after a valid preview.
+
+The check rolls back two migrations, verifies both are pending and reapplies
+them before dropping its database. By default a successful run removes its
+workspace. Pass `--work-dir` with an empty directory to retain the app and logs.

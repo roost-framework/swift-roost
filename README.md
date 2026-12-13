@@ -108,7 +108,7 @@ Peregrine? Follow the [upgrade guide](guides/renaming-to-roost.md).
   compiler rejects a route to an undeclared action or an action without a
   function. `resources` routes REST actions with `only:` and `except:`, and
   controller plugs run before the actions you choose.
-- **One changeset per operation.** `conn.permit(RecipesContext.permitted)`
+- **Model changesets (in development).** `conn.permit(RecipesContext.permitted)`
   decodes only the listed fields. Define model rules once in the context's
   `changeset` function. Live previews call `requireValid()`, and create and
   update call `repo.save`. HTML and JSON use the same field errors and status
@@ -209,9 +209,11 @@ live on a Valkey or Redis server: add `"Valkey"` to the traits and set
 `ROOST_STORE_URL=valkey://…`. Without it, SwiftPM doesn't download the Valkey
 client. See the Key-value stores guide (`Sources/Roost/Roost.docc/KeyValueStores.md`).
 
-Framework contributors can optionally set `ROOST_FRAMEWORK_PATH` to a checkout.
-`ROOST_ECOSYSTEM_PATH` selects the parent of all four repositories; `ROOST_ESW_PATH`
-overrides ESW alone. Leave these unset when installing or trying the published release.
+To try the new model changesets, use the CLI from a sibling checkout. Set
+`ROOST_ECOSYSTEM_PATH` to the absolute path of the directory containing
+`swift-roost`, `Spectro`, `Nexus` and `esw` before generating and building.
+Use the lowercase name `esw` on case-sensitive filesystems. Leave the local
+overrides unset when trying a published release.
 
 ### 2. Start with one route
 
@@ -344,10 +346,12 @@ TodoApp/
 └── Tests/TodoAppTests/
 ```
 
-Contexts accept `any Repo`. Controller actions use the application's repository;
-tests can inject a transaction repository. Generated HTML and JSON controllers
-permit the same fields, which the context declares, and validation runs in the
-context too.
+Contexts accept `any Repo`. Controllers use the application's repository and
+tests can inject a transaction repository. HTML and JSON decode the same
+`TodosContext.permitted` fields. With the sibling checkouts, put model rules
+in `TodosContext.changeset(_:for:)`. Create and update pass the result to
+`save`. Live forms preview the rules with `requireValid()` and check them again
+on submit. Generators targeting Roost 3.6 keep `validate(_:)`.
 
 ## Views and forms
 
@@ -422,7 +426,7 @@ closes its streams during shutdown. A context updates open pages with
 The reading-list example updates rows and counts without navigation, retains
 native form submissions without JavaScript, and exercises offline recovery,
 lost replies, ownership, and logout in its browser suite. The integration uses
-ESW 1.9.0 or later; live state remains process-local.
+ESW 1.14.0 or later. Live state remains process-local.
 See [Live pages](Sources/Roost/Roost.docc/LivePages.md) and the
 [example's instructions](examples/Roost/README.md#live-page-and-browser-regression-tests).
 
@@ -444,8 +448,8 @@ your process/container environment. `.env` files are not loaded automatically.
 | `DB_USER`              | `postgres`; set it to your PostgreSQL role.                                                                                                       |
 | `DB_PASSWORD`          | `postgres`; override for your environment.                                                                                                        |
 | `DB_NAME`              | Overrides the database name. Otherwise a configured base gets `_dev` or `_test`; production uses the base name. Set it explicitly for deployment. |
-| `ROOST_ECOSYSTEM_PATH` | Optional parent directory of the companion source checkouts, used during SwiftPM resolution.                                                      |
-| `ROOST_FRAMEWORK_PATH` | Optional framework checkout; otherwise uses `$ROOST_ECOSYSTEM_PATH/Roost` if set, or the published package.                                                   |
+| `ROOST_ECOSYSTEM_PATH` | Parent of the local checkouts. Set it for both code generation and SwiftPM resolution.                                                            |
+| `ROOST_FRAMEWORK_PATH` | Explicit framework path. With an ecosystem root, new apps look for `swift-roost` then `Roost`. Otherwise they use the published package. |
 | `ROOST_ESW_PATH`       | Optional ESW checkout path; overrides ESW alone and takes precedence over ecosystem mode.                                                         |
 
 The generated `MemorySessionStore` lasts for one process. Provide a shared,
@@ -508,22 +512,29 @@ isolation, `withTestRollback` supplies a repository to inject into the app and
 its contexts. A workflow that starts its own transaction, such as registration,
 runs inside it too: its transaction is a savepoint of the test's.
 
-The executable acceptance check in [roost-cli](https://github.com/roost-framework/roost-cli) generates an app, migrates an isolated database,
-runs its tests, and exercises authentication, HTML, JSON, and two-user ownership
-over HTTP:
+### Test a generated application
+
+From a sibling [roost-cli](https://github.com/roost-framework/roost-cli)
+checkout with PostgreSQL running locally, exercise the new changesets with
+the complete local stack.
 
 ```sh
-# From a roost-cli checkout beside this one, with a local PostgreSQL server running:
-unset ROOST_ECOSYSTEM_PATH ROOST_ESW_PATH
-python3 scripts/check_generated_app.py --framework ../swift-roost
-
-# Also test an optimized executable from its release directory:
-python3 scripts/check_generated_app.py --framework ../swift-roost --release
+unset ROOST_ESW_PATH
+python3 scripts/check_generated_app.py --framework ../swift-roost --ecosystem .. --release
 ```
 
-The script creates and removes its own database, retaining diagnostic logs in
-the printed workspace. CI checks published dependencies separately from the
-generated-app integration.
+`--ecosystem ..` selects the local Spectro, Nexus and ESW checkouts and enables
+the changeset templates. `--framework` alone selects the framework source and
+leaves companion selection to SwiftPM and the environment. For a separate
+check against published versions, run
+`python3 scripts/check_generated_app.py --published-framework --release`.
+
+The check generates a new app and runs its tests against a temporary database.
+With `--release`, it serves the optimized executable from a separate directory
+in production mode. HTTP checks include rejected edits, live validation,
+two-user isolation and authentication. The check rolls back two migrations
+and reapplies them. Pass `--work-dir` with a fresh directory to keep the app
+and logs after success.
 
 ## Deployment
 
@@ -558,10 +569,14 @@ in the container build context.
 - **The compiler cannot find `Roost`.** Require `swift-roost` 2.0.0 or later
   and use the `Roost` product. The 1.x tags contain the earlier Peregrine names.
   Unset stale dependency overrides and run `swift package resolve`.
-- **Templates collide or typed views are missing.** Require ESW 1.9.0 or later
+- **Templates collide or typed views are missing.** Require ESW 1.14.0 or later
   in the app's direct dependency, and run `swift package resolve`. Remove an
   outdated `ROOST_ESW_PATH` or `ROOST_ECOSYSTEM_PATH` override. File templates
   also need `ESWBuildPlugin` on the application target.
+- **Linux prints `Internal Error: DecodingError.dataCorrupted` during compilation.**
+  On Swift 6.3.3, a macro process can emit this diagnostic as it exits.
+  See [Troubleshooting](Sources/Roost/Roost.docc/Troubleshooting.md#linux-prints-a-json-error-during-compilation)
+  to distinguish it from a request decoding failure.
 - **PostgreSQL refuses the connection.** With the CLI's container, check the
   address `roost` printed, and that `swift test` gets the same `DB_HOST` and
   `DB_PORT`. With your own server, confirm it is running and that the exported

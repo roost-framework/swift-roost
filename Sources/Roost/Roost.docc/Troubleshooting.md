@@ -24,10 +24,23 @@ names an action that isn't one of the seven REST actions. Route that action with
 
 ### Templates collide or typed views are missing
 
-Require ESW 1.9.0 or later in the app's direct dependency and run
+Require ESW 1.14.0 or later in the app's direct dependency and run
 `swift package resolve`. Unset `ROOST_ESW_PATH` and `ROOST_ECOSYSTEM_PATH` if
 they select an older source checkout. File templates also require
 `ESWBuildPlugin` on the app target.
+
+### Linux prints a JSON error during compilation
+
+On Linux ARM64 with Swift 6.3.3 and swift-syntax 600.0.1, a debug build
+can print `Internal Error: DecodingError.dataCorrupted` followed by
+`unexpected end of file`. In a traced build, the Roost, Spectro and ESW
+macro processes received a final message with a length of zero. Each
+reproduced the diagnostic when given that message in isolation.
+
+Check the build's exit status and any macro expansion errors first. If the
+test binary built successfully, run `swift test --skip-build` with the same
+traits and database settings to isolate the test run. A decoding error
+while serving a request needs a separate investigation.
 
 ### A form returns a CSRF or rendering error
 

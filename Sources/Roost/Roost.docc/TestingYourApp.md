@@ -32,11 +32,11 @@ Links and redirects are strings the compiler doesn't check. Add
 `#expect(try await app.unroutedLinks(in: response) == [])` to a test to report
 the links, form targets, and redirect in a response that no route serves.
 
-Passing in-process tests proves handler and middleware behavior. It does not
-verify the HTTP listener, browser JavaScript, actual WebSocket transport,
-deployment packaging, or a production database connection. roost-cli's
-acceptance runner, `scripts/check_generated_app.py` in the
-[roost-cli](https://github.com/roost-framework/roost-cli) repository, covers
-generated-app behavior over real HTTP and an owned local PostgreSQL database.
-Run it from a roost-cli checkout, with `--framework` naming a Roost checkout to
-test local framework changes.
+### Exercise the optimized executable
+
+The [roost-cli](https://github.com/roost-framework/roost-cli) acceptance
+runner starts a real HTTP listener and uses a temporary PostgreSQL database.
+Follow <doc:BuildATodoApp#Verify-the-generated-release> to test a generated
+app with the sibling checkouts. The workflow checks HTML, JSON and live
+events against the production executable. Browser JavaScript and deployment
+infrastructure need separate checks.

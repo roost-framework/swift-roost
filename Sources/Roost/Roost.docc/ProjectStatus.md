@@ -12,16 +12,16 @@ and in-process tests.
 
 ### Dependency and release boundaries
 
-The framework and generated applications use published Nexus 2.x starting at 2.1.0,
-Spectro 4.x starting at 4.1.0, and ESW 1.x starting at 1.9.0 for the live runtime. ESW includes
-typed views and namespaced generated output. Roost 2.0.0 is the first release with the renamed modules and CLI;
-follow <doc:GettingStarted> to create an app using released dependencies.
+The framework and generated applications use published Nexus 2.x starting
+at 2.1.0, Spectro 4.x starting at 4.1.0 and ESW 1.x starting at 1.14.0.
+Roost 2.0.0 was the first release with the renamed modules and CLI.
+See <doc:GettingStarted> for an app using published packages.
 
-The acceptance check in [roost-cli](https://github.com/roost-framework/roost-cli)
-generates an app, migrates an isolated PostgreSQL database, runs the app's tests,
-and exercises authentication, HTML, JSON, and two-user ownership over HTTP. CI
-runs it on Linux against published companion packages. A documentation build
-does not run that check or establish production readiness.
+The model changesets in <doc:DataAndMigrations> are in development.
+Generators targeting Roost 3.6 keep `validate(_:)`. To try `ScopedRepo.save`,
+use the sibling checkouts during generation and compilation. Follow
+<doc:BuildATodoApp#Verify-the-generated-release> to exercise the optimized
+app over HTTP with a temporary PostgreSQL database.
 
 ### Service implementation status
 
