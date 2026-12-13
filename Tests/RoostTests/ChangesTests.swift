@@ -42,6 +42,13 @@ private struct DisplayProfile {
     @Column("display_name") var name: String = ""
 }
 
+@Schema("draft_monitors")
+private struct DraftMonitor {
+    @ID var id: UUID
+    @Column var kind: String = "http"
+    @Column var enabled: Bool = true
+}
+
 @Schema("archived_notes")
 struct ArchivedNote {
     @ID var id: UUID
@@ -319,6 +326,21 @@ struct PermittedTests {
             try TestConnection.buildJSON(json: #"{"remind_at":5,"contact_id":null}"#).permit(fields)
         }
         #expect(errors.fieldErrors == ["remindAt": ["is invalid"], "contactID": ["can't be blank"]])
+    }
+
+    @Test func omittedDefaultsSurviveDecoding() throws {
+        let fields = Permitted<DraftMonitor>(\.kind, \.enabled)
+        let input = try FormValues([:]).decode(fields)
+        #expect(!input.contains(\.kind))
+        #expect(input.contains(\.enabled))
+        let instance = try input.changeset().applyToInstance()
+        #expect(instance.kind == "http")
+        #expect(!instance.enabled)
+        let json = TestConnection.build(method: .post, path: "/", body: .buffered(Data("{}".utf8)),
+                                        headers: [.contentType: "application/json"])
+        let changes = try json.permit(fields)
+        #expect(!changes.contains(\.kind))
+        #expect(!changes.contains(\.enabled))
     }
 
     @Test("Every missing or invalid form field is reported")

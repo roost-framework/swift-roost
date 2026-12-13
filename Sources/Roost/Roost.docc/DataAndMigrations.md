@@ -98,7 +98,19 @@ JSON with status 422. Unrelated database errors propagate.
 
 ### Choose what omission means
 
-By default, an omitted optional field keeps its stored value in JSON and
+A complete form or JSON request may omit a field with a declared Swift
+default such as `@Column var kind: String = "http"`. It keeps the stored
+value on edit. With the development version of Spectro, `validateRequired`
+also sees that default on creation. A submitted blank string still fails
+presence, and length and format checks skip blank text.
+
+For a field backed only by a PostgreSQL `DEFAULT`, use `permitted.partial`
+on creation and leave the field out of `validateRequired`. The database
+chooses the value after validation. If the user must make a real choice,
+Spectro's `@Column(required: true) var role: Role?` can hold an unset draft.
+Use `.validateRequired(\.role)` for immediate feedback and `NOT NULL` in SQL.
+
+Without a declared default, an omitted optional field keeps its stored value in JSON and
 becomes `nil` in a form. An unchecked checkbox sets a nonoptional Boolean to
 `false`. Use ``Permitted/partial`` for an edit that displays only some fields.
 

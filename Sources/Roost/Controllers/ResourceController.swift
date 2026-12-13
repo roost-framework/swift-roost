@@ -176,7 +176,7 @@ public enum RESTAction: String, Sendable, CaseIterable {
 ///
 /// Records are named by `UUID` primary keys unless the context declares
 /// another ``ID``, such as `typealias ID = Int`.
-public protocol ResourceContext: Sendable {
+public protocol ResourceOperations: Sendable {
     associatedtype Model: Schema
     /// The type of the primary key that `:id` names.
     associatedtype ID: ResourceID = UUID
@@ -184,16 +184,21 @@ public protocol ResourceContext: Sendable {
     /// The fields a request may set, such as `Permitted<Bookmark>(\.title, \.url)`.
     static var permitted: Permitted<Model> { get }
 
-    /// The context for one request, such as the signed-in user's records. It
-    /// can load what the request's records belong to, such as the list a
-    /// nested resource's items are in.
-    init(_ conn: Connection) async throws
-
     func list() async throws -> [Model]
     func get(_ id: ID) async throws -> Model
     func create(_ changes: Changes<Model>) async throws -> Model
     func update(_ id: ID, with changes: Changes<Model>) async throws -> Model
     func delete(_ id: ID) async throws
+}
+
+/// A resource that builds its own context from the request. For a domain
+/// context independent of HTTP, implement ResourceOperations and provide
+/// makeContext(_:) on its controller.
+public protocol ResourceContext: ResourceOperations {
+    /// The context for one request, such as the signed-in user's records. It
+    /// can load what the request's records belong to, such as the list a
+    /// nested resource's items are in.
+    init(_ conn: Connection) async throws
 }
 
 /// A primary key a path parameter can name: `UUID`, `Int`, or `String`.
@@ -233,8 +238,11 @@ extension ResourceController {
 
 /// A controller whose REST actions follow Roost's conventions. Declare one
 /// with ``Resource()``.
-public protocol ResourceController: Controller {
-    associatedtype Context: ResourceContext
+public protocol ResourceController: Controller, SendableMetatype {
+    associatedtype Context: ResourceOperations
+
+    /// Translate the request into the repository and scope the domain needs.
+    static func makeContext(_ conn: Connection) async throws -> Context
     typealias Model = Context.Model
 
     /// The request the action handles.
@@ -275,7 +283,13 @@ extension ResourceController {
 
     /// The request's context.
     nonisolated(nonsending) public var context: Context {
-        get async throws { try await Context(conn) }
+        get async throws { try await Self.makeContext(conn) }
+    }
+}
+
+extension ResourceController where Context: ResourceContext {
+    public static func makeContext(_ conn: Connection) async throws -> Context {
+        try await Context(conn)
     }
 }
 
@@ -286,7 +300,7 @@ extension ResourceController {
     nonisolated(nonsending) public static func _index<View: ESWView>(
         _ conn: Connection, title: String, view: ([Model]) -> View
     ) async throws -> Connection where View.Output == String {
-        let records = try await Context(conn).list()
+        let records = try await Self.makeContext(conn).list()
         return try render(conn, view(records), title: title)
     }
 
@@ -301,7 +315,7 @@ extension ResourceController {
         view: ([String: String], ValidationErrors) -> View
     ) async throws -> Connection where View.Output == String {
         do {
-            let record = try await Context(conn).create(conn.permit(Context.permitted))
+            let record = try await Self.makeContext(conn).create(conn.permit(Context.permitted))
             return conn.putFlash(.info, flash.created).redirect(to: path(segments(conn) + segment(record[keyPath: id])))
         } catch {
             guard let errors = ValidationErrors(writeError: error) else { throw error }
@@ -313,21 +327,21 @@ extension ResourceController {
     nonisolated(nonsending) public static func _show<View: ESWView>(
         _ conn: Connection, title: String, view: (Model) -> View
     ) async throws -> Connection where View.Output == String {
-        let record = try await Context(conn).get(recordID(conn))
+        let record = try await Self.makeContext(conn).get(recordID(conn))
         return try render(conn, view(record), title: title)
     }
 
     nonisolated(nonsending) public static func _edit<View: ESWView>(
         _ conn: Connection, title: String, view: (Model, [String: String]?, ValidationErrors) throws -> View
     ) async throws -> Connection where View.Output == String {
-        let record = try await Context(conn).get(recordID(conn))
+        let record = try await Self.makeContext(conn).get(recordID(conn))
         return try render(conn, view(record, nil, ValidationErrors()), title: title)
     }
 
     nonisolated(nonsending) public static func _update<View: ESWView>(
         _ conn: Connection, title: String, view: (Model, [String: String]?, ValidationErrors) throws -> View
     ) async throws -> Connection where View.Output == String {
-        let context = try await Context(conn)
+        let context = try await Self.makeContext(conn)
         let id = try recordID(conn)
         do {
             _ = try await context.update(id, with: conn.permit(Context.permitted))
@@ -343,7 +357,7 @@ extension ResourceController {
 
     nonisolated(nonsending) public static func _delete(_ conn: Connection) async throws -> Connection {
         let id = try recordID(conn)
-        try await Context(conn).delete(id)
+        try await Self.makeContext(conn).delete(id)
         return conn.putFlash(.info, flash.deleted).redirect(to: path(recordSegments(conn).dropLast()))
     }
 

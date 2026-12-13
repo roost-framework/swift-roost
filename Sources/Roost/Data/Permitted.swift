@@ -24,7 +24,8 @@ import Spectro
 /// client can send back a record it read. Each field decodes as its
 /// property's type, the way ``Nexus/Connection/permit(_:decoder:)-(T.Type,_)`` decodes a
 /// struct with the same properties: an unchecked checkbox is `false`, and a
-/// missing field that isn't optional is an error.
+/// missing nonoptional field without a declared default is an error.
+/// Other fields with a written Swift default keep their value when omitted.
 ///
 /// A missing optional field is `nil` in a form, which sends every field it
 /// shows. In a JSON body it's left out of the changes, so a partial update
@@ -37,6 +38,7 @@ import Spectro
 public struct Permitted<Model: Schema>: Sendable {
     fileprivate struct Field: Sendable {
         let name: String
+        let omitWhenMissing: Bool
         let text: @Sendable (Model) -> String
         let form: @Sendable (FormValues, inout Changes<Model>) throws -> Void
         let json: @Sendable (KeyedDecodingContainer<FieldKey>, Bool, inout Changes<Model>) throws -> Void
@@ -72,7 +74,7 @@ public struct Permitted<Model: Schema>: Sendable {
         var changes = Changes<Model>()
         var errors = ValidationErrors()
         for field in fields {
-            if onlySubmitted && values.values[field.name] == nil { continue }
+            if (onlySubmitted || field.omitWhenMissing) && values.values[field.name] == nil { continue }
             do {
                 try field.form(values, &changes)
             } catch let error as ValidationErrors {
@@ -104,13 +106,16 @@ extension Permitted.Field {
         let name = Changes<Model>.name(of: keyPath)
         let column = Model.column(for: keyPath)
         self.name = name
+        // A missing checkbox on a complete HTML form is an explicit false.
+        let hasDefault = Model._fieldsWithWrittenDefaults.contains(name)
+        omitWhenMissing = hasDefault && Value.self != Bool.self
         text = { record in FormValues.text(of: record[keyPath: keyPath]) }
         form = { values, changes in
             changes.set(keyPath, to: try values.decode(name, as: Value.self))
         }
         json = { container, onlySubmitted, changes in
             guard let key = FieldKey.matching(name, column: column, in: container) else {
-                if onlySubmitted || Value.self is any OptionalValue.Type { return }
+                if onlySubmitted || hasDefault || Value.self is any OptionalValue.Type { return }
                 changes.set(keyPath, to: try container.decode(Value.self, forKey: FieldKey(name)))
                 return
             }

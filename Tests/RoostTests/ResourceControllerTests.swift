@@ -289,10 +289,10 @@ private struct Label {
     @ID var id: String
 }
 
-private struct LabelsContext: ResourceContext {
+private struct LabelsContext: ResourceOperations {
     typealias ID = String
     static let permitted = Permitted<Label>(\.id)
-    init(_ conn: Connection) async throws {}
+
     func list() async throws -> [Label] { [] }
     func get(_ id: String) async throws -> Label { Self.label(id) }
     func create(_ changes: Changes<Label>) async throws -> Label {
@@ -334,7 +334,14 @@ private struct LabelEditView: ESWView {
 }
 
 @Resource
-private struct LabelController {}
+private struct LabelController {
+    static func makeContext(_ conn: Connection) async throws -> LabelsContext {
+        guard conn.getReqHeader("X-Allowed") != "no" else {
+            throw HTTPError(.forbidden, message: "Labels are private")
+        }
+        return LabelsContext()
+    }
+}
 
 /// A public controller needs public members to conform to Controller.
 @Controller
@@ -551,6 +558,7 @@ struct ResourceControllerTests {
         #expect(try await browser.post("/labels", form: ["id": ".."]).header("Location") == "/labels")
         #expect(try await browser.post("/labels", form: ["id": "."]).header("Location") == "/labels")
         #expect(try await browser.get("/labels/a%20b").text == "[Label] [Label created] label a b")
+        #expect(try await app.get("/labels", headers: ["X-Allowed": "no"]).status == .forbidden)
     }
 
     @Test("Another resource's id is a 404 on every action that takes one")

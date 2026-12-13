@@ -99,11 +99,31 @@ struct RecipesContext: ResourceContext {
 }
 ```
 
-`create` and `update` decode the context's ``ResourceContext/permitted``
+To keep the domain independent of HTTP, make `RecipesContext` conform to
+``ResourceOperations`` with the same methods and the stored property
+`let recipes: ScopedRepo<Recipe, UUID>`. Remove `init(_ conn:)` so Swift can
+synthesize `init(recipes:)`. Build the scope in the controller instead.
+
+```swift
+@Resource
+struct RecipeController {
+    static func makeContext(_ conn: Connection) async throws -> RecipesContext {
+        let cook = try conn.requireScope(CookScope.self)
+        return RecipesContext(recipes: conn.repo().scoped(\Recipe.userId, to: cook.userID))
+    }
+}
+```
+
+Both the default REST actions and `try await context` use this factory.
+A job can create the same context from its own repository and owner ID.
+Roost maps `SpectroError.notFound` to 404. Use ``HTTPError`` for failures
+that originate in the controller.
+
+`create` and `update` decode the context's ``ResourceOperations/permitted``
 fields. When the context throws ``ValidationErrors``, they render the form
 again with what was submitted and the errors, as a 422, and otherwise
 redirect with a flash. `delete` redirects to the list. Records are named by
-`UUID` keys unless the context declares another ``ResourceContext/ID``, such as
+`UUID` keys unless the context declares another ``ResourceOperations/ID``, such as
 `typealias ID = Int`.
 
 Redirects are built from the request's path, so the controller works under any
