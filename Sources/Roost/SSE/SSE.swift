@@ -44,12 +44,14 @@ public struct ServerSentEvent: Sendable {
         var dataLines: [String] = []
 
         for line in text.components(separatedBy: "\n") {
-            if line.hasPrefix("event: ") {
-                eventType = String(line.dropFirst("event: ".count))
-            } else if line.hasPrefix("id: ") {
-                eventID = String(line.dropFirst("id: ".count))
-            } else if line.hasPrefix("data: ") {
-                dataLines.append(String(line.dropFirst("data: ".count)))
+            guard let separator = line.firstIndex(of: ":") else { continue }
+            var value = line[line.index(after: separator)...]
+            if value.first == " " { value = value.dropFirst() }
+            switch line[..<separator] {
+            case "event": eventType = String(value)
+            case "id": eventID = String(value)
+            case "data": dataLines.append(String(value))
+            default: break
             }
         }
 

@@ -138,6 +138,13 @@ let events = try await app.collectSSE("/live/orders", count: 1) {
 #expect(events.first?.event == "order_confirmed")
 ```
 
+For a `.stream` body, the action runs after the handler returns. A `.producer`
+starts when the transport reads it. Send a comment such as `": ready\n\n"`
+or an initial snapshot after subscribing. `collectSSE` waits for that first
+write before running the action, ignores comments and handles events split
+across writes. If a producer sends nothing, the timeout expires without
+running the action. Producer failures propagate to the test.
+
 The request carries the `assigns` passed to `TestApp`, and no cookies or
 session.
 

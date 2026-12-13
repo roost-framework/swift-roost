@@ -16,11 +16,30 @@ private struct OrderEvent: Codable, Sendable {
 
 // MARK: - Fixture: DashboardApp
 
+private struct SSEFailure: Error {}
+
 private struct DashboardApp: RoostApp {
     // Static so the same broadcaster is shared across all TestApp<DashboardApp> instances.
     static let broadcaster = SSEBroadcaster<OrderEvent>()
 
     @RouteBuilder var routes: [Route] {
+        GET("/failed") { conn in
+            conn.sseEvent { _ in throw SSEFailure() }
+        }
+        GET("/waiting") { conn in
+            conn.sseEvent { _ in try await Task.sleep(for: .seconds(5)) }
+        }
+        GET("/producer") { conn in
+            conn.sseEvent { writer in
+                let stream = await conn.sseStream(from: DashboardApp.broadcaster, filter: { _ in true },
+                                                  eventType: { _ in "order" }, id: { $0.orderID.uuidString })
+                try await writer.write(": ready\r\n\r\n")
+                for await _ in stream {
+                    try await writer.write("data:one\r")
+                    try await writer.write("\n\r\ndata: two\ndata: lines\n\n")
+                }
+            }
+        }
         GET("/live/orders") { conn in
             guard let userID = conn.assigns["currentUser"] as? UUID else {
                 return conn.respond(status: .unauthorized)
@@ -46,6 +65,26 @@ private struct DashboardApp: RoostApp {
 
 @Suite("SSE Integration", .serialized)
 struct SSETests {
+
+    @Test func producerSubscribesBeforeActionAndFramesAcrossWrites() async throws {
+        let app = try await TestApp(DashboardApp.self)
+        let events = try await app.collectSSE("/producer", count: 2) {
+            await DashboardApp.broadcaster.publish(OrderEvent(orderID: UUID(), userID: UUID(), status: "confirmed"))
+        }
+        #expect(events.map(\.data) == ["one", "two\nlines"])
+    }
+
+    @Test func producerFailureAndTimeoutDoNotSignalReadiness() async throws {
+        let app = try await TestApp(DashboardApp.self)
+        await #expect(throws: SSEFailure.self) {
+            _ = try await app.collectSSE("/failed", count: 1) { Issue.record("No write occurred") }
+        }
+        let events = try await app.collectSSE("/waiting", count: 1, timeout: .milliseconds(50)) {
+            Issue.record("No write occurred")
+        }
+        #expect(events.isEmpty)
+        await app.shutdown()
+    }
 
     // MARK: - Basic streaming
 

@@ -224,8 +224,8 @@ public struct TestApp<App>: Sendable {
     /// and collects `count` events before disconnecting.
     ///
     /// Uses the `assigns` injected at `TestApp` init time (e.g. `currentUser`).
-    /// The subscription is **guaranteed to be established before `action` runs** —
-    /// safe to call `broadcaster.publish(...)` inside `action`.
+    /// Stream routes subscribe before returning. For a producer, action runs on
+    /// the first write. Send a comment or snapshot once the subscription is ready.
     ///
     /// ```swift
     /// let events = try await app.collectSSE("/live/orders", count: 1) {
@@ -236,7 +236,7 @@ public struct TestApp<App>: Sendable {
         _ path: String,
         count: Int,
         timeout: Duration = .seconds(5),
-        then action: @Sendable () async throws -> Void = {}
+        then action: @escaping @Sendable () async throws -> Void = {}
     ) async throws -> [ServerSentEvent] {
         var conn = TestConnection.build(method: .get, path: path, body: .empty, headers: HTTPFields())
 
@@ -248,38 +248,60 @@ public struct TestApp<App>: Sendable {
         var result = try await Roost.$environmentOverride.withValue(.test) { try await plug(conn) }
         result = result.runBeforeSend()
 
-        guard case .stream(let bodyStream) = result.responseBody else {
+        guard count > 0 else { return [] }
+        let chunks: AsyncThrowingStream<Data, any Error>
+        let producer: Task<Void, Never>?
+        switch result.responseBody {
+        case .stream(let stream):
+            chunks = stream
+            producer = nil
+        case .producer(let produce):
+            let (stream, continuation) = AsyncThrowingStream<Data, any Error>.makeStream()
+            chunks = stream
+            producer = Task {
+                var writer: any ResponseBodyWriter = SSETestWriter(output: continuation)
+                do {
+                    try await produce(&writer)
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+        default:
             return []
         }
+        defer { producer?.cancel() }
 
-        // Pipe body stream into an AsyncStream so we can race with a timeout below.
-        let (resultStream, resultContinuation) = AsyncStream<ServerSentEvent>.makeStream()
-        let consumeTask = Task {
-            do {
-                for try await chunk in bodyStream {
-                    if let event = ServerSentEvent.parse(chunk) {
-                        resultContinuation.yield(event)
-                    }
-                }
-            } catch { /* stream ended or task cancelled */ }
-            resultContinuation.finish()
-        }
-
-        // Run caller's action (e.g. publish events) with subscription already set up.
-        do {
-            try await action()
-        } catch {
-            consumeTask.cancel()
-            throw error
-        }
-
-        // Collect up to `count` events, racing against the timeout.
-        let events = try await withThrowingTaskGroup(of: [ServerSentEvent].self) { group in
+        return try await withThrowingTaskGroup(of: [ServerSentEvent].self) { group in
+            defer { group.cancelAll() }
             group.addTask {
+                var needsAction = producer != nil
+                if !needsAction { try await action() }
                 var collected: [ServerSentEvent] = []
-                for await event in resultStream {
-                    collected.append(event)
-                    if collected.count >= count { break }
+                var frame = Data()
+                var previousWasCR = false
+                for try await chunk in chunks {
+                    if needsAction {
+                        try await action()
+                        needsAction = false
+                    }
+                    // Normalize line endings before scanning for a blank line. A
+                    // write may split a CRLF, a UTF-8 scalar or a whole event.
+                    for byte in chunk {
+                        let afterCR = previousWasCR
+                        previousWasCR = byte == 13
+                        if afterCR && byte == 10 { continue }
+                        let normalized: UInt8 = previousWasCR ? 10 : byte
+                        if normalized == 10 && frame.last == 10 {
+                            if let event = ServerSentEvent.parse(frame) {
+                                collected.append(event)
+                                if collected.count == count { return collected }
+                            }
+                            frame.removeAll(keepingCapacity: true)
+                        } else {
+                            frame.append(normalized)
+                        }
+                    }
                 }
                 return collected
             }
@@ -287,13 +309,8 @@ public struct TestApp<App>: Sendable {
                 try await Task.sleep(for: timeout)
                 return []
             }
-            let collected = (try await group.next()) ?? []
-            group.cancelAll()
-            return collected
+            return try await group.next() ?? []
         }
-
-        consumeTask.cancel()
-        return events
     }
 
     // MARK: - Request Methods
@@ -423,4 +440,13 @@ public struct TestApp<App>: Sendable {
 
 private struct UnsupportedResponseBody: Error, CustomStringConvertible {
     var description: String { "This response body requires a streaming transport; use an HTTP integration test." }
+}
+
+private struct SSETestWriter: ResponseBodyWriter {
+    let output: AsyncThrowingStream<Data, any Error>.Continuation
+
+    mutating func write(_ data: Data) async throws {
+        try Task.checkCancellation()
+        if case .terminated = output.yield(data) { throw CancellationError() }
+    }
 }
