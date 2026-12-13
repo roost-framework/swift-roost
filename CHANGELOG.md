@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Decode partial HTML or JSON edits with `conn.permit(Bookmark.editable.partial)`.
+  Omitted fields keep their values. Send `false` explicitly to uncheck a Boolean
+  in a partial edit.
 - Convert typed request edits into a native Spectro changeset with
   `changes.changeset(for:)`. Use `repo.save` to report validation and named
   database constraints through the same form errors. `InputValidation` names

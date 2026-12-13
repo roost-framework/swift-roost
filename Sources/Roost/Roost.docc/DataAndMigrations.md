@@ -107,9 +107,24 @@ let bookmark = try await context.createBookmark(conn.permit(Bookmark.editable))
 Each field decodes as its property's type. Fields the list leaves out, such as
 `userId`, are ignored. A JSON body may also name a field the way `@Schema`
 encodes it, including an explicit alias such as `@Column("display_name") var name`.
-A client can therefore send back the same field names it read. A JSON body that leaves out an optional field leaves it unchanged, so a
-partial update keeps the stored value; `null` clears it. A form, which sends
-every field it shows, sets a missing optional field to `nil`. The key path rules of ``ValidatorRule`` name each field
+A client can therefore send back the same field names it read. By default, an
+omitted optional field keeps its stored value in JSON and becomes `nil` in a
+form. An unchecked checkbox in a full form sets a nonoptional Boolean to `false`.
+
+For an edit that shows only some of the fields, use ``Permitted/partial``.
+In both forms and JSON, omitted fields stay out of the changes. When you
+validate against the record, a required title can come from the stored bookmark.
+
+```swift
+let edits = try conn.permit(Bookmark.editable.partial)
+let write = try edits.changeset(for: bookmark).validateRequired(\.title)
+```
+
+Send an empty form value or JSON `null` to clear an optional field. Send
+`false` explicitly to uncheck a Boolean in a partial edit. Browsers omit
+unchecked checkboxes, so use the full list for a standard checkbox form.
+
+The key path rules of ``ValidatorRule`` name each field
 after the schema property, and ``ValidationErrors`` uses that name, which is
 also the form field's name. A rule checks only the fields the changes set,
 except `required`, which treats a missing field as blank. The other rules skip

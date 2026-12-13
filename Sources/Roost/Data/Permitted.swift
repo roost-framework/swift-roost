@@ -29,7 +29,8 @@ import Spectro
 ///
 /// A missing optional field is `nil` in a form, which sends every field it
 /// shows. In a JSON body it's left out of the changes, so a partial update
-/// keeps the stored value; send `null` to clear it.
+/// keeps the stored value; send `null` to clear it. Use ``partial`` to leave
+/// every omitted field alone, for both forms and JSON.
 ///
 /// An edit page fills its form from the record with the same list,
 /// ``FormValues/init(_:_:errors:)``, so a field added here can't be
@@ -39,10 +40,11 @@ public struct Permitted<Model: Schema>: Sendable {
         let name: String
         let text: @Sendable (Model) -> String
         let form: @Sendable (FormValues, inout Changes<Model>) throws -> Void
-        let json: @Sendable (KeyedDecodingContainer<FieldKey>, inout Changes<Model>) throws -> Void
+        let json: @Sendable (KeyedDecodingContainer<FieldKey>, Bool, inout Changes<Model>) throws -> Void
     }
 
     fileprivate let fields: [Field]
+    private var onlySubmitted = false
 
     /// Permits the properties `fields` refer to.
     public init<each Value: Decodable & Sendable>(_ fields: repeat WritableKeyPath<Model, each Value> & Sendable) {
@@ -56,10 +58,22 @@ public struct Permitted<Model: Schema>: Sendable {
     /// The permitted parameter names.
     public var names: [String] { fields.map(\.name) }
 
+    /// Decode only submitted fields, including when a nonoptional property has a default.
+    /// A missing checkbox is omitted too. Submit false explicitly to uncheck it.
+    /// An empty optional form value or JSON null still clears the field.
+    ///
+    ///     let changes = try conn.permit(Bookmark.editable.partial)
+    public var partial: Self {
+        var copy = self
+        copy.onlySubmitted = true
+        return copy
+    }
+
     func decode(_ values: FormValues) throws -> Changes<Model> {
         var changes = Changes<Model>()
         var errors = ValidationErrors()
         for field in fields {
+            if onlySubmitted && values.values[field.name] == nil { continue }
             do {
                 try field.form(values, &changes)
             } catch let error as ValidationErrors {
@@ -76,7 +90,7 @@ public struct Permitted<Model: Schema>: Sendable {
         var errors = ValidationErrors()
         for field in fields {
             do {
-                try field.json(container, &changes)
+                try field.json(container, onlySubmitted, &changes)
             } catch let error as DecodingError {
                 errors.merge(try ValidationErrors(error))
             }
@@ -95,10 +109,9 @@ extension Permitted.Field {
         form = { values, changes in
             changes.set(keyPath, to: try values.decode(name, as: Value.self))
         }
-        json = { container, changes in
+        json = { container, onlySubmitted, changes in
             guard let key = FieldKey.matching(name, column: column, in: container) else {
-                // A missing optional keeps the stored value; a missing required field throws.
-                if Value.self is any OptionalValue.Type { return }
+                if onlySubmitted || Value.self is any OptionalValue.Type { return }
                 changes.set(keyPath, to: try container.decode(Value.self, forKey: FieldKey(name)))
                 return
             }

@@ -236,6 +236,38 @@ struct PermittedTests {
         #expect(changes[\.body] == .some(nil))
     }
 
+    @Test func partialFormPreservesOmittedValuesAndAcceptsExplicitClears() throws {
+        var note = Note()
+        note.title = "Original"
+        note.pinned = true
+        note.body = "Keep me"
+        let form = TestConnection.build(method: .post)
+            .assign(BodyParamsKey.self, value: ["rating": "5", "ownerId": UUID().uuidString])
+        let edits = try form.permit(Note.editable.partial)
+        #expect(edits.fields == ["rating"])
+        #expect(try edits.changeset(for: note).validateRequired(\.title).isValid)
+        edits.apply(to: &note)
+        #expect(note.rating == 5 && note.pinned && note.body == "Keep me")
+
+        let clear = try FormValues(["pinned": "false", "body": ""]).decode(Note.editable.partial)
+        #expect(clear[\.body] == .some(nil))
+        clear.apply(to: &note)
+        #expect(!note.pinned && note.body == nil)
+        #expect(throws: ValidationErrors.self) { try FormValues(["rating": "many"]).decode(Note.editable.partial) }
+    }
+
+    @Test func partialJSONStillValidatesSubmittedValuesAndMapsAliases() throws {
+        let fields = Permitted<Reminder>(\.remindAt, \.contactID).partial
+        let changes = try TestConnection.buildJSON(json: #"{"remind_at":null,"id":"ignored"}"#).permit(fields)
+        #expect(changes.fields == ["remindAt"])
+        #expect(changes[\.remindAt] == .some(nil))
+        #expect(try TestConnection.buildJSON(json: "{}").permit(fields).isEmpty)
+        let errors = try #require(throws: ValidationErrors.self) {
+            try TestConnection.buildJSON(json: #"{"remind_at":5,"contact_id":null}"#).permit(fields)
+        }
+        #expect(errors.fieldErrors == ["remindAt": ["is invalid"], "contactID": ["can't be blank"]])
+    }
+
     @Test("Every missing or invalid form field is reported")
     func formErrors() {
         #expect {
