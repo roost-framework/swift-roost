@@ -29,8 +29,46 @@ private struct BrowserWorkflowApp: RoostApp {
     }
 }
 
+private struct MixedRoutesApp: RoostApp {
+    var sessionStore: SessionStore? { MemorySessionStore() }
+    var plugs: [Plug] { [bodyParser(), roost_methodOverride()] }
+    let browser = NamedPipeline {
+        flashPlug()
+        roost_csrfProtection()
+    }
+
+    @RouteBuilder var routes: [Route] {
+        scope("/", pipelines: [browser]) {
+            GET("/settings") { conn in conn.text(conn.csrfToken) }
+            PUT("/settings") { conn in conn.text(conn.bodyParams["title"] ?? "") }
+        }
+        POST("/hooks/:id") { conn in
+            guard conn.getReqHeader(.authorization) == "Bearer test-token" else {
+                return conn.respond(status: .unauthorized)
+            }
+            return conn.text(conn.params["id"] ?? "")
+        }
+    }
+}
+
 @Suite("Browser workflow")
 struct BrowserWorkflowTests {
+    @Test func browserScopeChecksCSRFWhileHooksRequireTheirOwnCredentials() async throws {
+        let app = try await TestApp(MixedRoutesApp.self)
+        let browser = app.browser()
+        let token = try await browser.get("/settings").text
+        #expect(!token.isEmpty)
+        #expect(try await browser.post("/settings", form: ["_method": "PUT"]).status == .forbidden)
+        #expect(try await app.put("/settings", json: ["title": "No token"]).status == .forbidden)
+        let saved = try await browser.post("/settings", form: [
+            "_method": "PUT", "_csrf_token": token, "title": "Saved",
+        ])
+        #expect(saved.status == .ok && saved.text == "Saved")
+        #expect(try await browser.post("/hooks/42", form: ["_csrf_token": token]).status == .unauthorized)
+        let hook = try await app.post("/hooks/42", json: ["ok": true], headers: ["Authorization": "Bearer test-token"])
+        #expect(hook.status == .ok && hook.text == "42")
+    }
+
     @Test("TestBrowser preserves form sessions and isolates separate cookie jars")
     func browserHelper() async throws {
         let app = try await TestApp(BrowserWorkflowApp.self)

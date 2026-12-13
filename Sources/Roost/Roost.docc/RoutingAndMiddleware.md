@@ -74,9 +74,33 @@ tokens. Add `tracing()` for distributed tracing spans. See
 3. Flash loading.
 4. CSRF protection, including cookie-authenticated JSON requests.
 
-For a bearer-only API, build a separate middleware pipeline appropriate to that
-authentication mechanism. A JSON content type alone does not make a browser
-request exempt from CSRF.
+### Serve browser forms and a webhook in the same app
+
+When only some routes use cookies for authentication, split the four plugs
+above. The router needs the parsed form and its `_method` before it can match
+a POST to a PUT route. Flash and CSRF can run after matching, inside a scope.
+
+```swift
+var plugs: [Plug] { [bodyParser(), roost_methodOverride()] }
+
+let browser = NamedPipeline {
+    flashPlug()
+    roost_csrfProtection()
+}
+
+@RouteBuilder var routes: [Route] {
+    scope("/", pipelines: [browser]) {
+        GET("/settings", SettingsController.self, .edit)
+        PUT("/settings", SettingsController.self, .update)
+    }
+    POST("/hooks/:id", WebhookController.self, .create)
+}
+```
+
+Keep the session store configured. Browser routes still check CSRF on JSON
+writes. The webhook controller must verify its own credentials, such as a
+signature, and ignore session cookies for authentication. The route parameter
+identifies the webhook.
 
 ### Group related routes
 

@@ -7,10 +7,15 @@ import NexusRouter
 /// Creates a group of routes sharing a path prefix and one or more pipelines.
 ///
 /// A pipeline is a plain value, so routers split across files share it by
-/// name in Swift, and a typo is a compile error:
+/// name in Swift, and a typo is a compile error. Scopes run after the router
+/// matches the method and path. Install `bodyParser()` and `roost_methodOverride()`
+/// in the application's plugs so a form's `_method` affects that match.
 ///
 /// ```swift
-/// let browser = NamedPipeline { browserPlugs() }
+/// let browser = NamedPipeline {
+///     flashPlug()
+///     roost_csrfProtection()
+/// }
 /// let authenticated = NamedPipeline { requireAuth() }
 ///
 /// @RouteBuilder func accountRoutes() -> [Route] {
