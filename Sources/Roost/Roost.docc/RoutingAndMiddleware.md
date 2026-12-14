@@ -48,7 +48,27 @@ like `/health` here, suits a small endpoint; application endpoints use
 controllers so requests are logged and traced by action.
 
 For a UUID path parameter, use `try conn.requireParam("id")`. An invalid
-identifier becomes a 400 response before you query the repository.
+identifier becomes a 400 response before you query the repository. Name another
+type to read it instead:
+
+```swift
+let id: UUID = try conn.requireParam("id")
+let page = try conn.requireParam("page", as: Int.self)
+let tab = conn.param("tab", as: Tab.self) ?? .open  // nil when absent or invalid
+```
+
+The same reading works wherever Roost hands you text: `conn.sessionValue(_:as:)`,
+`conn.authenticatedUserID(as:)`, a live page's `context.parameter(_:as:)`, and
+`value(_:as:)` on a `LiveLocation` or a `LiveEvent`. `String`, `Int`, `Int64`,
+`Double`, `Bool` and `UUID` conform to ``ParameterValue``. A `Bool` reads
+`true`, `on` and `1`, or `false`, `off` and `0`, as forms decode a checkbox. An
+enum with raw values conforms by declaring it:
+
+```swift
+enum Tab: String, ParameterValue {
+    case open, closed
+}
+```
 
 ### Install middleware
 

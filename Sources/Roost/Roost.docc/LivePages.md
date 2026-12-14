@@ -97,7 +97,9 @@ or request-scoped repository in that state.
 Mount runs for initial HTTP rendering and once more for the first connected
 stream. `context.isConnected` distinguishes these calls. Keep mount read-only;
 use event handlers for mutations. Validate the parameters in `context` as any
-other input. Reconnection to an existing instance reuses
+other input: `context.parameter("id", as: UUID.self)` returns nil for a missing
+or malformed ID, and `event.value("id", as: UUID.self)` does the same for an
+event's field. See ``ParameterValue``. Reconnection to an existing instance reuses
 its state and sends a complete snapshot, without calling mount again.
 
 Session changes and response headers belong in ordinary controller responses.
@@ -210,7 +212,7 @@ Phoenix's `handle_params`. Read the URL in
 ```swift
 func handleParams(_ location: LiveLocation, state: State, conn: Connection) async throws -> State {
     var next = state
-    next.page = max(1, Int(location.value("page") ?? "1") ?? 1)
+    next.page = max(1, location.value("page", as: Int.self) ?? 1)
     return next
 }
 ```

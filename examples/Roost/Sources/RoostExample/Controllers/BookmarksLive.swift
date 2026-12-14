@@ -14,19 +14,19 @@ struct BookmarksLive: LivePage {
         let reader = try conn.requireScope(ReaderScope.self)
         return try await State(
             readerID: reader.userID,
-            filter: ReadingFilter(rawValue: context.parameters["filter"] ?? "") ?? .unread,
+            filter: context.parameter("filter", as: ReadingFilter.self) ?? .unread,
             bookmarks: conn.bookmarks().list()
         )
     }
 
     func handleEvent(_ event: LiveEvent, state: State, conn: Connection) async throws -> State {
         guard try conn.requireScope(ReaderScope.self).userID == state.readerID else { throw LiveError.unauthorized }
-        guard event.name == "read", let rawID = event.value("id"), let id = UUID(uuidString: rawID),
-              let rawRead = event.value("read"), ["true", "false"].contains(rawRead) else { throw LiveError.invalidEvent }
+        guard event.name == "read", let id = event.value("id", as: UUID.self),
+              let read = event.value("read", as: Bool.self) else { throw LiveError.invalidEvent }
         let context = try conn.bookmarks()
         // The same owner-scoped action as the ordinary POST endpoint. Set a value;
         // don't invert it, so repeated intent cannot accidentally undo a change.
-        try await context.setRead(id: id, read: rawRead == "true")
+        try await context.setRead(id: id, read: read)
         var next = state
         next.bookmarks = try await context.list()
         return next

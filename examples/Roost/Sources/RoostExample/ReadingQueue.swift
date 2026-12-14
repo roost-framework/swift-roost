@@ -1,6 +1,6 @@
 import Roost
 
-enum ReadingFilter: String, CaseIterable, Sendable {
+enum ReadingFilter: String, CaseIterable, ParameterValue {
     case unread, finished, all
 
     var label: String {

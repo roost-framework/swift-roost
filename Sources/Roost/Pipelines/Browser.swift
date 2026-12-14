@@ -61,12 +61,4 @@ public func roost_methodOverride() -> Plug {
 
 extension Connection {
     public var csrfToken: String { assigns["csrfToken"] as? String ?? "" }
-
-    /// Parse a UUID route identifier or return a client error before querying.
-    public func requireParam(_ name: String) throws -> UUID {
-        guard let id = params[name].flatMap(UUID.init(uuidString:)) else {
-            throw NexusHTTPError(.badRequest, message: "Invalid \(name)")
-        }
-        return id
-    }
 }

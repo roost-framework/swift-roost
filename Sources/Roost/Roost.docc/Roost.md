@@ -71,6 +71,7 @@ Spectro 4.x (from 4.2.0) and ESW 1.x (from 1.16.0) by default. See
 ### Browser requests and validation
 
 - ``browserPlugs(maxBodySize:maxBodySizes:)``
+- ``ParameterValue``
 - ``Upload``
 - ``Form``
 - ``FormValues``

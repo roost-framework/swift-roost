@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- `ParameterValue` reads a typed value from the text a request carries:
+  `conn.param("id", as: UUID.self)`, `conn.sessionValue(_:as:)`,
+  `conn.authenticatedUserID(as:)`, a live page's `context.parameter(_:as:)`, and
+  `value(_:as:)` on `LiveLocation` and `LiveEvent`. `requireParam(_:as:)` reads any
+  of these types and still throws a 400 for a missing or invalid value;
+  `requireParam(_:)` still reads a UUID. `String`, `Int`, `Int64`, `Double`, `Bool`
+  and `UUID` conform, and so does an enum with raw values that declares it. This
+  replaces `params["id"].flatMap(UUID.init(uuidString:))`.
 - In the reading-list example, `./dev --persistent-build` passes the
   experimental build option to a development checkout of roost-cli.
 - In development, live reload reconnects 100 ms after the server disconnects
