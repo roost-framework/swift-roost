@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- In the reading-list example, `./dev --persistent-build` passes the
+  experimental build option to a development checkout of roost-cli.
 - In development, live reload reconnects 100 ms after the server disconnects
   and backs off to three seconds if it stays offline. A new boot ID still
   triggers one page reload.

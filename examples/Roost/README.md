@@ -36,6 +36,20 @@ for changes in that checkout too. Swift and ESW edits rebuild the app and
 reload the browser. Ctrl-C stops the server.
 Your development data remains available for the next run.
 
+For faster edits on macOS with Swift 6.4.0, try the experimental persistent
+build session. From `examples/Roost`, use a sibling `roost-cli` checkout
+to build the CLI and its helper once, then watch the app and the framework.
+
+```sh
+cli="$PWD/../../../roost-cli"
+swift build --package-path "$cli" --product roost
+swift build --package-path "$cli/Experiments/SwiftBuildSession" --force-resolved-versions -c release
+PATH="$cli/.build/debug:$PATH" ROOST_FRAMEWORK_PATH=../.. ./dev --persistent-build
+```
+
+The experimental server builds a separate copy of the app on first use.
+Migrations and tests continue to use their usual build directory.
+
 Prerequisites: Swift 6.3+, Python 3, a local PostgreSQL server, and `psql`,
 `createdb`, and `dropdb` on `PATH`. On Linux, Nexus also needs `zlib1g-dev`.
 

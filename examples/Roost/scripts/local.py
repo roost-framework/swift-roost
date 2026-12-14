@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Run the example locally or test it in a database owned by this invocation."""
+import argparse
 import getpass
 import os
 from pathlib import Path
@@ -18,7 +19,7 @@ def run(args, env, *, cwd=APP, capture=False, input=None):
     ).stdout
 
 
-def main(mode):
+def main(mode, persistent_build=False):
     for tool in ("swift", "psql", "createdb", "dropdb"):
         if not shutil.which(tool):
             raise RuntimeError(f"Install {tool} and put it on PATH before running Roost.")
@@ -73,15 +74,22 @@ def main(mode):
                 print("Demo login: reader@roost.test / Read-with-Roost-2026", flush=True)
             print("Swift and ESW changes rebuild automatically. Ctrl-C stops the server.\n", flush=True)
             os.chdir(APP)
-            os.execve(shutil.which("roost"), ["roost", "server", "--port", env["ROOST_PORT"]], env)
+            command = ["roost", "server", "--port", env["ROOST_PORT"]]
+            if persistent_build:
+                command.append("--persistent-build")
+            os.execve(shutil.which("roost"), command, env)
     finally:
         if mode == "test" and created:
             run(["dropdb", env["DB_NAME"]], env)
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("mode", choices=["serve", "test"])
+    parser.add_argument("--persistent-build", action="store_true", help="Reuse Swift Build across edits (experimental)")
+    args = parser.parse_args()
     try:
-        main(sys.argv[1])
+        main(args.mode, args.persistent_build)
     except (RuntimeError, subprocess.CalledProcessError) as error:
         print(f"Roost: {error}", file=sys.stderr)
         sys.exit(1)
