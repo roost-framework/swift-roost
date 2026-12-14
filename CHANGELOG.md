@@ -10,8 +10,10 @@
   `requireParam(_:)` still reads a UUID. `String`, `Int`, `Int64`, `Double`, `Bool`
   and `UUID` conform, and so does an enum with raw values that declares it. This
   replaces `params["id"].flatMap(UUID.init(uuidString:))`.
-- In the reading-list example, `./dev --persistent-build` passes the
-  experimental build option to a development checkout of roost-cli.
+- The reading-list example's `./dev` automatically uses the containing
+  framework checkout. With the development CLI it builds once to migrate
+  and serve, then reuses Swift Build between edits on supported toolchains.
+  Use `./dev --published` to skip checkout detection.
 - In development, live reload reconnects 100 ms after the server disconnects
   and backs off to three seconds if it stays offline. A new boot ID still
   triggers one page reload.

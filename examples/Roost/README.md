@@ -17,7 +17,7 @@ and bookmark actions. SwiftPM tracks both the Swift sources and templates.
 From this directory:
 
 ```sh
-ROOST_FRAMEWORK_PATH=../.. ./dev
+./dev
 ```
 
 Open **http://127.0.0.1:4000**. The local demo account is:
@@ -29,37 +29,26 @@ Password  Read-with-Roost-2026
 
 You can also create your own account. It starts with an empty reading queue.
 
-The helper creates `roost_dev` if needed, runs `roost migrate up`, then starts
-`roost server`. With published dependencies, the development CLI can reuse
-the migration build. With a local framework checkout, it asks SwiftPM to check
-for changes in that checkout too. Swift and ESW edits rebuild the app and
-reload the browser. Ctrl-C stops the server.
-Your development data remains available for the next run.
+The helper creates `roost_dev` if needed and applies pending migrations
+before serving. With the development CLI, migrations and the server use
+the same executable. Compatible Swift 6.4 toolchains keep Swift Build alive
+between edits. Saving a Swift or ESW file rebuilds the app and reloads the
+browser. Ctrl-C stops the server. Your development data remains available.
 
-For faster edits on macOS with Swift 6.4.0, try the experimental persistent
-build session. From `examples/Roost`, use a sibling `roost-cli` checkout
-to build the CLI and its helper once, then watch the app and the framework.
-
-```sh
-cli="$PWD/../../../roost-cli"
-swift build --package-path "$cli" --product roost
-swift build --package-path "$cli/Experiments/SwiftBuildSession" --force-resolved-versions -c release
-PATH="$cli/.build/debug:$PATH" ROOST_FRAMEWORK_PATH=../.. ./dev --persistent-build
-```
-
-The experimental server builds a separate copy of the app on first use.
-Migrations and tests continue to use their usual build directory.
+When run inside `swift-roost`, `./dev` automatically uses this framework
+checkout and watches its sources too. Use `./dev --published` to skip checkout
+detection or `./dev --no-persistent-build` to use regular SwiftPM builds.
+`./check` continues to use the manifest's defaults.
 
 Prerequisites: Swift 6.3+, Python 3, a local PostgreSQL server, and `psql`,
 `createdb`, and `dropdb` on `PATH`. On Linux, Nexus also needs `zlib1g-dev`.
 
 The live frontend requires **Roost 2.3.0 or later**, with **ESW from 1.9.0**.
-Use `ROOST_FRAMEWORK_PATH=../..` to develop against the containing checkout.
 Companion packages still resolve from their published versions by default.
 
-The helper uses the `roost` CLI on your `PATH`. The application
-itself downloads the framework through SwiftPM, including when opened in an
-editor. Contributors can explicitly select a framework checkout with
+The helper uses the `roost` CLI on your `PATH`. Outside `./dev`,
+SwiftPM uses published packages by default. Explicit settings still take
+precedence. Select another framework checkout with
 `ROOST_FRAMEWORK_PATH`, all companion sources with `ROOST_ECOSYSTEM_PATH`, or
 ESW alone with `ROOST_ESW_PATH`.
 

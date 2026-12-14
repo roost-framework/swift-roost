@@ -19,7 +19,7 @@ def run(args, env, *, cwd=APP, capture=False, input=None):
     ).stdout
 
 
-def main(mode, persistent_build=False):
+def main(mode, persistent_build=None, published=False):
     for tool in ("swift", "psql", "createdb", "dropdb"):
         if not shutil.which(tool):
             raise RuntimeError(f"Install {tool} and put it on PATH before running Roost.")
@@ -28,6 +28,11 @@ def main(mode, persistent_build=False):
 
     env = dict(os.environ)
     ecosystem = env.get("ROOST_ECOSYSTEM_PATH")
+    # In a framework checkout, ./dev should pick up edits to Roost itself.
+    # Leave ./check and standalone copies on the manifest's published defaults.
+    framework = APP.parent.parent
+    if mode == "serve" and not published and not ecosystem and (framework / "Sources/Roost/RoostApp.swift").is_file():
+        env.setdefault("ROOST_FRAMEWORK_PATH", str(framework))
     env.setdefault("DB_HOST", "localhost")
     env.setdefault("DB_PORT", "5432")
     env.setdefault("DB_USER", getpass.getuser())
@@ -67,16 +72,20 @@ def main(mode, persistent_build=False):
             run(["swift", "test"], env)
             print("Roost tests passed; the owned test database will now be removed.", flush=True)
         else:
-            # Let the server reuse the build recorded by the migration command.
-            run(["roost", "migrate", "up", "--format", "text"], env)
+            command = ["roost", "server", "--port", env["ROOST_PORT"]]
+            options = run(["roost", "server", "--help"], env, capture=True).split()
+            if "--migrate" in options:
+                command.append("--migrate")
+            else:
+                # Older CLI releases need a separate migration command.
+                run(["roost", "migrate", "up", "--format", "text"], env)
+            if persistent_build is not None:
+                command.append("--persistent-build" if persistent_build else "--no-persistent-build")
             print(f"\nRoost → http://127.0.0.1:{env['ROOST_PORT']}", flush=True)
             if env["ROOST_DEMO"] == "1":
                 print("Demo login: reader@roost.test / Read-with-Roost-2026", flush=True)
             print("Swift and ESW changes rebuild automatically. Ctrl-C stops the server.\n", flush=True)
             os.chdir(APP)
-            command = ["roost", "server", "--port", env["ROOST_PORT"]]
-            if persistent_build:
-                command.append("--persistent-build")
             os.execve(shutil.which("roost"), command, env)
     finally:
         if mode == "test" and created:
@@ -86,10 +95,13 @@ def main(mode, persistent_build=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("mode", choices=["serve", "test"])
-    parser.add_argument("--persistent-build", action="store_true", help="Reuse Swift Build across edits (experimental)")
+    parser.add_argument("--published", action="store_true", help="Skip automatic framework checkout detection")
+    builds = parser.add_mutually_exclusive_group()
+    builds.add_argument("--persistent-build", dest="persistent_build", action="store_true", default=None)
+    builds.add_argument("--no-persistent-build", dest="persistent_build", action="store_false")
     args = parser.parse_args()
     try:
-        main(args.mode, args.persistent_build)
+        main(args.mode, args.persistent_build, args.published)
     except (RuntimeError, subprocess.CalledProcessError) as error:
         print(f"Roost: {error}", file=sys.stderr)
         sys.exit(1)
