@@ -48,7 +48,15 @@ package func roost_applicationPipeline<App: RoostApp>(
     let plugs = roost_routerInputs(
         app, spectro: spectro, repository: repository, store: store, mailer: mailer, channels: channels, jobs: jobs,
         pubSub: pubSub, live: live
-    ) + [{ conn in try await router(conn) }]
+    ) + [{ conn in
+        let routed = try await router(conn)
+        // An API's 404 is JSON too, rendered as the errors its routes throw.
+        if routed.response.status == .notFound, routed.roost_forcesJSONErrors,
+           routed.matchedRoute.pattern == nil {
+            throw NexusHTTPError(.notFound)
+        }
+        return routed
+    }]
     let handle = roost_liveReload(roost_requestPipeline(plugs, customErrorPage: app.customErrorPage))
     // `KeyValueSessionStore()` has no connection, wherever it's installed, so it reads the store from the task.
     let admission = RequestAdmission()

@@ -3,7 +3,7 @@ import Nexus
 
 /// A file a browser sent with a form, as ``Nexus/Connection/upload(_:)`` returns it.
 ///
-/// The whole file is in memory, as ``data``: ``browserPlugs(maxBodySize:maxBodySizes:)`` and
+/// The whole file is in memory, as ``data``: ``browserPlugs(maxBodySize:maxBodySizes:except:)`` and
 /// ``RoostApp/maxRequestBodySize`` decide how large it may be.
 public struct Upload: Sendable, Equatable {
     /// The file's name on the user's machine, without its folders and control
@@ -26,7 +26,7 @@ public struct Upload: Sendable, Equatable {
 extension Connection {
     /// The file the form's `name` field sent, or `nil` when there is none, as
     /// when the user chose no file. Reads what `bodyParser()` parsed, which
-    /// ``browserPlugs(maxBodySize:maxBodySizes:)`` includes.
+    /// ``browserPlugs(maxBodySize:maxBodySizes:except:)`` includes.
     ///
     /// ```swift
     /// guard let avatar = conn.upload("avatar") else { throw NexusHTTPError(.unprocessableContent) }

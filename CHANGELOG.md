@@ -23,6 +23,16 @@
   Phoenix does, so an unchecked box is sent. `FormValues(event)` and the typed
   `value(_:as:)` of `LiveEvent` and `LiveLocation` keep a field's last value,
   as form parsing does, so a live event reads a checkbox's state.
+- `browserPlugs(except:)` leaves path prefixes such as `"/api"` out of the
+  CSRF check, for routes that authenticate with a bearer token.
+- `acceptsJSON(under:)` marks an API's requests, as Phoenix's
+  `plug :accepts, ["json"]` does: their errors, and the 404 of a path no
+  route covers, are JSON whatever `Accept` says.
+- `ClientError` carries a message written for the client, which the JSON
+  body and the error page show in every environment.
+- `JSONEncoder.api` and `JSONDecoder.api` use snake_case keys split before
+  digits (`uptime_24h`) and ISO 8601 dates. `@Nullable` writes `null` for an
+  optional with no value instead of leaving its key out.
 
 ### Upgrade
 

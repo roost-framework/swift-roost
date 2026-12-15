@@ -120,7 +120,7 @@ public protocol RoostApp {
     /// The largest request body, in bytes, the server reads into memory before
     /// it routes the request; a larger one is a 413. Every request may take
     /// this much memory, so raise it only as far as your largest upload, and
-    /// keep the other routes' limit low with ``browserPlugs(maxBodySize:maxBodySizes:)``.
+    /// keep the other routes' limit low with ``browserPlugs(maxBodySize:maxBodySizes:except:)``.
     /// `TestApp` applies it too. Default: 4 MiB.
     var maxRequestBodySize: Int { get }
 

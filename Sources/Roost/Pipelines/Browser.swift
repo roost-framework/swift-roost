@@ -2,7 +2,14 @@ import Nexus
 import Foundation
 
 /// The standard browser middleware. Configure `RoostApp.sessionStore` as well.
-/// JSON requests are protected too; use a separate pipeline for a bearer-only API.
+/// JSON requests are protected too. For a bearer-token API, leave its prefix
+/// out of the CSRF check with `except:`, and mark it with ``acceptsJSON(under:)``:
+///
+/// ```swift
+/// var plugs: [Plug] {
+///     [requestId(), roost_requestLogger(), acceptsJSON(under: ["/api"])] + browserPlugs(except: ["/api"])
+/// }
+/// ```
 ///
 /// Routes that take uploads get a larger limit by path prefix, which works
 /// before routing, as `RoostApp.plugs` runs:
@@ -20,7 +27,13 @@ import Foundation
 ///     `/photos/new`, not `/photosets`; the longest prefix that covers a path
 ///     decides. None can exceed ``RoostApp/maxRequestBodySize``, beyond which
 ///     the server stops reading.
-public func browserPlugs(maxBodySize: Int = 1_048_576, maxBodySizes: [String: Int] = [:]) -> [Plug] {
+///   - except: Path prefixes the CSRF check leaves out, such as `"/api"` for
+///     routes that authenticate with a bearer token rather than a cookie.
+///     `"/api"` covers `/api` and `/api/v1/monitors`, not `/apis`. Their
+///     requests still get a body parser, `_method` and the flash.
+public func browserPlugs(
+    maxBodySize: Int = 1_048_576, maxBodySizes: [String: Int] = [:], except: [String] = []
+) -> [Plug] {
     let parsers = maxBodySizes.mapValues { bodyParser(.init(maxBodySize: $0)) }
     let fallback = bodyParser(.init(maxBodySize: maxBodySize))
     // Longest first, so the first prefix that covers a path is the most specific.
@@ -32,7 +45,12 @@ public func browserPlugs(maxBodySize: Int = 1_048_576, maxBodySizes: [String: In
         let parser = prefix.flatMap { parsers[$0] ?? parsers[$0 + "/"] } ?? fallback
         return try await parser(conn)
     }
-    return [parse, roost_methodOverride(), flashPlug(), roost_csrfProtection()]
+    let csrf = roost_csrfProtection()
+    let unprotected = except.map(roost_normalizedPrefix)
+    let protect: Plug = { conn in
+        unprotected.isEmpty || !roost_path(conn, isUnder: unprotected) ? try await csrf(conn) : conn
+    }
+    return [parse, roost_methodOverride(), flashPlug(), protect]
 }
 
 /// Nexus's `methodOverride()`, which also reads `_method` from a

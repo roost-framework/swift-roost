@@ -108,18 +108,19 @@ func roost_errorResponse(
     if let errors = ValidationErrors(writeError: error) {
         return validationErrorResponse(errors, conn: conn, customErrorPage: customErrorPage)
     }
-    if let error = roost_httpError(for: error) {
-        let statusCode = Int(error.status.code)
-        let message = error.message.isEmpty
+    if let httpError = roost_httpError(for: error) {
+        let statusCode = Int(httpError.status.code)
+        let message = httpError.message.isEmpty
             ? reasonPhrase(for: statusCode)
-            : error.message
+            : httpError.message
 
         return renderError(
             conn: conn,
-            status: error.status,
+            status: httpError.status,
             statusCode: statusCode,
             errorType: "NexusHTTPError",
             message: message,
+            publicMessage: error is ClientError,
             customErrorPage: customErrorPage
         ).halted()
     }
@@ -148,7 +149,7 @@ func roost_errorResponse(
 }
 
 extension Connection {
-    var roost_wantsJSONErrors: Bool { isJSONRequest || !prefersHTML }
+    var roost_wantsJSONErrors: Bool { roost_forcesJSONErrors || isJSONRequest || !prefersHTML }
 }
 
 // MARK: - Private
@@ -185,6 +186,7 @@ private func renderError(
     statusCode: Int,
     errorType: String,
     message: String,
+    publicMessage: Bool = false,
     customErrorPage: ErrorPageRenderer?
 ) -> Connection {
     // Try custom error page first
@@ -193,13 +195,14 @@ private func renderError(
         return result
     }
 
-    if conn.prefersHTML {
+    if conn.prefersHTML && !conn.roost_forcesJSONErrors {
         return renderHTMLError(
             conn: conn,
             status: status,
             statusCode: statusCode,
             errorType: errorType,
-            message: message
+            message: message,
+            publicMessage: publicMessage
         )
     } else {
         return renderJSONError(
@@ -207,7 +210,8 @@ private func renderError(
             status: status,
             statusCode: statusCode,
             errorType: errorType,
-            message: message
+            message: message,
+            publicMessage: publicMessage
         )
     }
 }
@@ -217,7 +221,8 @@ private func renderHTMLError(
     status: HTTPResponse.Status,
     statusCode: Int,
     errorType: String,
-    message: String
+    message: String,
+    publicMessage: Bool
 ) -> Connection {
     let body: String
     switch Roost.env {
@@ -231,7 +236,7 @@ private func renderHTMLError(
     case .test, .prod:
         body = prodErrorPageHTML(
             status: statusCode,
-            reason: reasonPhrase(for: statusCode)
+            reason: publicMessage ? message : reasonPhrase(for: statusCode)
         )
     }
     return conn.html(body, status: status)
@@ -242,7 +247,8 @@ private func renderJSONError(
     status: HTTPResponse.Status,
     statusCode: Int,
     errorType: String,
-    message: String
+    message: String,
+    publicMessage: Bool
 ) -> Connection {
     let encoder = JSONEncoder()
     if Roost.env == .dev {
@@ -259,10 +265,11 @@ private func renderJSONError(
         ]
         body = (try? encoder.encode(payload)) ?? Data("{}".utf8)
     case .test, .prod:
-        let payload: [String: String] = [
+        var payload: [String: String] = [
             "error": reasonPhrase(for: statusCode),
             "status": "\(statusCode)",
         ]
+        if publicMessage { payload["message"] = message }
         body = (try? encoder.encode(payload)) ?? Data("{}".utf8)
     }
 

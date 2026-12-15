@@ -87,7 +87,7 @@ tokens. Add `tracing()` for distributed tracing spans. See
 <doc:Controllers#Log-and-trace-each-action>. Configure a session store as shown in
 <doc:AuthenticationAndSessions> before using the browser pipeline.
 
-``browserPlugs(maxBodySize:maxBodySizes:)`` installs:
+``browserPlugs(maxBodySize:maxBodySizes:except:)`` installs:
 
 1. Body parsing with a 1 MiB limit.
 2. Method override for HTML forms.
@@ -121,6 +121,46 @@ Keep the session store configured. Browser routes still check CSRF on JSON
 writes. The webhook controller must verify its own credentials, such as a
 signature, and ignore session cookies for authentication. The route parameter
 identifies the webhook.
+
+### Serve a JSON API beside the pages
+
+An API whose clients send a bearer token has no cookie and no CSRF token.
+Leave its prefix out of the CSRF check, and mark it as JSON, as Phoenix's
+`:api` pipeline does with `plug :accepts, ["json"]`:
+
+```swift
+var plugs: [Plug] {
+    [requestId(), roost_requestLogger(), acceptsJSON(under: ["/api"])] + browserPlugs(except: ["/api"])
+}
+```
+
+Under `/api`, errors are JSON whatever `Accept` says, including `curl`'s
+`*/*`, and so is the 404 of a path no route covers. Outside development the
+body names only the status, as a message may describe the server. Throw a
+``ClientError`` for a message written for the client, which every environment
+shows:
+
+```swift
+guard let monitor = try await context.find(id) else {
+    throw ClientError(.notFound, "No monitor here")
+}
+// {"error": "Not Found", "message": "No monitor here", "status": "404"}
+```
+
+`JSONEncoder.api` writes snake_case keys, split before digits as well
+(`uptime24h` becomes `uptime_24h`), and ISO 8601 dates.
+`JSONDecoder.api` reads them back. A property wrapped in ``Nullable`` writes
+`null` when it has no value, where a synthesized `Encodable` leaves its key out:
+
+```swift
+struct MonitorJSON: Encodable {
+    var name: String
+    var uptime24h: Double
+    @Nullable var openIncidentID: UUID?
+}
+
+return try conn.json(value: MonitorJSON(monitor), encoder: .api)
+```
 
 ### Group related routes
 

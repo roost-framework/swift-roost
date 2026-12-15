@@ -36,7 +36,7 @@ POST("/account/avatar") { conn in
 
 ### Set the size limit
 
-``browserPlugs(maxBodySize:maxBodySizes:)`` accepts bodies up to 1 MiB and
+``browserPlugs(maxBodySize:maxBodySizes:except:)`` accepts bodies up to 1 MiB and
 answers 413 above. Give the routes that take uploads a larger limit by path
 prefix, and raise ``RoostApp/maxRequestBodySize``, 4 MiB by default, to the
 largest of them:

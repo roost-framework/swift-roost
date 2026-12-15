@@ -67,10 +67,17 @@ Spectro 4.x (from 4.2.0) and ESW 1.x (from 1.16.0) by default. See
 - ``ActionPlug``
 - ``MatchedRoute``
 - ``health(_:timeout:)``
+- ``ContentDisposition``
+
+### JSON APIs
+
+- ``acceptsJSON(under:)``
+- ``ClientError``
+- ``Nullable``
 
 ### Browser requests and validation
 
-- ``browserPlugs(maxBodySize:maxBodySizes:)``
+- ``browserPlugs(maxBodySize:maxBodySizes:except:)``
 - ``ParameterValue``
 - ``Upload``
 - ``Form``
