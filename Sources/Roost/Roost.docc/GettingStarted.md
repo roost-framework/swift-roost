@@ -4,7 +4,7 @@ Generate a small app, run its first route, and test it without a database.
 
 ## Overview
 
-This guide uses Roost 4.1.0 with published ESW 1.x (from 1.16.0),
+This guide uses Roost 4.2.0 with published ESW 1.x (from 1.16.0),
 Spectro 4.x (from 4.2.0), and Nexus 3.x (from 3.5.1). You need Swift 6.3 or later and macOS 15+ or a
 supported Linux environment. On Debian/Ubuntu, Nexus also needs `zlib1g-dev`
 at build time and `zlib1g` at runtime.

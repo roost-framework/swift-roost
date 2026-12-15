@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 4.2.0 — 2026-12-15
+
+Roost 4.2 reads typed values from the text a request carries, so a UUID path
+parameter, a live page's query or an event's field no longer needs
+`.flatMap(UUID.init(uuidString:))`. In development, live reload reconnects
+100 ms after a rebuild. Apps need no change.
+
 - With ESW's `cachesServerEventReplies` option, live pages stop holding
   broadcast patches and errors in the browser retry cache. Apps using an
   earlier ESW keep the previous behavior.
