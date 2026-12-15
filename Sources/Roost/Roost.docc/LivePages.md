@@ -79,6 +79,48 @@ views also work when they don't need a connection, with ``LiveRoute``.
 and render its page from a controller with `render(_:title:context:)`. Its
 transport sits at its own `path`, which a `scope` doesn't change.
 
+## Load secondary data after the page opens
+
+With an ESW checkout that provides `AsyncResult`, a live page can render its
+main content immediately and load an independent value in the background.
+For example, a page can receive a service that reads a public score.
+
+```swift
+struct ScorePage: LivePage {
+    struct State: Sendable { var score: AsyncResult<Int> = .loading }
+    let fetch: @Sendable () async throws -> Int
+
+    func mount(_ conn: Connection, context: LiveContext) async throws -> State {
+        assignAsync(\.score, fetch)
+        return State()
+    }
+
+    func render(_ state: State) -> ESWLiveRender {
+        let label: String
+        switch state.score {
+        case .loading: label = "Loading…"
+        case .success(let score): label = String(score)
+        case .failure: label = "Score unavailable"
+        }
+        return #live("<p>{label}</p>")
+    }
+}
+```
+
+The initial HTTP render skips the load. The first stream connection starts it.
+You can also call `assignAsync` from `handleParams`, `handleEvent` or `handleInfo`.
+A refresh of the same field replaces the previous load. A stream reconnect
+keeps the existing work. Closing the page's session cancels it.
+
+The task runs without the request's task-local values. Capture a scoped identifier
+and a service that can check access when reading the data. Avoid capturing
+`conn`, a transaction-bound repository, or the whole page state. Keep writes
+and authorization of the page itself in the normal request flow. Roost keeps
+the verified form token and origin for the later render.
+
+Load only what the page displays. A deferred query still stores its result in
+the page state. A chart should keep a bounded series of points, for example.
+
 ## Reuse domain actions
 
 In the reading-list example, the event handler calls

@@ -90,12 +90,27 @@ struct RoutedLiveView<Base: Interactive>: Interactive {
     static var cachesServerEventReplies: Bool { false }
 
     struct State: Sendable {
-        let value: Base.State
+        var value: Base.State
         // Kept during reconnects, released with the session, even on a failed mount.
         let registration: LiveListeners.Registration?
+        let forms = FormRenderContext.current?.inputs
     }
 
     let base: Base
+
+    // Background loads update only the application state. Keep the listener
+    // registration and the latest verified form inputs across these renders.
+    static var assignmentState: WritableKeyPath<State, Base.State> & Sendable { \.value }
+
+    func withAsyncRenderContext(
+        _ state: State, render: () throws -> ESWLiveRender
+    ) throws -> ESWLiveRender {
+        guard let inputs = state.forms else { return try render() }
+        let forms = FormRenderContext(inputs: inputs)
+        let output = try FormRenderContext.$current.withValue(forms, operation: render)
+        if let error = forms.error { throw error }
+        return output
+    }
 
     func mount(_ context: LiveContext) async throws -> State {
         let value = try await base.mount(context)

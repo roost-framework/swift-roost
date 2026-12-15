@@ -48,8 +48,7 @@ public struct Form: ESWComponent {
         let localAction: Bool
         if destination.scheme == nil && destination.host == nil {
             localAction = true
-        } else if let request = context?.connection.request,
-                  let scheme = request.scheme, let authority = request.authority,
+        } else if let scheme = context?.inputs.scheme, let authority = context?.inputs.authority,
                   let origin = URLComponents(string: "\(scheme)://\(authority)") {
             let destinationScheme = destination.scheme?.lowercased() ?? scheme.lowercased()
             let destinationPort = destination.port ?? (destinationScheme == "https" ? 443 : 80)
@@ -63,11 +62,10 @@ public struct Form: ESWComponent {
 
         var hidden = ""
         if method != "get" && localAction {
-            guard let conn = context?.connection, let issued = conn[FormCSRFKey.self],
-                  issued.session == conn.getSession("_csrf_token") else {
+            guard let token = context?.inputs.csrfToken else {
                 return fail(.missingCSRFContext)
             }
-            hidden += "<input type=\"hidden\" name=\"_csrf_token\" value=\"\(ESW.escape(issued.token))\">"
+            hidden += "<input type=\"hidden\" name=\"_csrf_token\" value=\"\(ESW.escape(token))\">"
         }
         if method != "get" && method != "post" {
             hidden += "<input type=\"hidden\" name=\"_method\" value=\"\(method.uppercased())\">"

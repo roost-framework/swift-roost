@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Live pages support ESW's `assignAsync` when the resolved ESW provides
+  `AsyncResult`. Deferred renders preserve subscriptions and form tokens
+  without holding the request.
+
 ## 4.2.0 — 2026-12-15
 
 Roost 4.2 reads typed values from the text a request carries, so a UUID path

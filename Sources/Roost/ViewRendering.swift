@@ -50,11 +50,27 @@ extension Connection {
 /// protects error recording if a user component performs concurrent work.
 final class FormRenderContext: @unchecked Sendable {
     @TaskLocal static var current: FormRenderContext?
-    let connection: Connection
+    // An async live render needs the origin and the token issued for this
+    // session. Keeping the Connection would also keep its body and assigns.
+    struct Inputs: Sendable {
+        let scheme: String?
+        let authority: String?
+        let csrfToken: String?
+    }
+
+    let inputs: Inputs
     private let lock = NSLock()
     private var failure: ViewRenderingError?
 
-    init(connection: Connection) { self.connection = connection }
+    init(connection: Connection) {
+        let issued = connection[FormCSRFKey.self]
+        inputs = Inputs(
+            scheme: connection.request.scheme, authority: connection.request.authority,
+            csrfToken: issued?.session == connection.getSession("_csrf_token") ? issued?.token : nil
+        )
+    }
+
+    init(inputs: Inputs) { self.inputs = inputs }
 
     var error: ViewRenderingError? { lock.withLock { failure } }
 

@@ -70,6 +70,32 @@ struct LiveRouteTests {
         String(try #require(text(conn).firstMatch(of: #/data-esw-id="([^"]+)"/#)).output.1)
     }
 
+    @Test func deferredRenderPreservesThePagesFormTokenWithoutARequest() async throws {
+        let view = RoutedLiveView(base: Page(calls: Calls()))
+        let conn = try await roost_csrfProtection()(request())
+        var state = try await LiveRequest.withConnection(conn) {
+            try await view.mount(LiveContext())
+        }
+        state[keyPath: RoutedLiveView<Page>.assignmentState].count = 7
+        #expect(LiveRequest.connection == nil)
+        #expect(FormRenderContext.current == nil)
+        let html = try view.withAsyncRenderContext(state) {
+            #expect(Form.render(action: "https://example.com/save").contains(conn.csrfToken))
+            #expect(!Form.render(action: "//external.example/save").contains("_csrf_token"))
+            return view.render(state)
+        }.html
+        #expect(html.contains("<p>7: mount</p>"))
+        #expect(!conn.csrfToken.isEmpty)
+        #expect(html.contains("name=\"_csrf_token\" value=\"\(conn.csrfToken)\""))
+        #expect(FormRenderContext.current == nil)
+        #expect(throws: ViewRenderingError.self) {
+            try view.withAsyncRenderContext(state) {
+                _ = Form.render(action: "/save", method: "trace")
+                return view.render(state)
+            }
+        }
+    }
+
     @Test func pageStreamEventsRetryAndReconnectUseTheCurrentRequest() async throws {
         let calls = Calls()
         let live = LiveRoute(Page(calls: calls))
