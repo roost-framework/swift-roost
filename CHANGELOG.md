@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- With ESW's `cachesServerEventReplies` option, live pages stop holding
+  broadcast patches and errors in the browser retry cache. Apps using an
+  earlier ESW keep the previous behavior.
 - `ParameterValue` reads a typed value from the text a request carries:
   `conn.param("id", as: UUID.self)`, `conn.sessionValue(_:as:)`,
   `conn.authenticatedUserID(as:)`, a live page's `context.parameter(_:as:)`, and

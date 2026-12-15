@@ -85,6 +85,10 @@ extension LivePage {
 
 /// Keep transport messages out of the application's browser event handler.
 struct RoutedLiveView<Base: Interactive>: Interactive {
+    // LiveRoute.deliver creates a fresh event per broadcast and never retries
+    // it. Keep the 128 reply slots for browser requests, including lost POSTs.
+    static var cachesServerEventReplies: Bool { false }
+
     struct State: Sendable {
         let value: Base.State
         // Kept during reconnects, released with the session, even on a failed mount.

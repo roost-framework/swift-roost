@@ -369,10 +369,13 @@ and cancels pending work. A ``LiveRoute`` created by hand needs its own
 invalidate affected owners when open views must close immediately; middleware
 is not rerun for every update on an already-open stream.
 
-ESW serializes events and remembers up to 128 admitted outcomes per instance.
-A lost response is retried with the same ID and gets the original result. This
-protection lasts only within that live instance; it is not durable idempotency
-for external effects. Use domain transactions and idempotency where necessary.
+ESW serializes events and remembers up to 128 retryable outcomes per instance.
+A browser retry with the same ID and payload gets the original result. With
+ESW's `cachesServerEventReplies` option, Roost reserves these slots for the
+browser. Each PubSub delivery has a fresh ID, so retaining its patch or error
+would waste memory and evict browser replies. Earlier ESW versions share the
+slots between both kinds of events. Retry protection ends with the instance.
+Use domain transactions and idempotency for external effects.
 Application errors are returned as a generic `eventFailed` code, never exception
 text. Invalid events do not run handlers. Expired or removed streams return 204,
 which stops EventSource; the ESW client then reloads the page, with the
