@@ -61,7 +61,7 @@ struct PageController: Controller {
 `conn.requireParam("id", as: Int.self)`, `location.value("page", as: Int.self)`,
 `event.value("id", as: UUID.self)`. Since 4.1, the `RoostMigrations` plugin
 lists an app's migrations from its `Migrations/` directory, as Rails does.
-roost-cli 3.11.0 generates apps that use the plugin.
+roost-cli 3.12.0 generates apps that use the plugin.
 
 Roost now re-exports Nexus 3. Review the [Roost 4 upgrade notes](https://github.com/roost-framework/swift-roost/releases/tag/4.0.0)
 before moving an existing app to this major version. Moving from
@@ -163,11 +163,16 @@ reading-list example instead needs a local PostgreSQL server with its client
 tools. On Debian/Ubuntu, install `zlib1g-dev` for Nexus. No Node.js toolchain is
 needed for the default Pico CSS setup.
 
+For faster rebuilds, install and run the CLI with the same Swift toolchain
+from 6.4.0 through 6.4.3. On Ubuntu, install `libsqlite3-dev` and
+`libncurses-dev` first. The development server then keeps Swift Build
+running between saves. Swift 6.3 uses regular SwiftPM builds.
+
 Install the CLI with [Mint](https://github.com/yonaskolb/Mint):
 
 ```sh
 brew install mint
-mint install roost-framework/roost-cli@3.10.0
+mint install roost-framework/roost-cli@3.12.0
 roost --version
 ```
 
@@ -179,7 +184,7 @@ not resolve the framework's dependencies.
 Without Mint, for example on Linux, build from a checkout:
 
 ```sh
-git clone --branch 3.10.0 --depth 1 https://github.com/roost-framework/roost-cli.git
+git clone --branch 3.12.0 --depth 1 https://github.com/roost-framework/roost-cli.git
 cd roost-cli
 swift build -c release --product roost
 ```

@@ -14,11 +14,16 @@ checkouts or dependency overrides are required.
 
 ### Install the CLI
 
+For faster rebuilds, install and run the CLI with the same Swift toolchain
+from 6.4.0 through 6.4.3. On Ubuntu, install `libsqlite3-dev` and
+`libncurses-dev` first. The development server then keeps Swift Build
+running between saves. Swift 6.3 uses regular SwiftPM builds.
+
 Install the CLI with [Mint](https://github.com/yonaskolb/Mint):
 
 ```sh
 brew install mint
-mint install roost-framework/roost-cli@3.10.0
+mint install roost-framework/roost-cli@3.12.0
 roost --version
 ```
 
@@ -30,7 +35,7 @@ of Roost and its companion packages.
 Without Mint, for example on Linux, build from a checkout:
 
 ```sh
-git clone --branch 3.10.0 --depth 1 https://github.com/roost-framework/roost-cli.git
+git clone --branch 3.12.0 --depth 1 https://github.com/roost-framework/roost-cli.git
 cd roost-cli
 swift build -c release --product roost
 ```

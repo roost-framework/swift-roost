@@ -17,7 +17,7 @@ at 3.5.1, Spectro 4.x starting at 4.2.0 and ESW 1.x starting at 1.16.0.
 Roost 2.0.0 was the first release with the renamed modules and CLI.
 See <doc:GettingStarted> for an app using published packages.
 
-roost-cli 3.11.0 uses the model changesets in <doc:DataAndMigrations> for
+roost-cli 3.12.0 uses the model changesets in <doc:DataAndMigrations> for
 Roost 4 apps, including `ScopedRepo.save`. Projects pinned to Roost 3.x keep
 `validate(_:)`. For migration details, see the
 [Roost 4 release notes](https://github.com/roost-framework/swift-roost/releases/tag/4.0.0).

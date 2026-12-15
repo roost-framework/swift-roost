@@ -23,7 +23,7 @@ Install the Roost CLI with [Mint](https://github.com/yonaskolb/Mint) and add
 
 ```sh
 brew install mint
-mint install roost-framework/roost-cli@3.10.0
+mint install roost-framework/roost-cli@3.12.0
 ```
 
 Without Mint, build from a checkout as described in <doc:GettingStarted>.
@@ -218,7 +218,7 @@ finds any SQL it bundles, and sets the runtime working directory. See the offici
 
 ### Verify the generated release
 
-From a roost-cli 3.11.0 checkout, start a local PostgreSQL server and put its
+From a roost-cli 3.12.0 checkout, start a local PostgreSQL server and put its
 client tools on your path. Check the published packages with this command.
 
 ```sh
