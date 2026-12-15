@@ -40,6 +40,7 @@ node --check website/playground/app.mjs
 node --check website/playground/examples.mjs
 node --test website/playground/examples.test.mjs
 python3 website/check.py
+python3 website/stamp_release.py --self-test
 git diff --check
 ```
 
@@ -76,8 +77,19 @@ For a custom domain, update the canonical URL, social metadata, sitemap,
 - `playground/examples.mjs` defines the Swift samples and validates supported edits;
   `playground/app.mjs` manages the editor and safe DOM previews. The focused Node
   tests cover the boundary between editable values and fixed program structure.
-- Keep the release link and install command aligned with Roost 4.2.0 and CLI 3.11.0.
-  The status link opens the DocC article. The separate local Playground
+- Versions aren't edited by hand. Wrap each one in
+  `<span data-release="roost-framework/<repo>">X.Y.Z</span>`: the deploy job runs
+  `stamp_release.py`, which writes that repository's latest stable GitHub release
+  (drafts and prereleases excluded) into `_site/index.html`. Publishing a release
+  redeploys the site, so the new Roost version appears without a commit. The value in
+  the source is only a fallback for local previews or an unreachable API, and
+  `check.py` rejects any other X.Y.Z in the pages.
+- `assets/index-social.png` is a 1200×630 capture of the hero in the dark theme,
+  with the version badge and install command hidden so it never shows an old
+  version. Retake it when the hero changes.
+  A roost-cli release doesn't redeploy this site: its version updates on the
+  next deploy, or run `gh workflow run pages.yml --ref main`.
+- The status link opens the DocC article. The separate local Playground
   has its own setup and release status.
 - Manrope and IBM Plex Mono are self-hosted from the [Google Fonts source repository](https://github.com/google/fonts).
   Their SIL Open Font License files are included in `assets/fonts/`.

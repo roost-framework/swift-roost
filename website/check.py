@@ -76,6 +76,11 @@ for path in ROOT.glob("*.html"):
             if url.fragment not in Page(target.read_text()).ids:
                 errors.append(f"{path.name}: missing fragment {address}")
 
+for path in ROOT.glob("*.html"):
+    # Versions are written at deploy time by stamp_release.py; see README.md.
+    text = re.sub(r'<span data-release="[\w.-]+/[\w.-]+">\d+\.\d+\.\d+</span>|<svg.*?</svg>|<path[^>]*>', "", path.read_text(), flags=re.S)
+    errors.extend(f"{path.name}: hardcoded version {version}" for version in re.findall(r"\b\d+\.\d+\.\d+\b", text))
+
 for stylesheet in ROOT.glob("*.css"):
     for asset in re.findall(r"url\(['\"]?([^)'\"]+)", stylesheet.read_text()):
         if not urlsplit(asset).scheme and not (stylesheet.parent / asset).is_file():
