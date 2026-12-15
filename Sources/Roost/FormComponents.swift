@@ -29,9 +29,16 @@ public struct Input: ESWComponent {
         let value = type == "password" ? "" : (checkbox ? "true" : field.value)
         let checked = checkbox && ["true", "on", "1"].contains(field.value.lowercased())
         // A browser never fills a file input from the page, so it has no value.
-        let control = "<input" + ESW.attribute("type", type) + common
+        var control = "<input" + ESW.attribute("type", type) + common
             + (type == "file" ? "" : ESW.attribute("value", value)) + ESW.attribute("checked", checked)
             + ESW.attribute("placeholder", placeholder) + ">"
+        // As Phoenix's checkbox does: an unchecked box still sends `false`, and a
+        // checked one sends `false` then `true`, of which the last value counts.
+        // A disabled box sends nothing, so it keeps the stored value.
+        if checkbox, !attributes.keys.contains(where: { $0.lowercased() == "disabled" }) {
+            control = "<input" + ESW.attribute("type", "hidden") + ESW.attribute("name", field.name)
+                + ESW.attribute("value", "false") + ">" + control
+        }
         return presentation.render(control, label: label, labelClass: labelClass, checkbox: checkbox)
     }
 }

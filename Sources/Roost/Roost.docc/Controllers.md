@@ -415,6 +415,35 @@ func accountRoutes() -> [Route] {
 }
 ```
 
+### Send a file to download
+
+`conn.sendDownload` answers with a file the browser saves, as Phoenix's
+`send_download` does. It sets `Content-Type` from the filename's extension
+and writes `Content-Disposition`. A name outside ASCII, such as
+`Post-mortem — été.md`, gets an ASCII fallback and its UTF-8 form
+(`filename*`, RFC 6266):
+
+```swift
+func postMortem(_ conn: Connection) async throws -> Connection {
+    let incident = try await context.get(try conn.requireParam("id"))
+    return conn.sendDownload(Data(incident.postMortem.utf8), filename: "\(incident.title).md")
+}
+```
+
+Pass a producer for a file too large to hold in memory, as with
+`sendChunked`, or `file:` to stream a file from disk. ``ContentDisposition/inline``
+lets the browser show the file instead of saving it.
+
+```swift
+return conn.sendDownload(filename: "audit.csv") { writer in
+    for try await page in events.pages(of: 500) {
+        try await writer.write(Data(page.csvLines().utf8))
+    }
+}
+```
+
+`TestApp` reads such a body to its end, so a test sees the whole file.
+
 ### Log and trace each action
 
 ``roost_requestLogger(filterParameters:logger:)`` writes one line per request
@@ -486,6 +515,10 @@ Logs, spans, and ``metrics()`` read the endpoint from
 - ``Permitted``
 - ``FormValues/decode(as:)``
 - ``FormValues/decode(_:)``
+
+### Responses
+
+- ``ContentDisposition``
 
 ### Observability
 

@@ -82,10 +82,11 @@ struct ParameterValueTests {
         #expect(context.parameter("id", as: Int.self) == nil)
 
         let location = try #require(LiveLocation(url: "/monitors?page=2&peek=\(id.uuidString)&page=9"))
-        #expect(location.value("page", as: Int.self) == 2)
+        // A repeated parameter keeps its last value, as a request's params do.
+        #expect(location.value("page", as: Int.self) == 9)
         #expect(location.value("peek", as: UUID.self) == id)
         #expect(location.value("edit", as: UUID.self) == nil)
-        // The untyped reading is unchanged.
+        // ESW's untyped reading still returns the first value.
         #expect(location.value("page") == "2")
 
         let event = LiveEvent(name: "archive", values: ["id": [id.uuidString], "confirm": ["on"]])

@@ -20,6 +20,19 @@ public struct Email: Sendable {
     public let isHTML: Bool
     /// Files sent with the email, after its body.
     public let attachments: [EmailAttachment]
+    /// Other headers, such as `Reply-To` or `List-Unsubscribe`, sent in the order
+    /// of their names. A value that isn't ASCII is encoded as RFC 2047 words.
+    ///
+    /// ```swift
+    /// Email(to: subscriber.email, from: "status@example.com", subject: "Incident resolved", body: text,
+    ///       headers: ["List-Unsubscribe": "<\(unsubscribeURL)>",
+    ///                 "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"])
+    /// ```
+    ///
+    /// The headers Roost writes itself (`From`, `To`, `Subject`, `Date`,
+    /// `Message-ID`, `MIME-Version`, `Content-Type` and
+    /// `Content-Transfer-Encoding`) can't be set here.
+    public let headers: [String: String]
 
     public init(
         to: String,
@@ -27,7 +40,8 @@ public struct Email: Sendable {
         subject: String,
         body: String,
         isHTML: Bool = false,
-        attachments: [EmailAttachment] = []
+        attachments: [EmailAttachment] = [],
+        headers: [String: String] = [:]
     ) {
         self.to = to
         self.from = from
@@ -35,6 +49,7 @@ public struct Email: Sendable {
         self.body = body
         self.isHTML = isHTML
         self.attachments = attachments
+        self.headers = headers
     }
 }
 
@@ -193,7 +208,9 @@ public enum MailError: Error, Equatable, Sendable {
     /// add headers of its own, or the recipient's or sender's address can't be
     /// sent as it is. `"attachment"` names an attachment whose filename holds a
     /// control character, or whose content type isn't a media type such as
-    /// `application/pdf`.
+    /// `application/pdf`. Any other value names a header from ``Email/headers``
+    /// that Roost writes itself, whose name isn't printable ASCII without a colon,
+    /// or whose value contains a CR or LF.
     case invalidHeader(String)
     /// An SMTP URL that can't be read. The associated value says what an SMTP
     /// URL needs; it never holds the URL, whose user info is a credential.
@@ -339,6 +356,7 @@ public struct SMTPDelivery: MailDelivery {
             || attachment.contentType.wholeMatch(of: #/[A-Za-z0-9!#$&^_.+-]+\/[A-Za-z0-9!#$&^_.+-]+/#) == nil {
             throw MailError.invalidHeader("attachment")
         }
+        if let name = roost_invalidCustomHeader(in: email) { throw MailError.invalidHeader(name) }
         // `MAIL FROM:<…>` and `RCPT TO:<…>` interpolate the address: an angle bracket or a
         // space would let it close the path and add an SMTP parameter. Without SMTPUTF8,
         // which the client doesn't use, an address must be ASCII.

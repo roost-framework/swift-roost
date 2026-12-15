@@ -104,6 +104,23 @@ collects. An attachment whose filename holds a control character, or whose
 content type isn't a media type such as `application/pdf`, fails with
 ``MailError/invalidHeader(_:)`` before anything is sent.
 
+### Add headers
+
+``Email/headers`` carries other headers, such as `Reply-To`, or the
+`List-Unsubscribe` pair that Gmail and Yahoo ask of bulk mail (RFC 8058):
+
+```swift
+try await conn.mailer.deliver(Email(
+    to: subscriber.email, from: "status@example.com", subject: "Incident resolved", body: text,
+    headers: ["List-Unsubscribe": "<\(unsubscribeURL)>",
+              "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"]))
+```
+
+``SMTPDelivery`` writes them after its own, in the order of their names, and
+encodes a value outside ASCII. A header it writes itself, such as `Subject` or
+`Content-Type`, a name that isn't printable ASCII or holds a colon, and a value
+with a CR or LF fail with ``MailError/invalidHeader(_:)``, which names the header.
+
 ### Keep headers safe
 
 ``SMTPDelivery`` throws ``MailError/invalidHeader(_:)`` before it connects

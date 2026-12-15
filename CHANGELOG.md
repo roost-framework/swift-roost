@@ -5,6 +5,29 @@
 - Live pages support ESW's `assignAsync` when the resolved ESW provides
   `AsyncResult`. Deferred renders preserve subscriptions and form tokens
   without holding the request.
+- `conn.sendDownload` sends data, a stream or a file for the browser to save,
+  as Phoenix's `send_download` does. It sets `Content-Type` from the
+  filename and writes `Content-Disposition` with an ASCII fallback and the
+  UTF-8 name for filenames outside ASCII.
+- `TestApp` reads a body sent with `sendChunked`, `sendFile` or
+  `sendDownload` to its end, instead of throwing or returning an empty body.
+  An event stream throws an error that points to `collectSSE`.
+- `TestApp(_:environment:)` builds and serves the app in another
+  environment, such as `.prod`, so a test can check a route production
+  doesn't declare.
+- `conn.jobs` without a queue no longer stops the process: `push` throws
+  `JobQueueNotConfigured`.
+- `Email.headers` sends headers such as `Reply-To` and `List-Unsubscribe`.
+  `SMTPDelivery` rejects a header it writes itself and a value with a CR or LF.
+- `<.input type="checkbox">` puts a hidden `false` input before the box, as
+  Phoenix does, so an unchecked box is sent. `FormValues(event)` and the typed
+  `value(_:as:)` of `LiveEvent` and `LiveLocation` keep a field's last value,
+  as form parsing does, so a live event reads a checkbox's state.
+
+### Upgrade
+
+- An app that reads a checkbox from `event.values` with `compactMapValues(\.first)`
+  now gets the hidden `false`: use `FormValues(event)` instead.
 
 ## 4.2.0 — 2026-12-15
 

@@ -29,6 +29,14 @@ The `database` argument has three states: omit it to use the app's configuration
 pass `.some(nil)` to disable the database, or supply another configuration.
 The harness applies the test environment through a task-local override.
 
+To check what a route does in another environment, pass `environment:`. The app
+is built and served in it, so a route declared only outside production answers 404:
+
+```swift
+let app = try await TestApp(MyApp.self, database: .some(nil), environment: .prod)
+#expect(try await app.get("/dev/mailbox").status == .notFound)
+```
+
 ### Send a body
 
 ``TestApp`` supplies JSON `post` and `put` methods, URL-encoded form submission,
@@ -55,6 +63,10 @@ need CSRF tokens. Use <doc:BrowserWorkflows> for the complete browser sequence.
 | `decode(as:)` | Decode a specific `Decodable` type; decoding failures throw. |
 | `header(_:)` | Inspect one response header. |
 | `cookies` | Inspect cookie names and values from `Set-Cookie` fields. |
+
+A body sent with `sendChunked`, `sendFile` or `sendDownload` is read to its
+end, so `text` and `decode(as:)` see all of it. An event stream never ends:
+read it with `collectSSE`, which collects a given number of events.
 
 Cookies in a single ``TestResponse`` are not a browser jar.
 ``TestBrowser`` retains cookies across requests.

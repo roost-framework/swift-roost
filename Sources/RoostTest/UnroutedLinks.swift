@@ -33,8 +33,8 @@ extension TestApp {
             if !routed, method == .get {
                 // Only a success counts: a plug that redirects every request, such as
                 // `requireAuth()` in `plugs`, would otherwise hide a misspelled link.
-                // Read the status alone: a static file's body is a stream `get(_:)` can't buffer.
-                let status = try await Roost.$environmentOverride.withValue(.test) { try await plug(conn) }.response.status
+                // Read the status alone: a static file's body needn't be read.
+                let status = try await Roost.$environmentOverride.withValue(environment) { try await plug(conn) }.response.status
                 routed = status.kind == .successful
             }
             if !routed { unrouted.append("\(method.rawValue) \(path)") }

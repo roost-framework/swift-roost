@@ -136,25 +136,27 @@ extension LiveContext {
 }
 
 extension LiveLocation {
-    /// The first value of the query parameter `key` read as `type`, or nil when the URL
-    /// has none or it doesn't spell a `type`.
+    /// The last value of the query parameter `key` read as `type`, or nil when the URL
+    /// has none or it doesn't spell a `type`. A repeated parameter keeps its last
+    /// value, as a request's `params` do.
     ///
     /// ```swift
     /// next.page = max(1, location.value("page", as: Int.self) ?? 1)
     /// ```
     public func value<T: ParameterValue>(_ key: String, as type: T.Type = T.self) -> T? {
-        query[key]?.first.flatMap(T.fromParameter)
+        query[key]?.last.flatMap(T.fromParameter)
     }
 }
 
 extension LiveEvent {
-    /// The first value of the field `key` read as `type`, or nil when the event has
-    /// none or it doesn't spell a `type`.
+    /// The last value of the field `key` read as `type`, or nil when the event has
+    /// none or it doesn't spell a `type`. A checkbox sends a hidden `false` before
+    /// its `true`, so the last value is the box's state.
     ///
     /// ```swift
     /// guard let id = event.value("id", as: UUID.self) else { return state }
     /// ```
     public func value<T: ParameterValue>(_ key: String, as type: T.Type = T.self) -> T? {
-        values[key]?.first.flatMap(T.fromParameter)
+        values[key]?.last.flatMap(T.fromParameter)
     }
 }

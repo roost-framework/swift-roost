@@ -52,7 +52,8 @@ Push a job from a controller, a context, or another job:
 try await conn.jobs.push(WelcomeEmailJob.self, parameters: .init(userID: user.id))
 ```
 
-`push` returns once the job is stored. Jobs survive restarts, and every server
+Without a queue, as on a connection a test builds by hand, `push` throws
+``JobQueueNotConfigured``. `push` returns once the job is stored. Jobs survive restarts, and every server
 that shares ``RoostApp/database`` runs them, up to 16 at a time per server.
 The queue stores jobs through its own connection, not the request's
 transaction: push a job after the transaction that creates its data commits,
@@ -129,6 +130,7 @@ comes from the test app's database client, ``JobContext/spectro``. Its
 - ``RetryStrategy``
 - ``PostgresJobQueue``
 - ``InMemoryJobQueue``
+- ``JobQueueNotConfigured``
 - ``RoostJobQueueError``
 - ``JobOptions``
 - ``ScheduledJobEntry``

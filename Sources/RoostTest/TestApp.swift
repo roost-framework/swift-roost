@@ -113,6 +113,9 @@ public struct TestApp<App>: Sendable {
     /// The app's routes, which ``unroutedLinks(in:)`` matches links against.
     let routes: [Route]
 
+    /// The `Roost.env` requests run in, `.test` unless the initializer received another.
+    public let environment: Environment
+
     /// Creates a test harness for the given app type.
     ///
     /// Builds the same pipeline as `main()` but skips server boot.
@@ -124,22 +127,27 @@ public struct TestApp<App>: Sendable {
     ///   - runJobsInline: When `true` (default), jobs execute synchronously inside `push()`. Set to `false` to inspect the queue without executing.
     ///   - repository: A caller-owned repository, usually from `withTestDatabase`. Skips creating a database client: requests get it from `conn.repo()` and jobs from `context.repo()`, and `JobContext.spectro` is `nil`.
     ///   - store: The store behind `conn.store`. Defaults to a new `MemoryKeyValueStore`.
+    ///   - environment: The `Roost.env` the app is built and served in. Defaults to `.test`. Pass `.prod`
+    ///     to check that a route the app declares only outside production answers 404.
     public init(
         _ type: App.Type, database: Database?? = nil, assigns: SocketAssigns = [:],
-        runJobsInline: Bool = true, repository: (any Repo)? = nil, store: (any KeyValueStore)? = nil
+        runJobsInline: Bool = true, repository: (any Repo)? = nil, store: (any KeyValueStore)? = nil,
+        environment: Environment = .test
     ) async throws where App: RoostApp {
-        self = try await Roost.$environmentOverride.withValue(.test) {
+        self = try await Roost.$environmentOverride.withValue(environment) {
             let app = App()
-            app.configure(for: .test)
+            app.configure(for: environment)
             return try await Self(configured: app, database: database, assigns: assigns,
-                                  runJobsInline: runJobsInline, repository: repository, store: store)
+                                  runJobsInline: runJobsInline, repository: repository, store: store,
+                                  environment: environment)
         }
     }
 
     private init(
         configured app: App, database: Database??, assigns: SocketAssigns, runJobsInline: Bool,
-        repository: (any Repo)?, store: (any KeyValueStore)?
+        repository: (any Repo)?, store: (any KeyValueStore)?, environment: Environment
     ) async throws where App: RoostApp {
+        self.environment = environment
         // PubSub setup (call once to get a stable shared instance)
         let pubSubAdapter = app.pubSub
 
@@ -245,7 +253,7 @@ public struct TestApp<App>: Sendable {
         }
 
         // Run the route — subscription is established inside the handler.
-        var result = try await Roost.$environmentOverride.withValue(.test) { try await plug(conn) }
+        var result = try await Roost.$environmentOverride.withValue(environment) { try await plug(conn) }
         result = result.runBeforeSend()
 
         guard count > 0 else { return [] }
@@ -414,7 +422,7 @@ public struct TestApp<App>: Sendable {
         }
 
         // Run pipeline
-        var result = try await Roost.$environmentOverride.withValue(.test) { try await plug(conn) }
+        var result = try await Roost.$environmentOverride.withValue(environment) { try await plug(conn) }
         result = result.runBeforeSend()
 
         // Extract response
@@ -424,10 +432,21 @@ public struct TestApp<App>: Sendable {
             responseData = Data()
         case .buffered(let data):
             responseData = data
-        case .stream:
-            responseData = Data()
-        default:
-            throw UnsupportedResponseBody()
+        case .stream(let stream):
+            // An SSE stream never finishes: read it with collectSSE.
+            if result.isEventStream { return TestResponse(status: result.response.status, headers: result.response.headerFields, body: Data()) }
+            responseData = try await Self.collectBody(timeout: streamedBodyTimeout) {
+                var data = Data()
+                for try await chunk in stream { data.append(chunk) }
+                return data
+            }
+        case .producer(let produce):
+            if result.isEventStream { throw EventStreamResponseBody(path: path) }
+            responseData = try await Self.collectBody(timeout: streamedBodyTimeout) {
+                var writer: any ResponseBodyWriter = CollectingBodyWriter()
+                try await produce(&writer)
+                return (writer as? CollectingBodyWriter)?.data ?? Data()
+            }
         }
 
         return TestResponse(
@@ -438,8 +457,51 @@ public struct TestApp<App>: Sendable {
     }
 }
 
-private struct UnsupportedResponseBody: Error, CustomStringConvertible {
-    var description: String { "This response body requires a streaming transport; use an HTTP integration test." }
+/// How long a request waits for a streamed body, such as one sent with
+/// `sendChunked` or `sendFile`, to finish.
+private let streamedBodyTimeout: Duration = .seconds(10)
+
+extension TestApp {
+    fileprivate static func collectBody(
+        timeout: Duration,
+        _ read: @escaping @Sendable () async throws -> Data
+    ) async throws -> Data {
+        try await withThrowingTaskGroup(of: Data?.self) { group in
+            defer { group.cancelAll() }
+            group.addTask { try await read() }
+            group.addTask {
+                try await Task.sleep(for: timeout)
+                return nil
+            }
+            guard let data = try await group.next() ?? nil else { throw UnfinishedResponseBody(timeout: timeout) }
+            return data
+        }
+    }
+}
+
+extension Connection {
+    fileprivate var isEventStream: Bool {
+        response.headerFields[.contentType]?.lowercased().hasPrefix("text/event-stream") == true
+    }
+}
+
+private struct CollectingBodyWriter: ResponseBodyWriter {
+    var data = Data()
+
+    mutating func write(_ chunk: Data) async throws {
+        try Task.checkCancellation()
+        data.append(chunk)
+    }
+}
+
+private struct UnfinishedResponseBody: Error, CustomStringConvertible {
+    let timeout: Duration
+    var description: String { "The streamed response body did not finish within \(timeout)." }
+}
+
+private struct EventStreamResponseBody: Error, CustomStringConvertible {
+    let path: String
+    var description: String { "\(path) answers with an event stream, which never finishes. Read it with collectSSE(_:count:)." }
 }
 
 private struct SSETestWriter: ResponseBodyWriter {

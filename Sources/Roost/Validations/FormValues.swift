@@ -1,3 +1,4 @@
+import ESWLive
 import Foundation
 import Spectro
 
@@ -11,6 +12,16 @@ public struct FormValues: Sendable {
     public init(_ values: [String: String], errors: ValidationErrors = ValidationErrors()) {
         self.values = values
         self.errors = errors
+    }
+
+    /// The fields of a live event, each with its last value, as a submitted
+    /// form's are: a checkbox sends a hidden `false` before its `true`.
+    ///
+    /// ```swift
+    /// let changes = try FormValues(event).decode(MonitorsContext.permitted)
+    /// ```
+    public init(_ event: LiveEvent, errors: ValidationErrors = ValidationErrors()) {
+        self.init(event.values.compactMapValues(\.last), errors: errors)
     }
 
     /// The original text and errors, suitable for `<.input field={form["title"]} ... />`.

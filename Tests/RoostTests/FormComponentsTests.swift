@@ -43,8 +43,23 @@ struct FormComponentsTests {
         let html = Input.render(field: form["read"], label: "Read", type: "checkbox", labelClass: "check")
         #expect(html.contains(" checked") == (try form.decode("read", as: Bool.self)))
         #expect(html.contains(#"value="true""#))
+        // An unchecked box still sends false, before the box's own value.
+        #expect(html.hasPrefix(#"<label for="read" class="check"><input type="hidden" name="read" value="false"><input"#))
+    }
+
+    @Test func disabledCheckboxSendsNothing() {
+        let html = Input.render(field: FormValues(["read": "true"])["read"], label: "Read", type: "checkbox",
+                                attributes: ["disabled": ""])
         #expect(!html.contains("hidden"))
-        #expect(html.hasPrefix(#"<label for="read" class="check"><input"#))
+    }
+
+    @Test func liveEventKeepsACheckboxsLastValue() throws {
+        let checked = LiveEvent(name: "save", values: ["read": ["false", "true"], "title": ["Swift"]])
+        #expect(try FormValues(checked).decode("read", as: Bool.self))
+        #expect(FormValues(checked).values["title"] == "Swift")
+        let unchecked = LiveEvent(name: "save", values: ["read": ["false"]])
+        #expect(try !FormValues(unchecked).decode("read", as: Bool.self))
+        #expect(checked.value("read", as: Bool.self) == true)
     }
 
     @Test func omittedCheckboxIsUncheckedOnRetry() throws {

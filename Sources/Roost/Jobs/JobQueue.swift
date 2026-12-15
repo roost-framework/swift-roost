@@ -308,10 +308,31 @@ public enum JobQueueKey: AssignKey {
 
 extension Connection {
     /// The job queue injected into this connection's pipeline.
+    ///
+    /// Without one, such as on a connection a test builds by hand, pushing a job
+    /// throws ``JobQueueNotConfigured`` instead of stopping the process.
+    /// `self[JobQueueKey.self]` returns `nil` in that case.
     public var jobs: any RoostJobQueue {
-        guard let queue = self[JobQueueKey.self] else {
-            fatalError("No job queue configured. Set `jobs` in your RoostApp.")
-        }
-        return queue
+        self[JobQueueKey.self] ?? UnconfiguredJobQueue()
+    }
+}
+
+/// The error a job push throws when the connection carries no job queue.
+public struct JobQueueNotConfigured: Error, CustomStringConvertible {
+    /// The name of the job that couldn't be pushed.
+    public let job: String
+
+    public var description: String {
+        "No job queue configured to push \(job). Set `jobs` in your RoostApp, or inject one with JobQueueKey."
+    }
+}
+
+private struct UnconfiguredJobQueue: RoostJobQueue {
+    func push<J: RoostJob>(_ jobType: J.Type, parameters: J.Parameters) async throws {
+        throw JobQueueNotConfigured(job: String(describing: jobType))
+    }
+
+    func push<J: RoostJob>(_ jobType: J.Type, parameters: J.Parameters, options: JobOptions) async throws {
+        throw JobQueueNotConfigured(job: String(describing: jobType))
     }
 }

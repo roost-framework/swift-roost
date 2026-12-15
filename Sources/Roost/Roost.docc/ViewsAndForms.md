@@ -196,8 +196,11 @@ the edit page with its value. With a hand-written dictionary, a forgotten field
 shows empty, and saving the form clears it without an error.
 
 The field's raw value is escaped, including after a failed submission. Password
-inputs are always empty. A checkbox submits `true` when checked and is omitted
-when unchecked, as ``FormValues`` expects; no duplicate hidden value is added.
+inputs are always empty. As in Phoenix, a checkbox comes after a hidden input
+of the same name whose value is `false`: an unchecked box submits `false`, and a
+checked one `false` then `true`. Form parsing and `FormValues(event)` keep the
+last value, so a partial edit or a live event can uncheck a box. A box with a
+`disabled` attribute has no hidden input, and an edit keeps its stored value.
 Labels, hints, and error messages are plain text, not raw HTML.
 
 Each control has an ID derived from its name, a matching label, and

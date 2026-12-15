@@ -176,6 +176,8 @@ func roost_smtpMessage(_ email: Email, date: Date = Date()) -> String {
         "Message-ID: <\(UUID().uuidString)@\(domain)>",
         "MIME-Version: 1.0",
     ]
+    headers += email.headers.sorted { $0.key.lowercased() < $1.key.lowercased() }
+        .map { "\($0.key): \(encodedHeader($0.value))" }
     var parts: [String]
     if email.attachments.isEmpty {
         headers += text
@@ -199,6 +201,23 @@ func roost_smtpMessage(_ email: Email, date: Date = Date()) -> String {
     }
     // Base64 lines never start with a dot, so the encoded parts need no stuffing.
     return (headers + [""] + parts).map { $0.hasPrefix(".") ? "." + $0 : $0 }.joined(separator: "\r\n")
+}
+
+/// The headers ``roost_smtpMessage(_:date:)`` writes itself, which `Email.headers` can't set.
+private let roost_reservedMailHeaders: Set<String> = [
+    "from", "to", "subject", "date", "message-id", "mime-version", "content-type", "content-transfer-encoding",
+]
+
+/// The name of the first custom header that can't be sent: one Roost writes
+/// itself, a name outside printable ASCII or with a colon, or a value with a CR or LF.
+func roost_invalidCustomHeader(in email: Email) -> String? {
+    email.headers.keys.sorted().first { name in
+        let value = email.headers[name] ?? ""
+        return roost_reservedMailHeaders.contains(name.lowercased())
+            || name.isEmpty
+            || name.unicodeScalars.contains { !($0.value > 0x20 && $0.value < 0x7F) || $0 == ":" }
+            || value.unicodeScalars.contains { $0 == "\r" || $0 == "\n" }
+    }
 }
 
 /// `name="value"` for a printable ASCII value without quotes or backslashes;
