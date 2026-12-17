@@ -39,6 +39,10 @@
 - An app that reads a checkbox from `event.values` with `compactMapValues(\.first)`
   now gets the hidden `false`: use `FormValues(event)` instead.
 
+## 4.2.1 — 2026-12-17
+
+Roost is released under the MIT license. No code changes since 4.2.0.
+
 ## 4.2.0 — 2026-12-15
 
 Roost 4.2 reads typed values from the text a request carries, so a UUID path
