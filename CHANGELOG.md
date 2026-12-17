@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 4.2.1 — 2026-12-17
+
+Roost is released under the MIT license. No code changes since 4.2.0.
+
 ## 4.2.0 — 2026-12-15
 
 Roost 4.2 reads typed values from the text a request carries, so a UUID path
